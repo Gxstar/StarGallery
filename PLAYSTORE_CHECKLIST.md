@@ -544,7 +544,7 @@ keystore.properties
 
 ### 2.1 生成 Feature Graphic (1024×500)
 
-> 用 Python + Pillow 生成。如果你机器上已安装 uv，直接执行以下脚本。
+> 2026-12 起已用新图标（星芒相纸，`docs/icon.png`）重制好仓库内的 `playstore-assets/featureGraphic.png`（1024×500），可直接使用；下方脚本的 logo 部分已同步改为读取 `docs/icon.png`（旧花瓣 `draw_logo` 保留仅为历史参考）。如机器上已安装 uv，直接执行以下脚本。
 
 **脚本**: 在临时目录创建 `generate_feature_graphic.py`（或直接写内容）：
 
@@ -559,6 +559,7 @@ import os
 OUT = os.path.join(os.path.dirname(__file__), "fastlane", "metadata", "android", "zh-CN", "images")
 SIZE = (1024, 500)
 
+# 旧版花瓣 logo 生成函数（2026-12 已废弃：图标换为「星芒相纸」，main() 改为直接贴 docs/icon.png）
 PALETTE = [
     (255, 203, 5), (255, 138, 0), (255, 59, 92), (233, 30, 120),
     (142, 68, 226), (45, 127, 249), (0, 199, 190), (52, 199, 89),
@@ -640,9 +641,10 @@ def main():
         for y in range(SIZE[1]):
             bg.putpixel((x, y), (r, g, b, 255))
 
-    # Logo
+    # Logo（2026-12 新图标：直接贴 docs/icon.png）
     logo_sz = 340
-    logo = draw_logo(logo_sz, 0, 0)
+    logo_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs", "icon.png")
+    logo = Image.open(logo_path).convert("RGBA").resize((logo_sz, logo_sz), Image.LANCZOS)
     bg.paste(logo, (60, (SIZE[1] - logo_sz) // 2), logo)
 
     # 文本
@@ -718,7 +720,7 @@ uv run --with Pillow python generate_feature_graphic.py
 
 | # | 截图内容 | 建议拍摄方式 |
 |---|---------|------------|
-| 01 | **首页网格**— 显示星花 logo 已替换后的照片网格，有 4 列以上 | 首页正常状态截屏 |
+| 01 | **首页网格**— 新图标版本的照片网格，有 4 列以上 | 首页正常状态截屏 |
 | 02 | **详情页大图**— 一张照片全屏显示，显示底部工具栏（收藏/分享） | 点开一张照片截屏 |
 | 03 | **相册列表**— 显示文件夹封面和名称 | 切到底部导航"相册"截屏 |
 | 04 | **EXIF 筛选**— 打开筛选面板，显示三维相机品牌/型号/镜头多选 | 点右上角 EXIF 筛选按钮截屏 |
@@ -736,7 +738,7 @@ fastlane/metadata/android/zh-CN/images/phoneScreenshots/
 └── 06_search.jpg
 ```
 
-> ⚠️ 截图前确保应用图标已更新为新设计的 F1（星花+四芒星），目前资源已就位，直接安装 `assembleDebug` 产物截即可。
+> ⚠️ 截图前确保应用图标为 2026-12 新设计「星芒相纸」（资源已就位：5 密度 mipmap + adaptive + monochrome + 512px Play Store 图标），直接安装 `assembleDebug` 产物截即可。
 
 ### 2.3 部署隐私政策到 GitHub Pages
 

@@ -1,25 +1,33 @@
 # StarGallery
 
-一个现代化的 Android 本地图库应用，采用 Kotlin 开发，Material Design 设计风格。
+<img src="docs/icon.png" width="112" alt="StarGallery icon">
+
+一个现代化的 Android 本地图库应用，采用 Kotlin 开发，Material Design 设计风格，界面采用液态玻璃（Liquid Glass）浮动控件。
 
 ## 技术栈
 
 | 类别 | 技术 | 版本 |
 |------|------|------|
-| 语言 | Kotlin | 2.3.20 |
-| 最低版本 | Android 11 | API 30 |
+| 语言 | Kotlin | 2.4.10 |
+| 最低版本 | Android 15 | API 35（targetSdk 36） |
 | 架构 | MVVM + Repository + Room + Hilt | - |
-| 导航 | Navigation + SafeArgs | 2.9.7 |
-| 图片加载 | Glide + 预加载 | 4.16.0 |
-| 大图查看 | ZoomImage（子采样缩放） | 1.4.0 |
-| 视频播放 | Media3 ExoPlayer | 1.9.1 |
+| 导航 | Navigation + SafeArgs | 2.9.8 |
+| 图片加载 | Glide + 预加载 | 5.0.9 |
+| 大图查看 | ZoomImage（子采样缩放） | 1.6.0 |
+| 视频播放 | Media3 ExoPlayer | 1.10.1 |
 | EXIF 提取 | metadata-extractor | 2.20.0 |
 | 数据库 | Room | 2.8.4 |
 | 快速滚动 | FastScroller | 1.3.0 |
 | 拖动多选 | drag-select-recyclerview | 2.4.0 |
 | 生物识别 | Biometric | 1.1.0 |
+| 液态玻璃 | LiquidGlass（SDF 折射 / 色散 / 传感器高光，AGSL） | 2.0.11 |
 
 ## 功能特性
+
+### 液态玻璃界面
+- **浮动玻璃导航**：底部导航是液态玻璃胶囊（QWEA0 LiquidGlass 透镜管线：SDF 折射、色散、重力感应高光），25% 白玻璃染色 + 系统 elevation 圆角阴影
+- **详情页六块独立玻璃**：返回圆钮 / 日期胶囊 / 更多圆钮 + 分享圆钮 / 收藏·信息·编辑三键胶囊 / 删除圆钮，与底部导航同一配方
+- 浅色 / 深色主题自适应；详情页保持浅色白底（深色主题自动深底）
 
 ### 照片浏览
 - **网格布局**：3–8 列可调，竖横屏独立保存列数偏好
@@ -80,11 +88,9 @@
 
 ## 权限说明
 
-| Android 版本 | 所需权限 |
+| 版本 | 所需权限 |
 |-------------|----------|
-| Android 14+ | `READ_MEDIA_IMAGES`、`READ_MEDIA_VIDEO`、`READ_MEDIA_VISUAL_USER_SELECTED`、`ACCESS_MEDIA_LOCATION` |
-| Android 13 | `READ_MEDIA_IMAGES`、`READ_MEDIA_VIDEO`、`ACCESS_MEDIA_LOCATION` |
-| Android 11–12 | `READ_EXTERNAL_STORAGE`、`ACCESS_MEDIA_LOCATION` |
+| Android 15+（minSdk 35） | `READ_MEDIA_IMAGES`、`READ_MEDIA_VIDEO`、`READ_MEDIA_VISUAL_USER_SELECTED`、`ACCESS_MEDIA_LOCATION` |
 | 所有版本 | `SET_WALLPAPER`（普通权限，无需动态申请） |
 
 ## 项目结构
@@ -133,10 +139,12 @@ MediaStore → 扫描 → Room DB → Flow → ViewModel 过滤/排序/分组 �
 
 ## 构建
 
-```powershell
-.\gradlew.bat assembleDebug          # 构建 Debug APK
-.\gradlew.bat testDebugUnitTest       # 运行单元测试
+```bash
+./gradlew assembleDebug          # 构建 Debug APK
+./gradlew testDebugUnitTest      # 运行单元测试
 ```
+
+（Windows 下把 `./gradlew` 换成 `.\gradlew.bat`）
 
 ## 开发说明
 
@@ -146,4 +154,4 @@ MediaStore → 扫描 → Room DB → Flow → ViewModel 过滤/排序/分组 �
 - **Hilt KSP** 依赖注入（非 kapt）
 - 支持亮色/暗色主题，中英文双语
 
-*最后更新：2026-07-08*
+*最后更新：2026-12-16*
