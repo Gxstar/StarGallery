@@ -699,15 +699,37 @@ class PhotoPageViewHolder(
         resetZoom()
 
         // 清理 Glide 加载的图片（GlideZoomImageView 作为 Target，clear 时自动清理子采样）
-        Glide.with(binding.root.context).clear(binding.ivPhoto)
-        Glide.with(binding.root.context).clear(binding.ivGif)
-        Glide.with(binding.root.context).clear(binding.ivVideoCover)
+        // 注意：Activity 可能已销毁（配置变更 / 深色模式切换触发 recreate），走 clearGlide 兜底
+        clearGlide(binding.ivPhoto)
+        clearGlide(binding.ivGif)
+        clearGlide(binding.ivVideoCover)
 
         // 重置视图可见性
         binding.ivPhoto.visibility = View.GONE
         binding.ivGif.visibility = View.GONE
         binding.ivVideoCover.visibility = View.GONE
         binding.ivPlayButton.visibility = View.GONE
+    }
+
+    /**
+     * 安全清理 Glide target。
+     * Activity 已销毁（配置变更 / 深色模式切换触发 recreate）时，Glide.with() 会抛
+     * IllegalArgumentException("You cannot start a load for a destroyed activity")，
+     * 此时直接清空 Drawable 即可——视图本身马上也要销毁。
+     */
+    private fun clearGlide(target: android.widget.ImageView) {
+        val context = binding.root.context
+        val activity = context as? Activity
+            ?: (context as? ContextWrapper)?.baseContext as? Activity
+        if (activity?.isDestroyed == true) {
+            target.setImageDrawable(null)
+            return
+        }
+        try {
+            Glide.with(context).clear(target)
+        } catch (_: IllegalArgumentException) {
+            target.setImageDrawable(null)
+        }
     }
 
     companion object {

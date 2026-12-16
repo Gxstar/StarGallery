@@ -18,7 +18,9 @@
     <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/topOverlay"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content">
+        android:layout_height="wrap_content"
+        android:clipChildren="false"
+        android:clipToPadding="false">
 
         <!-- 返回：正圆玻璃钮 -->
         <com.example.liquidglass.LiquidGlassView
@@ -28,12 +30,12 @@
             android:layout_marginStart="18dp"
             android:layout_marginTop="6dp"
             android:layout_marginBottom="6dp"
-            app:adaptiveTint="true"
-            app:blurAmount="0.08"
+            app:adaptiveTint="false"
+            app:blurAmount="0.055"
             app:cornerRadius="23dp"
             app:glassMaterial="regular"
             app:glassTint="@color/nav_glass_tint"
-            app:glassTintStrength="0.5"
+            app:glassTintStrength="1.0"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent">
@@ -44,7 +46,7 @@
                 android:layout_height="match_parent"
                 android:background="@drawable/bg_detail_glass_shell"
                 android:contentDescription="@string/back"
-                android:foreground="?attr/selectableItemBackgroundBorderless"
+                android:foreground="@drawable/ripple_circle"
                 android:scaleType="centerInside"
                 android:src="@drawable/ic_chevron_left"
                 android:tint="@color/nav_item_active" />
@@ -58,12 +60,12 @@
             android:layout_height="46dp"
             android:layout_marginStart="12dp"
             android:layout_marginEnd="12dp"
-            app:adaptiveTint="true"
-            app:blurAmount="0.08"
+            app:adaptiveTint="false"
+            app:blurAmount="0.055"
             app:cornerRadius="23dp"
             app:glassMaterial="regular"
             app:glassTint="@color/nav_glass_tint"
-            app:glassTintStrength="0.5"
+            app:glassTintStrength="1.0"
             app:layout_constraintBottom_toBottomOf="@id/glassBack"
             app:layout_constraintEnd_toStartOf="@id/glassMore"
             app:layout_constraintStart_toEndOf="@id/glassBack"
@@ -109,12 +111,12 @@
             android:layout_width="46dp"
             android:layout_height="46dp"
             android:layout_marginEnd="18dp"
-            app:adaptiveTint="true"
-            app:blurAmount="0.08"
+            app:adaptiveTint="false"
+            app:blurAmount="0.055"
             app:cornerRadius="23dp"
             app:glassMaterial="regular"
             app:glassTint="@color/nav_glass_tint"
-            app:glassTintStrength="0.5"
+            app:glassTintStrength="1.0"
             app:layout_constraintBottom_toBottomOf="@id/glassBack"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintTop_toTopOf="@id/glassBack">
@@ -125,7 +127,7 @@
                 android:layout_height="match_parent"
                 android:background="@drawable/bg_detail_glass_shell"
                 android:contentDescription="@string/more_options"
-                android:foreground="?attr/selectableItemBackgroundBorderless"
+                android:foreground="@drawable/ripple_circle"
                 android:scaleType="centerInside"
                 android:src="@drawable/ic_more"
                 android:tint="@color/nav_item_active" />
@@ -140,6 +142,8 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
+        android:clipChildren="false"
+        android:clipToPadding="false"
         android:orientation="vertical">
 
         <!-- 缩略图胶片条：可超出屏幕左右边界（clipToPadding=false） -->
@@ -157,7 +161,9 @@
             android:id="@+id/bottomBar"
             android:layout_width="match_parent"
             android:layout_height="46dp"
-            android:layout_marginTop="14dp">
+            android:layout_marginTop="14dp"
+            android:clipChildren="false"
+            android:clipToPadding="false">
 
             <!-- 分享：正圆玻璃钮 -->
             <com.example.liquidglass.LiquidGlassView
@@ -165,12 +171,12 @@
                 android:layout_width="46dp"
                 android:layout_height="46dp"
                 android:layout_marginStart="18dp"
-                app:adaptiveTint="true"
-                app:blurAmount="0.08"
+                app:adaptiveTint="false"
+                app:blurAmount="0.055"
                 app:cornerRadius="23dp"
                 app:glassMaterial="regular"
                 app:glassTint="@color/nav_glass_tint"
-                app:glassTintStrength="0.5"
+                app:glassTintStrength="1.0"
                 app:layout_constraintBottom_toBottomOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toTopOf="parent">
@@ -181,7 +187,7 @@
                     android:layout_height="match_parent"
                     android:background="@drawable/bg_detail_glass_shell"
                     android:contentDescription="@string/send"
-                    android:foreground="?attr/selectableItemBackgroundBorderless"
+                    android:foreground="@drawable/ripple_circle"
                     android:scaleType="centerInside"
                     android:src="@drawable/ic_share_ios"
                     android:tint="@color/nav_item_active" />
@@ -193,12 +199,12 @@
                 android:id="@+id/glassActions"
                 android:layout_width="wrap_content"
                 android:layout_height="46dp"
-                app:adaptiveTint="true"
-                app:blurAmount="0.08"
+                app:adaptiveTint="false"
+                app:blurAmount="0.055"
                 app:cornerRadius="23dp"
                 app:glassMaterial="regular"
                 app:glassTint="@color/nav_glass_tint"
-                app:glassTintStrength="0.5"
+                app:glassTintStrength="1.0"
                 app:layout_constraintBottom_toBottomOf="parent"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
@@ -216,7 +222,7 @@
                         android:id="@+id/btnFavorite"
                         android:layout_width="52dp"
                         android:layout_height="match_parent"
-                        android:background="?attr/selectableItemBackgroundBorderless">
+                        android:background="@drawable/ripple_circle">
 
                         <ImageView
                             android:id="@+id/ivFavorite"
@@ -233,7 +239,7 @@
                         android:id="@+id/btnInfo"
                         android:layout_width="52dp"
                         android:layout_height="match_parent"
-                        android:background="?attr/selectableItemBackgroundBorderless">
+                        android:background="@drawable/ripple_circle">
 
                         <ImageView
                             android:layout_width="24dp"
@@ -249,7 +255,7 @@
                         android:id="@+id/btnEdit"
                         android:layout_width="52dp"
                         android:layout_height="match_parent"
-                        android:background="?attr/selectableItemBackgroundBorderless">
+                        android:background="@drawable/ripple_circle">
 
                         <ImageView
                             android:layout_width="24dp"
@@ -271,12 +277,12 @@
                 android:layout_width="46dp"
                 android:layout_height="46dp"
                 android:layout_marginEnd="18dp"
-                app:adaptiveTint="true"
-                app:blurAmount="0.08"
+                app:adaptiveTint="false"
+                app:blurAmount="0.055"
                 app:cornerRadius="23dp"
                 app:glassMaterial="regular"
                 app:glassTint="@color/nav_glass_tint"
-                app:glassTintStrength="0.5"
+                app:glassTintStrength="1.0"
                 app:layout_constraintBottom_toBottomOf="parent"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintTop_toTopOf="parent">
@@ -287,7 +293,7 @@
                     android:layout_height="match_parent"
                     android:background="@drawable/bg_detail_glass_shell"
                     android:contentDescription="@string/delete"
-                    android:foreground="?attr/selectableItemBackgroundBorderless"
+                    android:foreground="@drawable/ripple_circle"
                     android:scaleType="centerInside"
                     android:src="@drawable/ic_trash_outline"
                     android:tint="@color/nav_item_active" />

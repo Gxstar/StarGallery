@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 玻璃控件按压水波纹：圆形 mask。
+     替代 ?attr/selectableItemBackgroundBorderless —— 它的 ripple mask 是矩形，
+     压在圆形玻璃钮/胶囊上按下时会出现一块方形灰底（2026-12 真机实测）。
+     oval mask 会按控件尺寸缩放：46dp 正方钮 = 正圆，52dp 宽的格子 = 椭圆热区。 -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="?attr/colorControlHighlight">
+    <item android:id="@android:id/mask">
+        <shape android:shape="oval">
+            <solid android:color="#FFFFFFFF" />
+        </shape>
+    </item>
+</ripple>

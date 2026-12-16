@@ -64,14 +64,17 @@
     <color name="glass_nav_bg">#D91C1C1E</color>
     <color name="glass_nav_highlight">#1AFFFFFF</color>
     <color name="glass_nav_border">#26FFFFFF</color>
-    <!-- 底部导航镜片：夜间用深灰不透明胶囊，避免照片透出后花掉 -->
-    <color name="nav_glass_tint">#F21C1C1E</color>
+    <!-- 底部导航玻璃染色（夜间）：25% 深色散射，与日间对称 -->
+    <color name="nav_glass_tint">#401C1C1E</color>
     <color name="glass_indicator_bg">#29FFFFFF</color>
     <color name="nav_item_idle">#A5A5AB</color>
     <color name="nav_item_active">#FFFFFF</color>
 
-    <!-- 详情页浮动玻璃块（夜间）：深灰薄纱 + 亮描边 -->
-    <color name="detail_glass_fill">#801C1C1E</color>
-    <color name="detail_glass_stroke">#40FFFFFF</color>
+    <!-- 详情页浮动玻璃块（夜间）：撤掉深灰薄纱与亮描边，透光/rim 交给库 -->
+    <color name="detail_glass_fill">#001C1C1E</color>
+    <color name="detail_glass_stroke">#00FFFFFF</color>
+    <!-- 平板左侧导航栏静态玻璃面板专用填充/描边（夜间） -->
+    <color name="rail_glass_fill">#801C1C1E</color>
+    <color name="rail_glass_stroke">#40FFFFFF</color>
     <color name="detail_glass_text_secondary">#FFD1D1D6</color>
 </resources>

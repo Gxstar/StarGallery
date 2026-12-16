@@ -140,11 +140,16 @@ Kotlin 2.4.10，AGP 9.3.1，KSP 2.3.10，minSdk 35，compileSdk 37，targetSdk 3
 - **顶/底栏是六块独立浮动玻璃**（2026-11 按 iOS 26/27 相册重做，不再有整幅贴边长条）：
   - 顶部 `topOverlay`（ConstraintLayout）：`glassBack`（46dp 正圆，左 18dp）+ `glassDateCapsule`（46dp 高胶囊，含 tvDate/tvInfo 双行）+ `glassMore`（46dp 正圆，右 18dp）
   - 底部 `bottomOverlay`（纵向 LinearLayout）：`filmstrip`（44dp 高横向 RecyclerView）+ `bottomBar` 行（`glassShare` 46dp 圆 / `glassActions` 46dp 三键胶囊 / `glassDelete` 46dp 圆）
-  - 材质（2026-11 二次修正后的可用配方）：`glassMaterial=regular`（**不要用 clear**，clear 自带压暗层，压白底就是灰）+ `blurAmount="0.08"`（**0~1 的比例值，不是像素**，默认 0.0625，传大数会把底糊成一团灰）+ `glassTintStrength=0.5` + 白纱**次层** `@drawable/bg_detail_glass_shell`（`detail_glass_fill` 80% 白 `#CCFFFFFF`，浅色下实测 RGB≈246，35%/58%/70% 依次被用户判为「偏灰」 + `detail_glass_stroke` 0.5dp 描边，radius 100dp 自动裁圆/胶囊）
+  - **材质（2026-12 定稿，与底部导航同一配方；按 QWEA0 官方 demo 校准）**：`glassMaterial=regular`（不要用 clear，clear 自带压暗层压白底发灰）+ `blurAmount="0.055"`（**0~1 比例值，不是像素**）+ `glassTint=@color/nav_glass_tint`（day `#40FFFFFF` 25% 白 / night `#401C1C1E`）+ `glassTintStrength="1.0"` + `adaptiveTint=false`
+  - **不再有白纱/灰描边**：`detail_glass_fill` / `detail_glass_stroke` 均已透明（内层 `bg_detail_glass_shell` 只是透明形状占位）。旧 80% 白 `#CCFFFFFF` 白纱 + 0.5dp 灰描边 + 50% 白 tint 把透光压到 <10%，白底上像实心白片（2026-12 用户否决）；玻璃的白色只由 `nav_glass_tint` 25% 白承担
+  - **库参数（demo 配方，小控件尺度）**：`enableEdgeHighlight=true` / **`edgeHighlightOpacity=80f`**（量纲 0–100，之前误填 0.5f≈0.5% 等于关闭，是「只有描边没高光」的元凶）+ `enableSensorHighlight=true` + `dispersionStrength=0.10f` + `saturation=150f` + `bevelWidth=14dp` / `refractionHeight=7dp` / `edgeSoftness=3dp`（代码里 `14f*density` 等，px）；`pressScale` 保持库默认 0.95（透镜按压形变）
   - **`backdropSource` 必须手动指到 `rootContainer`**（`setupGlassOverlays()` 里代码设置）：库默认捕获「直接父容器」，玻璃块挂在透明的 topOverlay/bottomBar 里时拍到的是空面板，玻璃永远是一块死灰——这是「玻璃变灰实心」的根因
-  - `adaptiveTint=true`（浅色背景自动变白变实、深色照片上提亮，仿 iOS 自适应材质）+ `enableEdgeHighlight=true` / `edgeHighlightOpacity=0.5f`；**`enableShadow` 必须关**——库的阴影按 View 矩形边界画灰色块，圆形/胶囊按钮外圈会露出一圈方形灰边（2026-11 实机验证）
+  - **阴影（不要用库的 `enableShadow`）**：库阴影按 View 矩形边界画灰色块（`enableShadow=false`）；改用系统 `elevation=6dp` + 自定义圆角 `ViewOutlineProvider`（`outline.setRoundRect(0,0,w,h, min(w,h)/2)`，46dp 钮=正圆、胶囊=半圆端）。**父容器必须 `clipChildren=false` + `clipToPadding=false`**（topOverlay / bottomOverlay / bottomBar）：bottomBar 高 46dp 被 46dp 玻璃贴满，向下溢出的阴影会被 ConstraintLayout 默认裁剪切平，下方页面白底直接露出来像「白块盖住阴影」（2026-12 实机教训）
+  - **按压水波纹**：`@drawable/ripple_circle`（oval mask），不要用 `?attr/selectableItemBackgroundBorderless`——它的 ripple mask 是矩形，按下时圆钮/胶囊上会出一块方形灰底（4 个圆钮 foreground + 三键 3 个按钮 background 共 7 处，2026-12 像素 diff 证实）
   - 每块玻璃都必须在 `setupGlassOverlays()` 里 `enableDynamicBackground=true`，漏一块翻页时那块会「卡住」不跟随
-  - 已知取舍：玻璃明暗跟随底片颜色，压在深色照片上时黑字对比度会下降（首页导航仍是 clear + 80% 厚白纱的另一套配方，两处不要互相抄参数）
+  - **不要自绘光泽层**：2026-12 试过 `GlassSheenDrawable`（顶部镜面渐变 + 左上高光斑 + 非对称暗 rim），在白底上显得刻意突兀，用户要求删除；现在白底上显形靠 tint 白 + 完整阴影 + 库 rim
+  - **详情页背景保持浅色白底**：`rootContainer` = `?attr/colorSurface`（浅色=白），用户明确否决「浅色模式详情页改深色底」。导航条本身已透明（`enableEdgeToEdge(TRANSPARENT)` + `window.navigationBarColor=TRANSPARENT` + themes 透明），底部工具栏下到屏幕底的白色是页面底色本身，不是导航条背景
+  - 已知取舍：压在深色照片上时黑字图标对比度会下降（深色主题下自动白字）；旧「首页导航 clear + 80% 白纱另一套配方」已作废，两处现在同配方
 - **底栏不再有文字标签**（iOS 是纯图标）：图标 24dp、`android:tint="@color/nav_item_active"`；收藏态实心红心在 `updateFavoriteIcon()` 单独回染 `@color/heart_red`
 - **inset 只加在容器上**：`topOverlay.paddingTop = systemBars.top`、`bottomOverlay.paddingBottom = 12dp + systemBars.bottom`。绝不要把 inset 塞进玻璃内部 padding，否则圆角与外形失配
 - **胶片条 `DetailFilmstripAdapter`**：单项高 44dp、宽按宽高比（clamp 0.62~1.55）自适应，`orientation` 90/270 交换宽高；当前项只用 2dp 描边定位；缩略图优先 `thumbnailPath` 缓存文件、否则 content uri；点击 `setCurrentItem`，翻页回调里 `syncFilmstripToPager()` 换描边并把当前项滚到中央
@@ -330,10 +335,10 @@ EXIF 筛选参数以 `\n` 分隔 `Set<String>` 编码传递，详情页解码后
 视觉基准是系统相册（HyperOS）的底部胶囊，但**用户最终选了"更透"而不是"更白"**。下列都是硬规则（每条都踩过坑）：
 
 - **尺寸定死在 XML**：`bottom_nav_glass` = `176dp × 56dp`、`cornerRadius=28dp`、左右居中约束、`marginBottom=12dp`。宽度 = 4dp padding + 2 × 84dp 导航项 + 4dp padding。容器宽度**不再由代码按屏宽计算**（旧的 `applyBottomNavWidth()` 已删除，它会覆盖 XML 宽度导致胶囊永远满宽）
-- **材质与详情页六块玻璃同一配方（2026-11 统一，勿再分开调参）**：`glassMaterial=regular` + `blurAmount="0.08"`（**0~1 的比例值，不是像素**；旧结论「regular 糊成灰/不透」是 blurAmount 越界 + 背景采样失败叠加造成的误判，`clear` 自带压暗层、压白底反而发灰）+ `glassTintStrength=0.5` + `adaptiveTint=true`（浅底变白实/深底提亮）
-- **白纱只有一层**：内层导航项容器挂 `@drawable/bg_detail_glass_shell`（80% 白 `detail_glass_fill` `#CCFFFFFF` / 夜 `#801C1C1E` + 0.5dp `detail_glass_stroke` 描边，radius 100dp 自动裁成 28dp 药丸），容器 background 只能挂全透明的 `bg_nav_outline`；铺满整只胶囊、**不要 inset**（inset 会做出"内部白块 + 外圈亮边"的割裂感）
-- **代码侧三件套（`setupGlassNavBar()`）**：`enableDynamicBackground=true`、`backdropSource = rootLayout`（不指到内容根容器就会拍到空面板 → 死灰）、`enableShadow=false`（库的阴影是矩形灰块）、`enableEdgeHighlight=true` + `edgeHighlightOpacity=0.5f`
-- **选中镜片（2026-11 改为可滑动）**：底层单个 `navIndicator` View（`bg_nav_indicator`，形状 = 旧 selector 的 selected 态：半透明黑 `@color/glass_indicator_bg` day `#29000000` / night `#29FFFFFF` + 四边 inset 3/4dp + 24dp 圆角），**不再用每个 tab 各自的 `bg_nav_item_pill` selector 瞬切**。外层是 FrameLayout（LiquidGlassView 本身就是 FrameLayout）：indicator 先加在下层、两个无背景 tab 容器后加在上层。`syncGlassNavSelection()` 用 ValueAnimator 把 `translationX` 从 0 滑到 84dp（一个 tab 宽），与页面切换 300ms 同步；半透明黑随底色自适应，固定实心灰会和白纱同色而消失
+- **材质与详情页六块玻璃同一配方（2026-12 定稿，勿再分开调参）**：`glassMaterial=regular` + `blurAmount="0.055"`（**0~1 比例值，不是像素**）+ `glassTint=@color/nav_glass_tint`（day `#40FFFFFF` / night `#401C1C1E`，25% 散射）+ `glassTintStrength="1.0"` + `adaptiveTint=false`
+- **没有白纱层**：内层导航项容器的 `@drawable/bg_detail_glass_shell` 已是全透明占位（`detail_glass_fill`/`detail_glass_stroke` 均透明），玻璃白色只由 `nav_glass_tint` 承担；容器自身 background 仍是全透明 `bg_nav_outline`（提供 28dp 圆角 outline）。旧 80% 白纱配方已废
+- **代码侧（`setupGlassNavBar()`）**：`enableDynamicBackground=true`、`backdropSource = rootLayout`（不指到内容根容器就会拍到空面板 → 死灰）、`enableShadow=false`（库的阴影是矩形灰块）→ 改系统 `elevation=6dp` + 圆角 `ViewOutlineProvider`、`enableEdgeHighlight=true` + `edgeHighlightOpacity=80f`（量纲 0–100）+ `enableSensorHighlight=true` + `dispersionStrength=0.10f` + `saturation=150f` + `bevelWidth=14dp`/`refractionHeight=7dp`/`edgeSoftness=3dp`
+- **选中镜片（2026-11 改为可滑动）**：底层单个 `navIndicator` View（`bg_nav_indicator`，形状 = 旧 selector 的 selected 态：半透明黑 `@color/glass_indicator_bg` day `#29000000` / night `#29FFFFFF` + 四边 inset 3/4dp + 24dp 圆角），**不再用每个 tab 各自的 `bg_nav_item_pill` selector 瞬切**。外层是 FrameLayout（LiquidGlassView 本身就是 FrameLayout）：indicator 先加在下层、两个无背景 tab 容器后加在上层。`syncGlassNavSelection()` 用 ValueAnimator 把 `translationX` 从 0 滑到 84dp（一个 tab 宽），与页面切换 300ms 同步；半透明黑随底色自适应，固定实心灰会和玻璃同色而消失
 - **前景色**：`applyNavSelectionProgress(progress)` 用 `ArgbEvaluator` 在 `nav_item_active`（day `#000000`）/ `nav_item_idle`（day `#3A3A40`）day/night 资源间按进度插值，和镜片位移在同一个 animator 里同步渐变；不按背景明暗动态切换，文字不要加 shadow。`DecelerateInterpolator`（`android.view.animation`，`FastOutSlowInInterpolator` 无兼容类会编译失败）
 - **底部 insets**：`ViewCompat.setOnApplyWindowInsetsListener` 把 `systemBars.bottom` 加到 `bottomMargin`，基础值 12dp
 - **列表留白**：`FloatingNavMetrics`（`NAV_HEIGHT_DP=56` / `NAV_BOTTOM_GAP_DP=12` / `CONTENT_BREATHING_DP=12`）是唯一换算口径

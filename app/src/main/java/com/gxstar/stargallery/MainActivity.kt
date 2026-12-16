@@ -4,6 +4,7 @@ import android.animation.ArgbEvaluator
 import android.animation.ValueAnimator
 import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.Outline
 import android.os.Build
 import android.os.Bundle
 import android.util.TypedValue
@@ -12,6 +13,7 @@ import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.view.WindowManager
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
@@ -139,20 +141,42 @@ class MainActivity : AppCompatActivity() {
      * 自绘两个导航项而非使用 Material 的 BottomNavigationView：
      * 后者在 80dp 及以下会折叠文字标签、需 96dp 才稳定显示，条身过厚。
      *
-     * 材质与详情页六块玻璃同一配方（2026-11 统一）：
-     * regular 材质 + blurAmount 0.08（比例值）+ 薄白纱 bg_detail_glass_shell + 边缘高光。
+     * 材质与详情页六块玻璃同一配方（2026-12 定稿，按 QWEA0 demo 校准）：
+     * regular + blurAmount 0.055（比例值）+ glassTint 25% 白（nav_glass_tint）+ tintStrength 1.0
+     * + adaptiveTint 关（无白纱层）；边缘高光 80f（量纲 0-100）+ 传感器高光 + 色散 0.10 +
+     * bevel 14dp / refraction 7dp / edgeSoftness 3dp；阴影用系统 elevation 6dp + 圆角 outline。
      * 三个坑：
      * 1. `enableDynamicBackground` 没有 XML 属性，只能代码开启，否则玻璃只采样首帧。
      * 2. `backdropSource` 必须显式指到内容根容器，默认采样「直接父容器」会拍到空面板 → 死灰。
-     * 3. `enableShadow` 是矩形灰块，必须关。
+     * 3. `enableShadow` 是矩形灰块，必须关；改用 elevation 时父容器需 clipChildren=false。
      */
     private fun setupGlassNavBar() {
         val glass = binding.bottomNavGlass
         glass.enableDynamicBackground = true
         glass.backdropSource = binding.rootLayout
         glass.enableShadow = false
+        // 2026-12 A/B（QWEA0 demo 小胶囊配方）：opacity 0.5f 是量纲错误（范围 0-100），
+        // 80f + 14dp 斜面 / 7dp 折射 / 3dp 软边 + 传感器高光，色散与饱和同 demo
         glass.enableEdgeHighlight = true
-        glass.edgeHighlightOpacity = 0.5f
+        glass.edgeHighlightOpacity = 80f
+        glass.enableSensorHighlight = true
+        glass.dispersionStrength = 0.10f
+        glass.saturation = 150f
+        val density = resources.displayMetrics.density
+        glass.bevelWidth = 14f * density
+        glass.refractionHeight = 7f * density
+        glass.edgeSoftness = 3f * density
+
+        // 方案 A：系统 elevation 按圆角 outline 投柔和阴影（库 enableShadow 是矩形灰块不可用）
+        glass.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: Outline) {
+                outline.setRoundRect(
+                    0, 0, view.width, view.height,
+                    minOf(view.width, view.height) / 2f
+                )
+            }
+        }
+        glass.elevation = 6f * density
 
         binding.navItemPhotos.setOnClickListener { navigateToTab(R.id.photosFragment) }
         binding.navItemAlbums.setOnClickListener { navigateToTab(R.id.albumsFragment) }

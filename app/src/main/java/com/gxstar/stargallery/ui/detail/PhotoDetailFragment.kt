@@ -7,12 +7,14 @@ import android.content.res.ColorStateList
 import android.content.IntentSender
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Outline
 import android.os.Bundle
 import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.IntentSenderRequest
@@ -174,6 +176,7 @@ class PhotoDetailFragment : Fragment() {
      * 逐块开启动态采样，任何一块都不能漏，否则拖动时会看到其中一块「卡住」。
      */
     private fun setupGlassOverlays() {
+        val density = resources.displayMetrics.density
         listOf(
             binding.glassBack, binding.glassDateCapsule, binding.glassMore,
             binding.glassShare, binding.glassActions, binding.glassDelete
@@ -186,8 +189,27 @@ class PhotoDetailFragment : Fragment() {
             // adaptiveTint 负责浅底变白变实/深底提亮（对齐 iOS 自适应材质）；
             // enableShadow 实测按 View 矩形边界画灰块，圆形按钮外圈会露出方形边角，必须关
             glass.enableShadow = false
+            // 2026-12 A/B：按 QWEA0 官方 demo 配方对齐（控制中心 80f / 小胶囊 14dp+7dp+3dp）
             glass.enableEdgeHighlight = true
-            glass.edgeHighlightOpacity = 0.5f
+            glass.edgeHighlightOpacity = 80f
+            glass.enableSensorHighlight = true
+            glass.dispersionStrength = 0.10f
+            glass.saturation = 150f
+            glass.bevelWidth = 14f * density
+            glass.refractionHeight = 7f * density
+            glass.edgeSoftness = 3f * density
+
+            // 方案 A：库的 enableShadow 是矩形灰块不可用，改用系统 elevation 按圆角 outline
+            // 投柔和阴影——白底上玻璃显形靠的就是它 + sheen 的下缘暗线
+            glass.outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    outline.setRoundRect(
+                        0, 0, view.width, view.height,
+                        minOf(view.width, view.height) / 2f
+                    )
+                }
+            }
+            glass.elevation = 6f * density
         }
     }
 
@@ -466,7 +488,7 @@ class PhotoDetailFragment : Fragment() {
             binding.rootContainer.setBackgroundColor(Color.BLACK)
             fadeView(binding.topOverlay, false)
             fadeView(binding.bottomOverlay, false)
-            updateSystemBarIcons(false)
+            updateSystemBarIcons(!isFullscreen)
         } else {
             controller.show(WindowInsetsCompat.Type.systemBars())
 
@@ -649,6 +671,7 @@ class PhotoDetailFragment : Fragment() {
         binding.ivFavorite.setImageResource(iconRes)
         // 底栏图标在 XML 里统一 tint 成前景色，会覆盖 ic_favorite_filled 自带的红色，
         // 所以收藏态在这一处单独把色调回红心
+        // 详情页统一深色底：未收藏状态用白色图标（原 nav_item_active 在浅色主题是黑色，黑底上看不见）
         val tint = ContextCompat.getColor(
             requireContext(),
             if (isFavorite) R.color.heart_red else R.color.nav_item_active
