@@ -297,4 +297,29 @@
     <string name="partial_access_banner">仅能显示你已选择的照片。授予完整访问权限以浏览全部照片。</string>
     <string name="partial_access_grant">去设置</string>
     <string name="partial_access_toast">请在系统设置中选择「允许访问全部照片和视频」</string>
+
+    <!-- 相册页改版 -->
+    <string name="albums_subtitle">%1$d 个相册 · 共 %2$s 张</string>
+    <string name="albums_loading">正在整理相册…</string>
+    <string name="albums_memories_title">回忆</string>
+    <string name="albums_section_title">我的相册</string>
+    <string name="albums_sort_count">按数量</string>
+    <string name="albums_sort_recent">按最近更新</string>
+    <string name="albums_sort_label">%1$s ▾</string>
+    <string name="albums_excluded_entry">已排除的相册</string>
+    <string name="albums_excluded_count">%1$d 个 ›</string>
+    <string name="albums_empty_title">还没有相册</string>
+    <string name="albums_empty_hint">允许访问照片后，这里会自动整理设备上的相册</string>
+    <string name="album_meta_count">%1$s 张</string>
+    <string name="album_meta_count_date">%1$s · %2$s</string>
+    <string name="memory_tag_on_this_day">那年今日</string>
+    <string name="memory_tag_month">月度回忆</string>
+    <string name="memory_month_title">%1$d 月回忆</string>
+    <string name="memory_date_full">%1$d年%2$d月%3$d日</string>
+    <string name="memory_month_date">%1$d年%2$d月</string>
+    <string name="memory_subtitle">%1$s · %2$s</string>
+    <plurals name="memory_years_ago">
+        <item quantity="one">%1$d 年前的今天</item>
+        <item quantity="other">%1$d 年前的今天</item>
+    </plurals>
 </resources>

@@ -598,7 +598,10 @@ class PhotoDetailFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.photos.collect { photos ->
-                    filmstripAdapter.submitList(photos.toList()) {
+                    val list = photos.toList()
+                    // 只有一张（如单张「那年今日」）时不需要胶片条，避免暗示还能左右滑
+                    binding.filmstrip.visibility = if (list.size > 1) View.VISIBLE else View.GONE
+                    filmstripAdapter.submitList(list) {
                         syncFilmstripToPager()
                     }
                 }

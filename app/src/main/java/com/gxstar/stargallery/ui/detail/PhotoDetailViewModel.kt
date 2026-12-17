@@ -45,6 +45,9 @@ class PhotoDetailViewModel @Inject constructor(
     private val filterCameraMake: Set<String> = parseFilterSet(savedStateHandle["filterCameraMake"])
     private val filterCameraModel: Set<String> = parseFilterSet(savedStateHandle["filterCameraModel"])
     private val filterLensModel: Set<String> = parseFilterSet(savedStateHandle["filterLensModel"])
+    private val memoryStartMs: Long = savedStateHandle["memoryStartMs"] ?: -1L
+    private val memoryEndMs: Long = savedStateHandle["memoryEndMs"] ?: -1L
+    private val isMemoryMode: Boolean = memoryStartMs >= 0 && memoryEndMs > memoryStartMs
 
     private fun parseFilterSet(encoded: String?): Set<String> {
         if (encoded.isNullOrEmpty()) return emptySet()
@@ -91,8 +94,9 @@ class PhotoDetailViewModel @Inject constructor(
     private var _initialLoadComplete = false
 
     init {
-        // 优先读取网格页写入的缓存列表，实现打开即可左右滑动
-        val cachedPhotos = photoDetailListCache.take(initialPhotoId)
+        // 优先读取网格页写入的缓存列表，实现打开即可左右滑动。
+        // 回忆模式有独立的日期范围，不能复用全库缓存，否则会滑到回忆之外的照片。
+        val cachedPhotos = if (isMemoryMode) null else photoDetailListCache.take(initialPhotoId)
         if (cachedPhotos != null) {
             val initialPos = cachedPhotos.indexOfFirst { it.id == initialPhotoId }.takeIf { it >= 0 } ?: 0
             _photos.value = cachedPhotos
@@ -135,6 +139,16 @@ class PhotoDetailViewModel @Inject constructor(
                     val photos = mediaRepository.getPhotosByBucket(bucketId, sortType)
                     val hiddenIds = photoDao.getHiddenPhotoIds().toSet()
                     SortUtils.sortPhotos(photos.filter { it.id !in hiddenIds }, sortType)
+                } else if (isMemoryMode) {
+                    // 从相册页回忆卡片进入 → 只在回忆的时间范围内翻页
+                    val entities = photoDao.getAllPhotos()
+                    val excludedIds = excludedAlbumManager.excludedBucketIds.value
+                    val photos = entities
+                        .filter { !it.isHidden }
+                        .filter { it.bucketId !in excludedIds }
+                        .map { it.toPhoto() }
+                        .filter { it.normalizedDateTaken >= memoryStartMs && it.normalizedDateTaken < memoryEndMs }
+                    SortUtils.sortPhotos(photos, sortType)
                 } else if (favoritesOnly || filterCameraMake.isNotEmpty() || filterCameraModel.isNotEmpty() || filterLensModel.isNotEmpty()) {
                     val entities = photoDao.getAllPhotos()
                     var filtered = entities

@@ -23,6 +23,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowInsetsCompat
 import androidx.navigation.NavController
+import androidx.navigation.NavOptions
 import androidx.navigation.fragment.NavHostFragment
 import androidx.navigation.ui.setupWithNavController
 import com.gxstar.stargallery.databinding.ActivityMainBinding
@@ -41,12 +42,64 @@ class MainActivity : AppCompatActivity() {
     private var navSelectionAnimator: ValueAnimator? = null
     private val argbEvaluator = ArgbEvaluator()
 
+    /**
+     * 本次手势是否从「可横向滚动的子容器」（如相册页回忆轮播）开始。
+     * 这类手势交给子 View 自己滚动，不再参与首页 tab 的左右滑动切换，
+     * 否则横滑回忆会同时触发 onFling 导致误切到照片页。
+     */
+    private var suppressTabSwipeForGesture = false
+
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         // 必须放在 Activity 层：FragmentContainerView 是 ViewGroup，子 View（RecyclerView）
         // 消费 ACTION_DOWN 后父容器的 OnTouchListener 永远不会被调用，手势收不到任何事件。
         // 这里只喂给 detector、不消费，super 照常分发，不影响网格滚动和详情页 ViewPager2。
-        if (::swipeDetector.isInitialized) swipeDetector.onTouchEvent(ev)
+        if (::swipeDetector.isInitialized) {
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    suppressTabSwipeForGesture = isTouchOnHorizontalScroller(ev.rawX, ev.rawY)
+                }
+            }
+            if (!suppressTabSwipeForGesture) {
+                swipeDetector.onTouchEvent(ev)
+            }
+            if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) {
+                suppressTabSwipeForGesture = false
+            }
+        }
         return super.dispatchTouchEvent(ev)
+    }
+
+    /**
+     * 判断屏幕坐标是否落在可横向滚动的 RecyclerView 内（仅当前可见、且确实有横向滚动余量）。
+     * 单张回忆卡时没有滚动余量，仍允许用左右滑切 tab。
+     */
+    private fun isTouchOnHorizontalScroller(screenX: Float, screenY: Float): Boolean {
+        val root = findViewById<View>(android.R.id.content) ?: return false
+        return findHorizontalScrollerAt(root, screenX, screenY)
+    }
+
+    private fun findHorizontalScrollerAt(view: View, screenX: Float, screenY: Float): Boolean {
+        if (view.visibility != View.VISIBLE) return false
+        val location = IntArray(2)
+        view.getLocationOnScreen(location)
+        val left = location[0]
+        val top = location[1]
+        if (screenX < left || screenX >= left + view.width ||
+            screenY < top || screenY >= top + view.height
+        ) return false
+
+        if (view is androidx.recyclerview.widget.RecyclerView &&
+            view.layoutManager?.canScrollHorizontally() == true &&
+            (view.canScrollHorizontally(1) || view.canScrollHorizontally(-1))
+        ) {
+            return true
+        }
+        if (view is ViewGroup) {
+            for (i in view.childCount - 1 downTo 0) {
+                if (findHorizontalScrollerAt(view.getChildAt(i), screenX, screenY)) return true
+            }
+        }
+        return false
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -184,21 +237,37 @@ class MainActivity : AppCompatActivity() {
         // 选中镜片与前景色的初始定位由 setupNavigation 末尾的 syncGlassNavSelection 完成
     }
 
-    /** 两个顶层 tab 之间切换：前进用 nav action（带动画），返回用 popBackStack（用 action 的 pop 动画） */
+    /**
+     * 两个顶层 tab 之间切换。
+     *
+     * 照片页与相册页是平级的顶级页面：切换时把当前顶级页移出回退栈并保存其状态
+     * （saveState），目标页若之前保存过状态则恢复（restoreState）。这样回退栈始终只
+     * 有当前这一个顶级页——在相册页按系统返回会和照片页一样直接退出到桌面，
+     * 不会退回照片页，同时由 Navigation 保存/恢复各 tab 的页面状态。
+     *
+     * 转场方向：去相册=整体向左滑（相册从右入、照片向左出）；回照片=反向。
+     * 这里显式传 NavOptions 指定四段动画，不再依赖 action 上的动画配置。
+     */
     private fun navigateToTab(destinationId: Int) {
         if (navController.currentDestination?.id == destinationId) return
 
-        // 回到图库：pop 掉相册页，返回动画从入栈 action 的 popEnter/popExit 恢复
-        if (destinationId == R.id.photosFragment &&
-            navController.popBackStack(R.id.photosFragment, false)
-        ) {
-            return
-        }
+        val toAlbums = destinationId == R.id.albumsFragment
+        val currentId = navController.currentDestination?.id
+        val options = NavOptions.Builder()
+            .setEnterAnim(if (toAlbums) R.anim.slide_in_right else R.anim.slide_in_left)
+            .setExitAnim(if (toAlbums) R.anim.slide_out_left else R.anim.slide_out_right)
+            .setPopEnterAnim(if (toAlbums) R.anim.slide_in_left else R.anim.slide_in_right)
+            .setPopExitAnim(if (toAlbums) R.anim.slide_out_left else R.anim.slide_out_right)
+            .setLaunchSingleTop(true)
+            .setRestoreState(true)
+            .apply {
+                if (currentId == R.id.photosFragment || currentId == R.id.albumsFragment) {
+                    setPopUpTo(currentId, true, true)
+                }
+            }
+            .build()
 
-        // 前进到相册：必须传 null！NavController 只在 navOptions == null 时才采用 action 上的
-        // enter/exit/popEnter/popExit（NavController.android.kt:854）。传任何非 null 的 NavOptions
-        // 都会整段覆盖 action 动画，进而 back stack 里也没存 pop 动画，返回就变硬切。
-        navController.navigate(R.id.action_photosFragment_to_albumsFragment)
+        navController.navigate(destinationId, null, options)
     }
 
     /**

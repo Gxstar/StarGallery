@@ -1,7 +1,7 @@
 package com.gxstar.stargallery.ui.albums
 
 import android.Manifest
-import android.os.Build
+import android.content.res.Configuration
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -13,18 +13,17 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
-import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.GridLayoutManager
-import androidx.recyclerview.widget.ListAdapter
-import androidx.recyclerview.widget.RecyclerView
-import com.bumptech.glide.Glide
 import com.gxstar.stargallery.R
-import com.gxstar.stargallery.data.model.Album
+import com.gxstar.stargallery.data.model.Memory
 import com.gxstar.stargallery.databinding.FragmentAlbumsBinding
-import com.gxstar.stargallery.databinding.ItemAlbumBinding
 import com.gxstar.stargallery.ui.common.FloatingNavMetrics.applyFloatingNavBottomInset
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
+import java.text.NumberFormat
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.ZoneId
 
 @AndroidEntryPoint
 class AlbumsFragment : Fragment() {
@@ -34,13 +33,15 @@ class AlbumsFragment : Fragment() {
 
     // 同图库：提到 Activity 作用域，tab 切走再回来不重建、不重查
     private val viewModel: AlbumsViewModel by activityViewModels()
-    private lateinit var adapter: AlbumAdapter
+    private lateinit var adapter: AlbumPageAdapter
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { results ->
         if (results.values.all { it }) {
             viewModel.loadAlbums()
+        } else {
+            viewModel.onMediaPermissionDenied()
         }
     }
 
@@ -75,24 +76,110 @@ class AlbumsFragment : Fragment() {
     }
 
     private fun setupRecyclerView() {
-        adapter = AlbumAdapter { album ->
-            val action = AlbumsFragmentDirections.actionAlbumsFragmentToAlbumDetailFragment(album.id, album.name)
-            findNavController().navigate(action)
+        adapter = AlbumPageAdapter(
+            onAlbumClick = { album ->
+                val action = AlbumsFragmentDirections.actionAlbumsFragmentToAlbumDetailFragment(album.id, album.name)
+                findNavController().navigate(action)
+            },
+            onMemoryClick = { memory ->
+                val (startMs, endMs) = memoryRange(memory)
+                val action = AlbumsFragmentDirections.actionAlbumsFragmentToPhotoDetailFragment(
+                    photoId = memory.anchorPhotoId,
+                    initialPhoto = null,
+                    filterCameraMake = null,
+                    filterCameraModel = null,
+                    filterLensModel = null,
+                    memoryStartMs = startMs,
+                    memoryEndMs = endMs
+                )
+                findNavController().navigate(action)
+            },
+            onSortClick = { mode -> viewModel.setSortMode(mode) },
+            onExcludedClick = {
+                findNavController().navigate(AlbumsFragmentDirections.actionAlbumsFragmentToExcludedAlbumsFragment())
+            }
+        )
+        val layoutManager = GridLayoutManager(requireContext(), computeSpanCount())
+        layoutManager.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+            override fun getSpanSize(position: Int): Int {
+                val item = adapter.currentList.getOrNull(position)
+                return if (item is AlbumPageItem.AlbumCard) 1 else layoutManager.spanCount
+            }
         }
-        binding.rvAlbums.layoutManager = GridLayoutManager(requireContext(), 3)
+        binding.rvAlbums.layoutManager = layoutManager
         binding.rvAlbums.adapter = adapter
         // 悬浮玻璃导航条会盖住列表底部，按导航条 + 手势条实时预留内边距
         binding.rvAlbums.applyFloatingNavBottomInset()
     }
 
+    /** 回忆卡片对应的本地时区时间范围：那年今日 = 当天 0 点到次日 0 点，月度回忆 = 整月 */
+    private fun memoryRange(memory: Memory): Pair<Long, Long> {
+        val zone = ZoneId.systemDefault()
+        return when (memory.kind) {
+            Memory.Kind.ON_THIS_DAY -> {
+                val date = LocalDate.of(memory.year, memory.month, memory.day)
+                date.atStartOfDay(zone).toInstant().toEpochMilli() to
+                    date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+            }
+            Memory.Kind.MONTH -> {
+                val month = YearMonth.of(memory.year, memory.month)
+                month.atDay(1).atStartOfDay(zone).toInstant().toEpochMilli() to
+                    month.plusMonths(1).atDay(1).atStartOfDay(zone).toInstant().toEpochMilli()
+            }
+        }
+    }
+
+    /** 竖屏手机 2 列；横屏/平板按可用宽度增到 3~4 列 */
+    private fun computeSpanCount(): Int {
+        val widthDp = resources.configuration.screenWidthDp
+        return ((widthDp - 20) / 172).coerceIn(2, 4)
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (_binding == null) return
+        val layoutManager = binding.rvAlbums.layoutManager as? GridLayoutManager ?: return
+        val newSpan = computeSpanCount()
+        if (layoutManager.spanCount != newSpan) {
+            layoutManager.spanCount = newSpan
+            adapter.notifyDataSetChanged()
+        }
+    }
+
     private fun observeData() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                viewModel.albums.collect { albums ->
-                    adapter.submitList(albums)
+                viewModel.uiState.collect { state ->
+                    render(state)
                 }
             }
         }
+    }
+
+    private fun render(state: AlbumsUiState) {
+        val numberFormat = NumberFormat.getIntegerInstance()
+        binding.tvSubtitle.text = if (state.isLoading && state.albums.isEmpty() && state.memories.isEmpty()) {
+            getString(R.string.albums_loading)
+        } else {
+            getString(R.string.albums_subtitle, state.albums.size, numberFormat.format(state.totalPhotoCount))
+        }
+
+        val items = buildList {
+            if (state.memories.isNotEmpty()) {
+                add(AlbumPageItem.MemorySection(state.memories))
+            }
+            if (state.albums.isNotEmpty()) {
+                add(AlbumPageItem.SectionHeader(state.sortMode))
+                state.albums.forEach { album -> add(AlbumPageItem.AlbumCard(album)) }
+            }
+            if (state.excludedCount > 0) {
+                add(AlbumPageItem.ExcludedEntry(state.excludedCount))
+            }
+            if (!state.isLoading && state.albums.isEmpty() && state.excludedCount == 0) {
+                add(AlbumPageItem.Empty)
+            }
+        }
+        adapter.submitList(items)
     }
 
     override fun onDestroyView() {
@@ -100,52 +187,5 @@ class AlbumsFragment : Fragment() {
         binding.rvAlbums.layoutManager = null
         _binding = null
         super.onDestroyView()
-    }
-}
-
-class AlbumAdapter(
-    private val onAlbumClick: (Album) -> Unit
-) : ListAdapter<Album, AlbumAdapter.AlbumViewHolder>(AlbumDiffCallback()) {
-
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): AlbumViewHolder {
-        return AlbumViewHolder(
-            ItemAlbumBinding.inflate(LayoutInflater.from(parent.context), parent, false)
-        )
-    }
-
-    override fun onBindViewHolder(holder: AlbumViewHolder, position: Int) {
-        holder.bind(getItem(position), onAlbumClick)
-    }
-
-    class AlbumViewHolder(private val binding: ItemAlbumBinding) : RecyclerView.ViewHolder(binding.root) {
-        fun bind(album: Album, onClick: (Album) -> Unit) {
-            binding.tvName.text = album.name
-            binding.tvCount.text = "${album.photoCount}张"
-
-            if (album.isExcluded) {
-                binding.tvExcluded.visibility = View.VISIBLE
-                binding.ivCover.alpha = 0.5f
-            } else {
-                binding.tvExcluded.visibility = View.GONE
-                binding.ivCover.alpha = 1.0f
-            }
-
-            Glide.with(binding.root)
-                .load(album.coverUri)
-                .centerCrop()
-                .into(binding.ivCover)
-
-            binding.root.setOnClickListener { onClick(album) }
-        }
-    }
-}
-
-class AlbumDiffCallback : DiffUtil.ItemCallback<Album>() {
-    override fun areItemsTheSame(oldItem: Album, newItem: Album): Boolean {
-        return oldItem.id == newItem.id
-    }
-
-    override fun areContentsTheSame(oldItem: Album, newItem: Album): Boolean {
-        return oldItem == newItem
     }
 }

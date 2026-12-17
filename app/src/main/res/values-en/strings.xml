@@ -289,4 +289,29 @@
     <string name="partial_access_banner">Only the photos you selected are shown. Grant full access to browse your entire library.</string>
     <string name="partial_access_grant">Settings</string>
     <string name="partial_access_toast">Please select "Allow access to all photos and videos" in system settings</string>
+
+    <!-- Albums page redesign -->
+    <string name="albums_subtitle">%1$d albums · %2$s photos</string>
+    <string name="albums_loading">Organizing albums…</string>
+    <string name="albums_memories_title">Memories</string>
+    <string name="albums_section_title">My Albums</string>
+    <string name="albums_sort_count">By count</string>
+    <string name="albums_sort_recent">Recently updated</string>
+    <string name="albums_sort_label">%1$s ▾</string>
+    <string name="albums_excluded_entry">Excluded albums</string>
+    <string name="albums_excluded_count">%1$d ›</string>
+    <string name="albums_empty_title">No albums yet</string>
+    <string name="albums_empty_hint">Allow photo access and your device albums will appear here automatically</string>
+    <string name="album_meta_count">%1$s items</string>
+    <string name="album_meta_count_date">%1$s · %2$s</string>
+    <string name="memory_tag_on_this_day">On this day</string>
+    <string name="memory_tag_month">Monthly</string>
+    <string name="memory_month_title">Monthly Memories</string>
+    <string name="memory_date_full">%2$d/%3$d/%1$d</string>
+    <string name="memory_month_date">%2$d/%1$d</string>
+    <string name="memory_subtitle">%1$s · %2$s</string>
+    <plurals name="memory_years_ago">
+        <item quantity="one">%1$d year ago today</item>
+        <item quantity="other">%1$d years ago today</item>
+    </plurals>
 </resources>

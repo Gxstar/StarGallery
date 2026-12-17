@@ -15,11 +15,17 @@ import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
 import com.gxstar.stargallery.data.model.Album
+import com.gxstar.stargallery.data.model.AlbumPageData
+import com.gxstar.stargallery.data.model.Memory
 import com.gxstar.stargallery.data.model.Photo
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.time.Instant
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -56,46 +62,180 @@ class MediaRepository @Inject constructor(
         }
     }
 
-    suspend fun getAlbums(): List<Album> = withContext(Dispatchers.IO) {
-        val albums = mutableListOf<Album>()
-        val uri = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+    suspend fun getAlbums(): List<Album> = getAlbumPageData().albums
+
+    /**
+     * 相册页一次扫描产出两类数据：
+     * 1. 相册列表（图片 + 视频，与相册详情页数据范围一致；封面优先选最新图片）
+     * 2. 顶部「回忆」：往年今日（按年份）+ 近几个月的高光月份，最多 4 张卡片
+     */
+    suspend fun getAlbumPageData(): AlbumPageData = withContext(Dispatchers.IO) {
+        val uri = MediaStore.Files.getContentUri("external")
         val projection = arrayOf(
-            MediaStore.Images.Media._ID,
-            MediaStore.Images.Media.BUCKET_ID,
-            MediaStore.Images.Media.BUCKET_DISPLAY_NAME
+            MediaStore.Files.FileColumns._ID,
+            MediaStore.Files.FileColumns.BUCKET_ID,
+            MediaStore.Files.FileColumns.BUCKET_DISPLAY_NAME,
+            MediaStore.Files.FileColumns.DATE_TAKEN,
+            MediaStore.Files.FileColumns.DATE_MODIFIED,
+            MediaStore.Files.FileColumns.DATE_ADDED,
+            MediaStore.Files.FileColumns.MEDIA_TYPE
         )
+        val selection = "(${MediaStore.Files.FileColumns.MEDIA_TYPE} = ${MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE} " +
+            "OR ${MediaStore.Files.FileColumns.MEDIA_TYPE} = ${MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO})"
 
-        // 使用 Map 存储相册信息：bucketId -> (封面photoId, 相册名, 数量)
-        data class AlbumInfo(var coverPhotoId: Long, var name: String, var count: Int)
-        val albumMap = mutableMapOf<Long, AlbumInfo>()
+        class AlbumBuilder(val id: Long, val name: String) {
+            var count = 0
+            var lastTakenAt = 0L
+            var imageCoverUri: Uri? = null
+            var imageCoverDate = -1L
+            var videoCoverUri: Uri? = null
+            var videoCoverDate = -1L
+            fun coverUri(): Uri? = imageCoverUri ?: videoCoverUri
+        }
 
-        // 按拍摄时间降序，这样第一个遇到的图片就是最新/封面
-        contentResolver.query(uri, projection, null, null, "${MediaStore.Images.Media.DATE_TAKEN} DESC")?.use { cursor ->
-            val idIndex = cursor.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
-            val bucketIdIndex = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.BUCKET_ID)
-            val bucketNameIndex = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.BUCKET_DISPLAY_NAME)
+        class MemoryBuilder(val year: Int, val month: Int, val day: Int) {
+            var count = 0
+            var newestDate = -1L
+            var anchorPhotoId = -1L
+            var anchorBucketId = -1L
+            val imageUris = ArrayList<Uri>(4)
+            val videoUris = ArrayList<Uri>(4)
+
+            fun add(id: Long, bucketId: Long, uri: Uri, date: Long, isVideo: Boolean) {
+                count++
+                if (isVideo) {
+                    if (videoUris.size < 4) videoUris.add(uri)
+                } else {
+                    if (imageUris.size < 4) imageUris.add(uri)
+                }
+                if (date > newestDate) {
+                    newestDate = date
+                    anchorPhotoId = id
+                    anchorBucketId = bucketId
+                }
+            }
+
+            fun coverUris(): List<Uri> = if (imageUris.isNotEmpty()) imageUris else videoUris
+        }
+
+        val albumMap = HashMap<Long, AlbumBuilder>()
+        val today = LocalDate.now()
+        val onThisDayMap = HashMap<Int, MemoryBuilder>()
+        val monthMap = HashMap<YearMonth, MemoryBuilder>()
+
+        contentResolver.query(uri, projection, selection, null, "${MediaStore.Files.FileColumns.DATE_TAKEN} DESC")?.use { cursor ->
+            val idIndex = cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns._ID)
+            val bucketIdIndex = cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.BUCKET_ID)
+            val bucketNameIndex = cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.BUCKET_DISPLAY_NAME)
+            val dateTakenIndex = cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.DATE_TAKEN)
+            val dateModifiedIndex = cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.DATE_MODIFIED)
+            val dateAddedIndex = cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.DATE_ADDED)
+            val mediaTypeIndex = cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.MEDIA_TYPE)
 
             while (cursor.moveToNext()) {
-                val photoId = cursor.getLong(idIndex)
+                val id = cursor.getLong(idIndex)
                 val bucketId = cursor.getLong(bucketIdIndex)
                 val bucketName = cursor.getString(bucketNameIndex) ?: "Unknown"
+                val mediaType = cursor.getInt(mediaTypeIndex)
+                val isVideo = mediaType == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO
+                val date = Photo.normalizeDateTaken(
+                    cursor.getLong(dateTakenIndex),
+                    cursor.getLong(dateModifiedIndex),
+                    cursor.getLong(dateAddedIndex)
+                )
+                val contentUri = ContentUris.withAppendedId(uri, id)
 
-                val existing = albumMap[bucketId]
-                if (existing != null) {
-                    existing.count++
+                // 相册聚合
+                val album = albumMap.getOrPut(bucketId) { AlbumBuilder(bucketId, bucketName) }
+                album.count++
+                if (date > album.lastTakenAt) album.lastTakenAt = date
+                if (isVideo) {
+                    if (date > album.videoCoverDate) {
+                        album.videoCoverDate = date
+                        album.videoCoverUri = contentUri
+                    }
                 } else {
-                    albumMap[bucketId] = AlbumInfo(photoId, bucketName, 1)
+                    if (date > album.imageCoverDate) {
+                        album.imageCoverDate = date
+                        album.imageCoverUri = contentUri
+                    }
+                }
+
+                // 回忆聚合（按本地时区日程归类）
+                val localDate = Instant.ofEpochMilli(date).atZone(ZoneId.systemDefault()).toLocalDate()
+                if (localDate.year < today.year &&
+                    localDate.monthValue == today.monthValue &&
+                    localDate.dayOfMonth == today.dayOfMonth
+                ) {
+                    onThisDayMap.getOrPut(localDate.year) {
+                        MemoryBuilder(localDate.year, localDate.monthValue, localDate.dayOfMonth)
+                    }.add(id, bucketId, contentUri, date, isVideo)
+                }
+
+                val month = YearMonth.of(localDate.year, localDate.monthValue)
+                val currentMonth = YearMonth.from(today)
+                if (month < currentMonth) {
+                    monthMap.getOrPut(month) {
+                        MemoryBuilder(localDate.year, localDate.monthValue, 0)
+                    }.add(id, bucketId, contentUri, date, isVideo)
                 }
             }
         }
 
-        // 转换为 Album 列表
-        for ((bucketId, info) in albumMap) {
-            val coverUri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, info.coverPhotoId)
-            albums.add(Album(bucketId, info.name, coverUri, info.count))
+        val albums = albumMap.values.map { builder ->
+            Album(
+                id = builder.id,
+                name = builder.name,
+                coverUri = builder.coverUri(),
+                photoCount = builder.count,
+                lastTakenAt = builder.lastTakenAt
+            )
+        }.sortedByDescending { it.photoCount }
+
+        val memories = mutableListOf<Memory>()
+        onThisDayMap.values
+            .sortedByDescending { it.year }
+            .take(MAX_ON_THIS_DAY_MEMORIES)
+            .forEach { builder ->
+                memories.add(
+                    Memory(
+                        key = "today-${builder.year}",
+                        kind = Memory.Kind.ON_THIS_DAY,
+                        year = builder.year,
+                        month = builder.month,
+                        day = builder.day,
+                        photoCount = builder.count,
+                        coverUris = builder.coverUris(),
+                        anchorPhotoId = builder.anchorPhotoId,
+                        anchorBucketId = builder.anchorBucketId
+                    )
+                )
+            }
+
+        val remaining = MAX_MEMORIES - memories.size
+        if (remaining > 0) {
+            monthMap.entries
+                .filter { it.value.count >= MIN_MONTH_MEMORY_PHOTOS }
+                .sortedByDescending { it.key }
+                .take(remaining)
+                .forEach { (month, builder) ->
+                    memories.add(
+                        Memory(
+                            key = "month-${month.year}-${month.monthValue}",
+                            kind = Memory.Kind.MONTH,
+                            year = month.year,
+                            month = month.monthValue,
+                            day = 0,
+                            photoCount = builder.count,
+                            coverUris = builder.coverUris(),
+                            anchorPhotoId = builder.anchorPhotoId,
+                            anchorBucketId = builder.anchorBucketId
+                        )
+                    )
+                }
         }
 
-        albums.sortedByDescending { it.photoCount }
+        AlbumPageData(albums = albums, memories = memories)
     }
 
     suspend fun getPhotosByBucket(bucketId: Long, sortType: SortType = SortType.DATE_TAKEN): List<Photo> = withContext(Dispatchers.IO) {
@@ -485,6 +625,10 @@ class MediaRepository @Inject constructor(
     }
 
     companion object {
+        private const val MAX_MEMORIES = 4
+        private const val MAX_ON_THIS_DAY_MEMORIES = 3
+        private const val MIN_MONTH_MEMORY_PHOTOS = 3
+
         /**
          * 所有可用 EXIF 标签（字符串形式），排除缩略图/已修正的标签。
          * TAG_ORIENTATION 和 TAG_IMAGE_WIDTH/LENGTH 由调用方根据编辑结果覆盖。

@@ -42,7 +42,25 @@
         android:label="@string/albums_title">
         <action
             android:id="@+id/action_albumsFragment_to_albumDetailFragment"
-            app:destination="@id/albumDetailFragment" />
+            app:destination="@id/albumDetailFragment"
+            app:enterAnim="@anim/slide_in_right"
+            app:exitAnim="@anim/slide_out_left"
+            app:popEnterAnim="@anim/slide_in_left"
+            app:popExitAnim="@anim/slide_out_right" />
+        <action
+            android:id="@+id/action_albumsFragment_to_photoDetailFragment"
+            app:destination="@id/photoDetailFragment"
+            app:enterAnim="@anim/slide_in_right"
+            app:exitAnim="@anim/slide_out_left"
+            app:popEnterAnim="@anim/slide_in_left"
+            app:popExitAnim="@anim/slide_out_right">
+            <argument
+                android:name="photoId"
+                app:argType="long" />
+        </action>
+        <action
+            android:id="@+id/action_albumsFragment_to_excludedAlbumsFragment"
+            app:destination="@id/excludedAlbumsFragment" />
     </fragment>
 
     <fragment
@@ -80,6 +98,15 @@
             android:name="filterLensModel"
             app:argType="string"
             app:nullable="true" />
+        <!-- 回忆模式：只在 [memoryStartMs, memoryEndMs) 时间范围内的照片中翻页；-1 表示非回忆模式 -->
+        <argument
+            android:name="memoryStartMs"
+            app:argType="long"
+            android:defaultValue="-1L" />
+        <argument
+            android:name="memoryEndMs"
+            app:argType="long"
+            android:defaultValue="-1L" />
     </fragment>
 
     <fragment

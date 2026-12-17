@@ -15,6 +15,7 @@
         <item name="colorSurfaceContainer">@color/background_white</item>
         <item name="colorSurfaceContainerHigh">@color/background_white</item>
         <item name="colorSurfaceContainerHighest">@color/background_white</item>
+        <item name="android:popupMenuStyle">@style/AppPopupMenuStyle</item>
     </style>
 
     <style name="CustomBottomSheetDialogTheme" parent="Theme.Material3.Dark.BottomSheetDialog">
