@@ -533,6 +533,9 @@ class PhotoPageViewHolder(
             .placeholder(android.R.color.black)
             .error(android.R.color.darker_gray)
             .fitCenter()
+            // 详情页大图不占内存缓存：一张全屏图就能把首页网格的缩略图缓存整批挤出，
+            // 返回列表时所有可见格重新解码 → 占位图闪一下
+            .skipMemoryCache(true)
             .addListener(imageLoadListener("loadFullImage", photo))
             .into(binding.ivPhoto)
     }
@@ -550,6 +553,7 @@ class PhotoPageViewHolder(
             .error(android.R.color.darker_gray)
             .fitCenter()
             .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
+            .skipMemoryCache(true)
             .addListener(imageLoadListener("loadWithSubsampling", photo))
             .into(binding.ivPhoto)
     }

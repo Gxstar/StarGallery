@@ -9,7 +9,7 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
-import com.bumptech.glide.Glide
+import com.bumptech.glide.RequestManager
 import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions
 import com.gxstar.stargallery.R
 import com.gxstar.stargallery.data.model.Album
@@ -42,6 +42,7 @@ sealed interface AlbumPageItem {
 }
 
 class AlbumPageAdapter(
+    private val requestManager: RequestManager,
     private val onAlbumClick: (Album) -> Unit,
     private val onMemoryClick: (Memory) -> Unit,
     private val onSortClick: (AlbumSortMode) -> Unit,
@@ -61,7 +62,8 @@ class AlbumPageAdapter(
         return when (viewType) {
             TYPE_MEMORY_SECTION -> MemorySectionHolder(
                 ItemMemorySectionBinding.inflate(inflater, parent, false),
-                onMemoryClick
+                onMemoryClick,
+                requestManager
             )
             TYPE_SECTION_HEADER -> SectionHeaderHolder(
                 ItemAlbumSectionHeaderBinding.inflate(inflater, parent, false),
@@ -69,7 +71,8 @@ class AlbumPageAdapter(
             )
             TYPE_ALBUM_CARD -> AlbumCardHolder(
                 ItemAlbumBinding.inflate(inflater, parent, false),
-                onAlbumClick
+                onAlbumClick,
+                requestManager
             )
             TYPE_EXCLUDED_ENTRY -> ExcludedEntryHolder(
                 ItemAlbumExcludedEntryBinding.inflate(inflater, parent, false),
@@ -92,10 +95,11 @@ class AlbumPageAdapter(
 
 private class MemorySectionHolder(
     private val binding: ItemMemorySectionBinding,
-    onMemoryClick: (Memory) -> Unit
+    onMemoryClick: (Memory) -> Unit,
+    requestManager: RequestManager
 ) : RecyclerView.ViewHolder(binding.root) {
 
-    private val carouselAdapter = MemoryCarouselAdapter(onMemoryClick)
+    private val carouselAdapter = MemoryCarouselAdapter(onMemoryClick, requestManager)
 
     init {
         binding.rvMemories.apply {
@@ -143,7 +147,8 @@ private class SectionHeaderHolder(
 
 private class AlbumCardHolder(
     private val binding: ItemAlbumBinding,
-    private val onAlbumClick: (Album) -> Unit
+    private val onAlbumClick: (Album) -> Unit,
+    private val requestManager: RequestManager
 ) : RecyclerView.ViewHolder(binding.root) {
 
     fun bind(album: Album) {
@@ -152,7 +157,10 @@ private class AlbumCardHolder(
         binding.tvMeta.text = albumMetaText(context, album)
         binding.ivCover.contentDescription = album.name
 
-        Glide.with(binding.ivCover)
+        // 绑定发生在 itemView 加入 RecyclerView 之前，Glide.with(view) 找不到所属 Fragment
+        // 会落到 Activity 级 RequestManager，页面销毁时在途请求不会取消 → 持有 itemView → 点击回调 → Fragment 泄漏。
+        // 统一使用相册页 Fragment 作用域的 RequestManager，随 Fragment 生命周期自动清理。
+        requestManager
             .load(album.coverUri)
             .centerCrop()
             .override(520, 520)
@@ -181,13 +189,15 @@ private class ExcludedEntryHolder(
 private class EmptyHolder(binding: ItemAlbumsEmptyBinding) : RecyclerView.ViewHolder(binding.root)
 
 private class MemoryCarouselAdapter(
-    private val onMemoryClick: (Memory) -> Unit
+    private val onMemoryClick: (Memory) -> Unit,
+    private val requestManager: RequestManager
 ) : ListAdapter<Memory, MemoryCarouselAdapter.Holder>(MemoryDiffCallback()) {
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
         return Holder(
             ItemMemoryCardBinding.inflate(LayoutInflater.from(parent.context), parent, false),
-            onMemoryClick
+            onMemoryClick,
+            requestManager
         )
     }
 
@@ -197,7 +207,8 @@ private class MemoryCarouselAdapter(
 
     class Holder(
         private val binding: ItemMemoryCardBinding,
-        private val onMemoryClick: (Memory) -> Unit
+        private val onMemoryClick: (Memory) -> Unit,
+        private val requestManager: RequestManager
     ) : RecyclerView.ViewHolder(binding.root) {
 
         private val covers = listOf(
@@ -233,7 +244,7 @@ private class MemoryCarouselAdapter(
             covers.forEachIndexed { index, imageView ->
                 if (index < uris.size) {
                     imageView.visibility = View.VISIBLE
-                    Glide.with(imageView)
+                    requestManager
                         .load(uris[index])
                         .centerCrop()
                         .override(480, 480)
@@ -242,7 +253,7 @@ private class MemoryCarouselAdapter(
                         .transition(DrawableTransitionOptions.withCrossFade(180))
                         .into(imageView)
                 } else {
-                    Glide.with(imageView).clear(imageView)
+                    requestManager.clear(imageView)
                     imageView.visibility = View.GONE
                 }
             }

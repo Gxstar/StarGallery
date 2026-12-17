@@ -17,11 +17,15 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.bumptech.glide.Glide
+import com.bumptech.glide.RequestManager
+import android.widget.ImageView
 import com.gxstar.stargallery.MainActivity
 import com.gxstar.stargallery.R
 import com.gxstar.stargallery.data.model.Memory
 import com.gxstar.stargallery.databinding.FragmentAlbumsBinding
 import com.gxstar.stargallery.ui.common.GlassStyler
+import com.gxstar.stargallery.ui.common.ExitAnimationFlashGuard
 import com.gxstar.stargallery.ui.common.FloatingNavMetrics.applyFloatingNavBottomInset
 import com.gxstar.stargallery.ui.common.FloatingNavMetrics.applyHeaderTopInsets
 import dagger.hilt.android.AndroidEntryPoint
@@ -46,6 +50,8 @@ class AlbumsFragment : Fragment() {
     private var headerFadeDistancePx = 1f
     /** 精确累计滚动偏移（RecyclerView 估算 API 在混合高度列表跨行时会回跳） */
     private var headerScrollPx = 0f
+    /** Fragment 作用域 Glide 请求管理器：页面销毁时取消在途封面请求 */
+    private var coverRequestManager: RequestManager? = null
     private val searchBackCallback = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
             exitSearchMode()
@@ -69,6 +75,7 @@ class AlbumsFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        ExitAnimationFlashGuard.attach(view)
         setupRecyclerView()
         setupHeaderGlass()
         setupHeaderOverlay()
@@ -229,7 +236,11 @@ class AlbumsFragment : Fragment() {
     }
 
     private fun setupRecyclerView() {
+        val requestManager = Glide.with(this).also { coverRequestManager = it }
         adapter = AlbumPageAdapter(
+            // Fragment 作用域 RequestManager：随页面销毁自动取消在途封面请求，避免 Activity 级
+            // 请求持有 itemView（点击回调又持有本 Fragment）导致 AlbumsFragment 泄漏
+            requestManager = requestManager,
             onAlbumClick = { album ->
                 val action = AlbumsFragmentDirections.actionAlbumsFragmentToAlbumDetailFragment(album.id, album.name)
                 findNavController().navigate(action)
@@ -340,6 +351,10 @@ class AlbumsFragment : Fragment() {
     }
 
     override fun onDestroyView() {
+        // 返回栈场景 Fragment 不会销毁，但 view 已销毁：主动清理在途封面请求，
+        // 避免请求 target 持有旧 itemView 触发 Fragment#onDestroyView 泄漏
+        _binding?.let { b -> clearCoverRequests(b.root) }
+        coverRequestManager = null
         if (isSearchMode) {
             isSearchMode = false
             viewModel.setSearchQuery(null)
@@ -350,5 +365,17 @@ class AlbumsFragment : Fragment() {
         binding.rvAlbums.layoutManager = null
         _binding = null
         super.onDestroyView()
+    }
+
+    private fun clearCoverRequests(view: View) {
+        val manager = coverRequestManager ?: return
+        if (view is ImageView) {
+            manager.clear(view)
+        }
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) {
+                clearCoverRequests(view.getChildAt(i))
+            }
+        }
     }
 }

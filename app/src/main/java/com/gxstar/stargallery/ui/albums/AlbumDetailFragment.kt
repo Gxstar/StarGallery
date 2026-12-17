@@ -36,6 +36,7 @@ import com.gxstar.stargallery.data.model.Photo
 import com.gxstar.stargallery.data.repository.MediaRepository
 import com.gxstar.stargallery.databinding.FragmentPhotosBinding
 import com.gxstar.stargallery.ui.common.FloatingNavMetrics.applyHeaderTopInsets
+import com.gxstar.stargallery.ui.common.ExitAnimationFlashGuard
 import com.gxstar.stargallery.ui.common.GlassStyler
 import com.gxstar.stargallery.ui.common.DeleteOptionsBottomSheet
 import com.gxstar.stargallery.ui.common.GridSpanCalculator
@@ -132,6 +133,7 @@ class AlbumDetailFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        ExitAnimationFlashGuard.attach(view)
         requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, backPressedCallback)
         loadSpanCount()
         calculateItemSize()

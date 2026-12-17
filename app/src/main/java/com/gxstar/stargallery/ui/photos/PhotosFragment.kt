@@ -46,6 +46,7 @@ import com.gxstar.stargallery.ui.photos.filter.FilterDimensionId
 import com.google.android.material.chip.Chip
 import me.zhanghai.android.fastscroll.FastScrollerBuilder
 import com.gxstar.stargallery.ui.common.FloatingNavMetrics
+import com.gxstar.stargallery.ui.common.ExitAnimationFlashGuard
 import com.gxstar.stargallery.ui.common.FloatingNavMetrics.applyFloatingNavBottomInset
 import com.gxstar.stargallery.ui.common.FloatingNavMetrics.applyHeaderTopInsets
 import com.gxstar.stargallery.ui.common.GlassStyler
@@ -111,9 +112,12 @@ class PhotosFragment : Fragment() {
     private var currentSpanCount = GridSpanCalculator.MIN_SPAN_COUNT
     private var itemSize = 0
     /** 本次 view 重建后是否还需要恢复滚动位置（首次提交列表后执行一次） */
-    private var restoreScrollPending = true
     private var savedScrollPosition = -1
     private var savedScrollOffset = 0
+    /** 离开本页时保存的 LayoutManager 原生状态，返回时交给 LayoutManager 自己恢复（视觉位置零误差） */
+    private var savedGridState: android.os.Parcelable? = null
+    /** 上次销毁视图时的列表 paddingTop，返回重建时先还原，避免首帧按 XML 默认 72dp 布局后再跳一次 */
+    private var lastGridPaddingTop = 0
     private var fastScrollerReady = false
 
     // 收藏操作类型
@@ -208,6 +212,7 @@ class PhotosFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        ExitAnimationFlashGuard.attach(view)
         initMediaChangeDetector()
         setupRecyclerView()
         setupHeaderOverlay()
@@ -398,6 +403,10 @@ class PhotosFragment : Fragment() {
         binding.rvPhotos.apply {
             layoutManager = gridLayoutManager
             adapter = photoListAdapter
+            val restoredTop = lastGridPaddingTop.takeIf { it > 0 } ?: viewModel.lastGridPaddingTop
+            if (restoredTop > 0) {
+                updatePadding(top = restoredTop)
+            }
             setHasFixedSize(true)
             setItemViewCacheSize(8) // 减小缓存，避免快速刷新时出现复用残留
             photoItemAnimator = PhotoItemAnimator().apply {
@@ -417,6 +426,9 @@ class PhotosFragment : Fragment() {
         selectionManager.init()
         bindSelectionProviders()
 
+        // view 重建（从详情页/其他页返回）时，adapter 已持有旧列表，
+        // 必须在这里直接设置 scroll 位置，让首帧就在原位置，而不是等 onResume post 一帧后再跳
+        restoreScrollPosition()
         setupGlidePreloader()
     }
 
@@ -760,18 +772,6 @@ class PhotosFragment : Fragment() {
                     val anchorPhotoId = if (isSortChanged) findFirstVisiblePhotoId() else -1L
 
                     val submitCallback = Runnable {
-                        // 首次提交后恢复上次滚动位置：tab 切回图库时停在原处，
-                        // 而不是跳回顶部（跳顶部正是「像重新加载」的主要来源）
-                        if (restoreScrollPending) {
-                            restoreScrollPending = false
-                            val position = viewModel.lastGridPosition
-                            if (position > 0) {
-                                gridLayoutManager?.scrollToPositionWithOffset(
-                                    position, viewModel.lastGridOffset
-                                )
-                            }
-                        }
-
                         if (isSortChanged && anchorPhotoId >= 0) {
                             scrollToPhotoById(anchorPhotoId)
                         }
@@ -1278,29 +1278,44 @@ class PhotosFragment : Fragment() {
      */
     private fun saveScrollPosition(): Int {
         val position = gridLayoutManager?.findFirstVisibleItemPosition() ?: RecyclerView.NO_POSITION
+        savedGridState = gridLayoutManager?.onSaveInstanceState()
         if (position != RecyclerView.NO_POSITION) {
             val firstVisibleView = gridLayoutManager?.findViewByPosition(position)
-            savedScrollOffset = firstVisibleView?.top ?: 0
+            // offset 相对内容区起点（paddingTop 之后）且不含 item 顶部装饰
+            savedScrollOffset =
+                ((firstVisibleView?.let { gridLayoutManager?.getDecoratedTop(it) } ?: 0) -
+                    binding.rvPhotos.paddingTop)
         }
         savedScrollPosition = position
         return position
     }
 
     /**
-     * 恢复滚动位置
+     * 恢复滚动位置。
+     * 优先使用 LayoutManager 原生 SavedState（框架级精确恢复）；
+     * 仅在没有 state 时退回 position + offset 的手动锚定。
      */
     private fun restoreScrollPosition() {
+        val state = savedGridState ?: viewModel.lastGridState
+        savedGridState = null
+        viewModel.lastGridState = null
+        if (state != null) {
+            savedScrollPosition = -1
+            try {
+                gridLayoutManager?.onRestoreInstanceState(state)
+            } catch (e: Exception) {
+                // 忽略
+            }
+            return
+        }
         val position = savedScrollPosition
+        if (position < 0) return
         val offset = savedScrollOffset
         savedScrollPosition = -1
-        if (position >= 0) {
-            binding.rvPhotos.post {
-                try {
-                    gridLayoutManager?.scrollToPositionWithOffset(position, offset)
-                } catch (e: Exception) {
-                    // 忽略
-                }
-            }
+        try {
+            gridLayoutManager?.scrollToPositionWithOffset(position, offset)
+        } catch (e: Exception) {
+            // 忽略
         }
     }
 
@@ -1385,9 +1400,7 @@ class PhotosFragment : Fragment() {
         super.onResume()
         // 从系统设置返回后检测权限是否升级（部分 → 完整）或降级，触发对应处理
         checkMediaAccessOnResume()
-        if (savedScrollPosition >= 0) {
-            restoreScrollPosition()
-        }
+        restoreScrollPosition()
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -1418,14 +1431,13 @@ class PhotosFragment : Fragment() {
     }
 
     override fun onDestroyView() {
-        // 记住网格滚动位置，切回图库时恢复（ViewModel 是 Activity 作用域，能跨 view 存活）
+        // 保存 LayoutManager 原生状态（含锚点 position + 相对 paddingTop 的偏移），
+        // 返回重建时原样交还 LayoutManager，避免手算 offset 误差导致列表位置偏移/闪烁
         gridLayoutManager?.let { lm ->
-            val first = lm.findFirstVisibleItemPosition()
-            if (first != RecyclerView.NO_POSITION) {
-                viewModel.lastGridPosition = first
-                viewModel.lastGridOffset = lm.findViewByPosition(first)?.top ?: 0
-            }
+            viewModel.lastGridState = lm.onSaveInstanceState()
         }
+        lastGridPaddingTop = binding.rvPhotos.paddingTop
+        viewModel.lastGridPaddingTop = lastGridPaddingTop
         (activity as? MainActivity)?.unbindBottomSearch(this)
         mediaChangeDetector.destroy()
         selectionManager.clear()

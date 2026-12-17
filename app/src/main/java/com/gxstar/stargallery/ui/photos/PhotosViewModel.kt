@@ -65,8 +65,10 @@ class PhotosViewModel @Inject constructor(
      * tab 切到相册时 PhotosFragment 的 view 会被销毁重建，不记住的话回到图库会跳回顶部，
      * 看起来像「重新加载」。恢复逻辑在 PhotosFragment 首次提交列表后执行。
      */
-    var lastGridPosition: Int = 0
-    var lastGridOffset: Int = 0
+    /** 网格列表的 LayoutManager 原生滚动状态（比手算 position+offset 精确，含隐藏锚点与装饰） */
+    var lastGridState: android.os.Parcelable? = null
+    /** 与 [lastGridState] 配套：保存时的列表 paddingTop（恢复时需一致锚点坐标才对得上） */
+    var lastGridPaddingTop: Int = 0
 
     private val _currentGroupType = MutableStateFlow(GroupType.DAY)
     val currentGroupType: StateFlow<GroupType> = _currentGroupType.asStateFlow()

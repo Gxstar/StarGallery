@@ -41,6 +41,7 @@ import com.gxstar.stargallery.data.repository.MediaRepository
 import com.gxstar.stargallery.util.HdrDisplayManager
 import com.gxstar.stargallery.databinding.FragmentPhotoDetailBinding
 import com.gxstar.stargallery.ui.common.DeleteOptionsBottomSheet
+import com.gxstar.stargallery.ui.common.ExitAnimationFlashGuard
 import com.gxstar.stargallery.ui.photos.PhotosFragment
 import com.yalantis.ucrop.UCrop
 import dagger.hilt.android.AndroidEntryPoint
@@ -137,6 +138,7 @@ class PhotoDetailFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        ExitAnimationFlashGuard.attach(view)
         setupBackPressedCallback()
         setupGlassOverlays()
         setupWindowInsets()
