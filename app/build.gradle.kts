@@ -18,8 +18,8 @@ android {
         applicationId = "com.gxstar.stargallery"
         minSdk = 35
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -66,7 +66,8 @@ android {
     buildToolsVersion = "36.0.0"
 }
 
-// 产物命名：StarGallery-v{versionName}-{versionCode}-{variant}.apk
+// 产物命名：release 用规范发布名 StarGallery-v{versionName}-release.apk；
+// debug 保持 StarGallery-v{versionName}-{versionCode}-debug.apk。
 // 使用 AGP 原生 outputFileName，避免旧版 doLast+renameTo 在增量构建时
 // 把 Gradle 输出的 APK 改名移走、导致下次构建产出残缺文件（无 dex）的问题。
 val appLabel = "StarGallery"
@@ -75,7 +76,12 @@ val appVerCode = android.defaultConfig.versionCode
 androidComponents {
     onVariants { variant ->
         variant.outputs.forEach { output ->
-            output.outputFileName.set("$appLabel-v$appVerName-$appVerCode-${variant.name}.apk")
+            val fileName = if (variant.buildType == "release") {
+                "$appLabel-v$appVerName-release.apk"
+            } else {
+                "$appLabel-v$appVerName-$appVerCode-${variant.name}.apk"
+            }
+            output.outputFileName.set(fileName)
         }
     }
 }
