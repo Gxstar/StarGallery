@@ -318,20 +318,21 @@ class PhotosFragment : Fragment() {
         }
     }
 
-    /** 正常态：滚动时渐隐底随偏移淡出并轻微上移；搜索/多选态保持实底保证输入与计数可读 */
+    /**
+     * 顶栏渐隐底：正常/搜索/多选三种模式共用同一套滚动联动。
+     * 选择态和搜索态不再强制切回白底，顶栏玻璃同样浮在照片上；
+     * 搜索副标题直接压在透明区会看不清，跟随底一起淡出。
+     */
     private fun applyHeaderScrollState() {
         val b = _binding ?: return
-        if (b.normalToolbar.visibility != View.VISIBLE) {
-            b.topBackdrop.alpha = 1f
-            b.topBackdrop.translationY = 0f
-            return
-        }
         val offset = b.rvPhotos.computeVerticalScrollOffset().coerceAtLeast(0).toFloat()
         val maxFade = headerFadeDistancePx.coerceAtLeast(1f)
         val t = (offset / maxFade).coerceIn(0f, 1f)
         val eased = t * t * (3f - 2f * t)
-        b.topBackdrop.alpha = 1f - eased
+        val backdropAlpha = 1f - eased
+        b.topBackdrop.alpha = backdropAlpha
         b.topBackdrop.translationY = -offset.coerceAtMost(maxFade) * 0.35f
+        b.tvSearchSubtitle.alpha = backdropAlpha
     }
 
     private fun syncBottomSearchVisibility() {
