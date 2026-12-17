@@ -47,6 +47,7 @@ import com.google.android.material.chip.Chip
 import me.zhanghai.android.fastscroll.FastScrollerBuilder
 import com.gxstar.stargallery.ui.common.FloatingNavMetrics
 import com.gxstar.stargallery.ui.common.FloatingNavMetrics.applyFloatingNavBottomInset
+import com.gxstar.stargallery.ui.common.FloatingNavMetrics.applyHeaderTopInsets
 import com.gxstar.stargallery.ui.common.GlassStyler
 import com.gxstar.stargallery.ui.common.GridSpanCalculator
 import com.gxstar.stargallery.ui.common.GridSpanPreferences
@@ -95,6 +96,7 @@ class PhotosFragment : Fragment() {
     private var photoItemAnimator: PhotoItemAnimator? = null
     private var glidePreloader: RecyclerViewPreloader<*>? = null
     private var gridSpacingItemDecoration: GridSpacingItemDecoration? = null
+    private var gridScrollHelper: PhotoGridFastScrollHelper? = null
 
     @Inject
     lateinit var sharedPreferences: SharedPreferences
@@ -287,6 +289,7 @@ class PhotosFragment : Fragment() {
         GlassStyler.apply(binding.glassSelectionPill, backdrop)
         GlassStyler.apply(binding.glassSelectionActions, backdrop)
 
+        applyHeaderTopInsets(binding.topHeaderContent, binding.statusBarScrim)
         headerFadeDistancePx = 72f * resources.displayMetrics.density
         binding.topHeaderLayer.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             updateGridTopPadding()
@@ -325,7 +328,9 @@ class PhotosFragment : Fragment() {
      */
     private fun applyHeaderScrollState() {
         val b = _binding ?: return
-        val offset = b.rvPhotos.computeVerticalScrollOffset().coerceAtLeast(0).toFloat()
+        // 用与 FastScroller 同一套精确行模型算滚动偏移；RecyclerView 估算 API 在跨日期头/行高变化时会回跳
+        val offset = (gridScrollHelper?.getScrollOffset() ?: b.rvPhotos.computeVerticalScrollOffset())
+            .coerceAtLeast(0).toFloat()
         val maxFade = headerFadeDistancePx.coerceAtLeast(1f)
         val t = (offset / maxFade).coerceIn(0f, 1f)
         val eased = t * t * (3f - 2f * t)
@@ -433,16 +438,18 @@ class PhotosFragment : Fragment() {
             }
             ""
         }
+        // 精确行模型同时供顶栏渐隐底计算真实滚动偏移（RecyclerView.computeVerticalScrollOffset
+        // 对混合高度的日期头+照片网格是估算值，跨行时会回跳，导致渐隐底瞬间复白）
+        val scrollHelper = PhotoGridFastScrollHelper(
+            recyclerView = binding.rvPhotos,
+            spacingPx = spacingPx,
+            popupTextProvider = popupTextProvider
+        )
+        gridScrollHelper = scrollHelper
         FastScrollerBuilder(binding.rvPhotos)
             // 默认 RecyclerViewHelper 假设网格项等高且不跨列，
             // 与「整行日期头 + 图片格」混排的网格不符，会导致滚动条乱跳；改用精确行模型
-            .setViewHelper(
-                PhotoGridFastScrollHelper(
-                    recyclerView = binding.rvPhotos,
-                    spacingPx = spacingPx,
-                    popupTextProvider = popupTextProvider
-                )
-            )
+            .setViewHelper(scrollHelper)
             .setPadding(0, 0, 0, bottomNavReserve)
             .setPopupTextProvider(popupTextProvider)
             .setPopupStyle { popupView ->
@@ -1429,6 +1436,7 @@ class PhotosFragment : Fragment() {
         binding.rvPhotos.adapter = null
         photoItemAnimator = null
         gridSpacingItemDecoration = null
+        gridScrollHelper = null
         fastScrollerReady = false
         _binding = null
         super.onDestroyView()

@@ -42,6 +42,60 @@ object FloatingNavMetrics {
      *
      * 调用后 XML 里的固定 paddingBottom 会被此处的动态值覆盖，避免机型差异导致遮挡。
      */
+    /**
+     * 给顶栏浮层应用状态栏适配：
+     * - 胶囊内容顶部增加状态栏内边距，避免胶囊压到状态栏；
+     * - 状态栏高度区域叠一层从 surface 渐隐到透明的保护渐变，滚动后照片可以透出，
+     *   同时深色照片上状态栏图标仍然可读。
+     *
+     * 页面根布局不再 fitsSystemWindows（否则 RecyclerView 会被整体内缩到状态栏下方，
+     * 照片滚到状态栏下沿就被截断，屏幕顶端留下一条白带）。
+     */
+    fun applyHeaderTopInsets(content: View, scrim: View) {
+        val density = content.resources.displayMetrics.density
+        val baseTop = content.paddingTop
+        val surface = com.google.android.material.color.MaterialColors.getColor(
+            scrim, com.google.android.material.R.attr.colorSurface
+        )
+        ViewCompat.setOnApplyWindowInsetsListener(content) { view, windowInsets ->
+            val topInset = windowInsets
+                .getInsets(WindowInsetsCompat.Type.statusBars())
+                .top
+            val target = baseTop + topInset
+            if (view.paddingTop != target) {
+                view.updatePadding(top = target)
+            }
+            val scrimHeight = if (topInset > 0) topInset + (6f * density).toInt() else 0
+            val lp = scrim.layoutParams
+            if (lp != null && lp.height != scrimHeight) {
+                lp.height = scrimHeight
+                scrim.layoutParams = lp
+            }
+            if (scrim.background == null && scrimHeight > 0) {
+                val gradient = android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(
+                        android.graphics.Color.argb(
+                            140,
+                            android.graphics.Color.red(surface),
+                            android.graphics.Color.green(surface),
+                            android.graphics.Color.blue(surface)
+                        ),
+                        android.graphics.Color.argb(
+                            0,
+                            android.graphics.Color.red(surface),
+                            android.graphics.Color.green(surface),
+                            android.graphics.Color.blue(surface)
+                        )
+                    )
+                )
+                scrim.background = gradient
+            }
+            windowInsets
+        }
+        ViewCompat.requestApplyInsets(content)
+    }
+
     fun View.applyFloatingNavBottomInset() {
         ViewCompat.setOnApplyWindowInsetsListener(this) { view, windowInsets ->
             val systemBarBottom = windowInsets

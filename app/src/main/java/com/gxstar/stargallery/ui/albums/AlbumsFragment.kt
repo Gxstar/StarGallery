@@ -23,6 +23,7 @@ import com.gxstar.stargallery.data.model.Memory
 import com.gxstar.stargallery.databinding.FragmentAlbumsBinding
 import com.gxstar.stargallery.ui.common.GlassStyler
 import com.gxstar.stargallery.ui.common.FloatingNavMetrics.applyFloatingNavBottomInset
+import com.gxstar.stargallery.ui.common.FloatingNavMetrics.applyHeaderTopInsets
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
@@ -43,6 +44,8 @@ class AlbumsFragment : Fragment() {
     private var isSearchMode = false
     /** 顶栏渐隐底完全消失所需滚动距离（px） */
     private var headerFadeDistancePx = 1f
+    /** 精确累计滚动偏移（RecyclerView 估算 API 在混合高度列表跨行时会回跳） */
+    private var headerScrollPx = 0f
     private val searchBackCallback = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
             exitSearchMode()
@@ -92,12 +95,18 @@ class AlbumsFragment : Fragment() {
      * 列表全屏铺到顶栏下方，滚动时相册卡片从渐隐底与玻璃标题胶囊后面穿过。
      */
     private fun setupHeaderOverlay() {
+        applyHeaderTopInsets(binding.topHeaderContent, binding.statusBarScrim)
         headerFadeDistancePx = 72f * resources.displayMetrics.density
         binding.topHeaderLayer.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             updateGridTopPadding()
         }
         binding.rvAlbums.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                if (!recyclerView.canScrollVertically(-1)) {
+                    headerScrollPx = 0f
+                } else {
+                    headerScrollPx = (headerScrollPx + dy).coerceAtLeast(0f)
+                }
                 applyHeaderScrollState()
             }
         })
@@ -126,7 +135,10 @@ class AlbumsFragment : Fragment() {
     /** 正常/搜索态共用：滚动 72dp 内渐隐底淡出并轻微上移；搜索副标题跟随淡出 */
     private fun applyHeaderScrollState() {
         val b = _binding ?: return
-        val offset = b.rvAlbums.computeVerticalScrollOffset().coerceAtLeast(0).toFloat()
+        if (!b.rvAlbums.canScrollVertically(-1)) {
+            headerScrollPx = 0f
+        }
+        val offset = headerScrollPx.coerceAtLeast(0f)
         val maxFade = headerFadeDistancePx.coerceAtLeast(1f)
         val t = (offset / maxFade).coerceIn(0f, 1f)
         val eased = t * t * (3f - 2f * t)

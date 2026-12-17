@@ -35,6 +35,7 @@ import com.gxstar.stargallery.R
 import com.gxstar.stargallery.data.model.Photo
 import com.gxstar.stargallery.data.repository.MediaRepository
 import com.gxstar.stargallery.databinding.FragmentPhotosBinding
+import com.gxstar.stargallery.ui.common.FloatingNavMetrics.applyHeaderTopInsets
 import com.gxstar.stargallery.ui.common.GlassStyler
 import com.gxstar.stargallery.ui.common.DeleteOptionsBottomSheet
 import com.gxstar.stargallery.ui.common.GridSpanCalculator
@@ -535,6 +536,7 @@ class AlbumDetailFragment : Fragment() {
         GlassStyler.apply(binding.glassActionPill, backdrop)
         GlassStyler.apply(binding.glassSelectionPill, backdrop)
         GlassStyler.apply(binding.glassSelectionActions, backdrop)
+        applyHeaderTopInsets(binding.topHeaderContent, binding.statusBarScrim)
         binding.topHeaderLayer.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             val h = binding.topHeaderLayer.height
             if (h > 0 && binding.rvPhotos.paddingTop != h) {

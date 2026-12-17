@@ -4,7 +4,6 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="?attr/colorSurface"
-    android:fitsSystemWindows="true"
     android:clipChildren="false">
 
     <!-- 全屏铺到顶栏下方：顶部用 paddingTop 预留顶栏高度，滚动时照片从渐隐底与玻璃胶囊后面穿过 -->
@@ -94,6 +93,15 @@
             android:layout_height="0dp"
             android:background="?attr/colorSurface"
             app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
+        <!-- 状态栏保护渐变：静止时与白底融合，滚动后照片透出但保持状态栏图标可读 -->
+        <View
+            android:id="@+id/statusBarScrim"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent" />
