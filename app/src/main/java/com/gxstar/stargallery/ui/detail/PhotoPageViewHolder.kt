@@ -221,10 +221,12 @@ class PhotoPageViewHolder(
         setMediaVisibility(videoCover = true)
         viewPagerSwipeController?.invoke(true)
 
-        Glide.with(binding.root.context)
+        val coverRequest = Glide.with(binding.root.context)
             .load(photo.uri)
             .placeholder(android.R.color.black)
-            .into(binding.ivVideoCover)
+        // 视频封面解码期间先用缩略图顶住，避免整屏黑色占位
+        quickThumbnailRequest(binding.root.context, photo)?.let { coverRequest.thumbnail(it) }
+        coverRequest.into(binding.ivVideoCover)
 
         val startPlay = { startVideoPlayback(photo) }
         binding.ivPlayButton.setOnClickListener { startPlay() }
@@ -260,6 +262,9 @@ class PhotoPageViewHolder(
         binding.progressBar.visibility = View.VISIBLE
 
         val ctx = binding.root.context
+        // 整图/探测解码动辄上百毫秒，先拿网格同源缩略图顶住页面，
+        // 否则用户看到的是一段纯白（暗色系则近黑）的空页面 + 转圈
+        showThumbnailFirst(ctx, photo)
         val maxDimension = maxOf(photo.width, photo.height)
         // JXL 不支援 BitmapRegionDecoder，無法使用子採樣
         val needSubsampling = !photo.isJxl && (maxDimension >= 2000 || photo.isRaw)
@@ -295,6 +300,7 @@ class PhotoPageViewHolder(
      */
     private fun loadJxlDirect(photo: Photo, maxDimension: Int, ctx: Context) {
         configureSubsampling(photo) // JXL 禁用子采样
+        showThumbnailFirst(ctx, photo)
         viewHolderScope?.launch(Dispatchers.IO) {
             val bitmap = try {
                 ctx.contentResolver.openInputStream(photo.uri)?.use { stream ->
@@ -318,6 +324,8 @@ class PhotoPageViewHolder(
 
             withContext(Dispatchers.Main) {
                 if (bitmap != null && isActive) {
+                    // 先清掉缩略图预热请求，防止其迟到覆盖整图
+                    Glide.with(ctx).clear(binding.ivPhoto)
                     binding.ivPhoto.setImageBitmap(bitmap)
                     applyWindowColorMode(colorModeForBitmap(bitmap))
                     updateEdgeState()
@@ -389,6 +397,7 @@ class PhotoPageViewHolder(
      */
     private fun loadAvifDirect(photo: Photo, maxDimension: Int, ctx: Context) {
         binding.ivPhoto.subsampling.setDisabled(true) // 直连全图显示，不子采样
+        showThumbnailFirst(ctx, photo)
         viewHolderScope?.launch(Dispatchers.IO) {
             val bitmap = try {
                 ctx.contentResolver.openInputStream(photo.uri)?.use { stream ->
@@ -483,6 +492,7 @@ class PhotoPageViewHolder(
      * 超出 MAX_HDR_DECODE_PX 时长边等比缩放
      */
     private fun loadNativeFullImage(photo: Photo, maxDim: Int, ctx: Context) {
+        showThumbnailFirst(ctx, photo)
         viewHolderScope?.launch(Dispatchers.IO) {
             val bitmap = try {
                 val source = ImageDecoder.createSource(ctx.contentResolver, photo.uri)
@@ -503,6 +513,8 @@ class PhotoPageViewHolder(
 
             withContext(Dispatchers.Main) {
                 if (bitmap != null) {
+                    // 先清掉缩略图预热请求，防止其迟到覆盖整图
+                    Glide.with(ctx).clear(binding.ivPhoto)
                     binding.ivPhoto.subsampling.setDisabled(true)
                     binding.ivPhoto.setImageBitmap(bitmap)
                     // R4：按位图实际属性（gainmap / PQ/HLG / 宽色域）统一决定色彩模式
@@ -517,6 +529,28 @@ class PhotoPageViewHolder(
     }
 
     /**
+     * 缩略图预热请求：加载网格页同源的缩略图文件（ThumbnailManager 生成的小图），
+     * 近乎即时可显示；整图解码期间由它顶住页面，避免「空白/黑底转圈 → 突然出图」的闪变。
+     */
+    private fun quickThumbnailRequest(ctx: Context, photo: Photo): com.bumptech.glide.RequestBuilder<android.graphics.drawable.Drawable>? {
+        val path = photo.thumbnailPath ?: return null
+        val file = java.io.File(path)
+        if (!file.exists()) return null
+        return Glide.with(ctx)
+            .load(file)
+            .centerCrop()
+    }
+
+    /**
+     * 直连解码路径（JXL / AVIF / HDR 整图）：先把缩略图铺到 ImageView 上顶住页面，
+     * 整图解码完成后在主线程替换为最终 Bitmap。
+     */
+    private fun showThumbnailFirst(ctx: Context, photo: Photo) {
+        val thumb = quickThumbnailRequest(ctx, photo) ?: return
+        thumb.dontAnimate().into(binding.ivPhoto)
+    }
+
+    /**
      * 直接 Glide 加载完整图片（适用于小图 / JXL / 非 HDR 回退）
      * GlideZoomImageView 会自行驱动显示，JXL 已在 configureSubsampling 中禁用子采样。
      * 加载完成后按解码 Bitmap 的色域设置窗口色彩模式（16-bit / 广色域 JXL 需 WIDE_COLOR_GAMUT）。
@@ -528,7 +562,7 @@ class PhotoPageViewHolder(
      */
     private fun loadFullImage(photo: Photo, ctx: Context) {
         configureSubsampling(photo)
-        Glide.with(ctx)
+        val request = Glide.with(ctx)
             .load(photo.uri)
             .placeholder(android.R.color.black)
             .error(android.R.color.darker_gray)
@@ -536,6 +570,9 @@ class PhotoPageViewHolder(
             // 详情页大图不占内存缓存：一张全屏图就能把首页网格的缩略图缓存整批挤出，
             // 返回列表时所有可见格重新解码 → 占位图闪一下
             .skipMemoryCache(true)
+        // 整图解码期间先用网格缩略图顶住，避免占位黑屏闪变
+        quickThumbnailRequest(ctx, photo)?.let { request.thumbnail(it) }
+        request
             .addListener(imageLoadListener("loadFullImage", photo))
             .into(binding.ivPhoto)
     }
@@ -547,13 +584,16 @@ class PhotoPageViewHolder(
      */
     private fun loadWithSubsampling(photo: Photo, ctx: Context) {
         configureSubsampling(photo)
-        Glide.with(ctx)
+        val request = Glide.with(ctx)
             .load(photo.uri)
             .placeholder(android.R.color.black)
             .error(android.R.color.darker_gray)
             .fitCenter()
             .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
             .skipMemoryCache(true)
+        // 子采样路径同样先顶缩略图
+        quickThumbnailRequest(ctx, photo)?.let { request.thumbnail(it) }
+        request
             .addListener(imageLoadListener("loadWithSubsampling", photo))
             .into(binding.ivPhoto)
     }
