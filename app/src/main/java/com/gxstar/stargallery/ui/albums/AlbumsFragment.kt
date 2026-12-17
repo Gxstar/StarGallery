@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
@@ -14,9 +15,11 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.GridLayoutManager
+import com.gxstar.stargallery.MainActivity
 import com.gxstar.stargallery.R
 import com.gxstar.stargallery.data.model.Memory
 import com.gxstar.stargallery.databinding.FragmentAlbumsBinding
+import com.gxstar.stargallery.ui.common.GlassStyler
 import com.gxstar.stargallery.ui.common.FloatingNavMetrics.applyFloatingNavBottomInset
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
@@ -34,6 +37,13 @@ class AlbumsFragment : Fragment() {
     // 同图库：提到 Activity 作用域，tab 切走再回来不重建、不重查
     private val viewModel: AlbumsViewModel by activityViewModels()
     private lateinit var adapter: AlbumPageAdapter
+
+    private var isSearchMode = false
+    private val searchBackCallback = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() {
+            exitSearchMode()
+        }
+    }
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -53,8 +63,82 @@ class AlbumsFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         setupRecyclerView()
+        setupHeaderGlass()
+        setupSearchViews()
+        requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, searchBackCallback)
+        (requireActivity() as? MainActivity)?.let { activity ->
+            activity.bindBottomSearch(this) { enterSearchMode() }
+            activity.setBottomSearchVisible(true)
+        }
         observeData()
         checkPermissions()
+    }
+
+    private fun setupHeaderGlass() {
+        val backdrop = binding.root
+        GlassStyler.apply(binding.glassAlbumSearchBack, backdrop)
+        GlassStyler.apply(binding.glassAlbumSearchField, backdrop)
+        GlassStyler.apply(binding.btnAlbumSearchClear, backdrop)
+    }
+
+    private fun setupSearchViews() {
+        binding.btnAlbumSearchBack.setOnClickListener { exitSearchMode() }
+        binding.btnAlbumSearchClear.setOnClickListener {
+            binding.etAlbumSearch.setText("")
+            viewModel.setSearchQuery(null)
+            binding.btnAlbumSearchClear.visibility = View.GONE
+        }
+        binding.etAlbumSearch.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) {
+                val text = s?.toString()?.trim()
+                if (text.isNullOrEmpty()) {
+                    viewModel.setSearchQuery(null)
+                    binding.btnAlbumSearchClear.visibility = View.GONE
+                } else {
+                    viewModel.setSearchQuery(text)
+                    binding.btnAlbumSearchClear.visibility = View.VISIBLE
+                }
+            }
+        })
+        binding.etAlbumSearch.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH) {
+                val imm = requireContext().getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager
+                imm?.hideSoftInputFromWindow(binding.etAlbumSearch.windowToken, 0)
+                binding.etAlbumSearch.clearFocus()
+                true
+            } else false
+        }
+    }
+
+    private fun enterSearchMode() {
+        if (isSearchMode) return
+        isSearchMode = true
+        searchBackCallback.isEnabled = true
+        binding.normalHeader.visibility = View.GONE
+        binding.albumsSearchToolbar.visibility = View.VISIBLE
+        (activity as? MainActivity)?.setBottomSearchVisible(false)
+        binding.etAlbumSearch.requestFocus()
+        binding.etAlbumSearch.post {
+            val imm = requireContext().getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager
+            imm?.showSoftInput(binding.etAlbumSearch, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+        }
+    }
+
+    private fun exitSearchMode() {
+        if (!isSearchMode) return
+        isSearchMode = false
+        searchBackCallback.isEnabled = false
+        viewModel.setSearchQuery(null)
+        binding.etAlbumSearch.setText("")
+        binding.btnAlbumSearchClear.visibility = View.GONE
+        binding.albumsSearchToolbar.visibility = View.GONE
+        binding.normalHeader.visibility = View.VISIBLE
+        (activity as? MainActivity)?.setBottomSearchVisible(true)
+        val imm = requireContext().getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager
+        imm?.hideSoftInputFromWindow(binding.etAlbumSearch.windowToken, 0)
+        binding.etAlbumSearch.clearFocus()
     }
 
     private fun checkPermissions() {
@@ -158,24 +242,28 @@ class AlbumsFragment : Fragment() {
 
     private fun render(state: AlbumsUiState) {
         val numberFormat = NumberFormat.getIntegerInstance()
+        val searching = !state.searchQuery.isNullOrEmpty()
         binding.tvSubtitle.text = if (state.isLoading && state.albums.isEmpty() && state.memories.isEmpty()) {
             getString(R.string.albums_loading)
         } else {
             getString(R.string.albums_subtitle, state.albums.size, numberFormat.format(state.totalPhotoCount))
         }
+        binding.tvAlbumSearchSubtitle.text = if (searching) {
+            getString(R.string.albums_search_result, state.searchQuery, state.albums.size)
+        } else ""
 
         val items = buildList {
-            if (state.memories.isNotEmpty()) {
+            if (!searching && state.memories.isNotEmpty()) {
                 add(AlbumPageItem.MemorySection(state.memories))
             }
             if (state.albums.isNotEmpty()) {
                 add(AlbumPageItem.SectionHeader(state.sortMode))
                 state.albums.forEach { album -> add(AlbumPageItem.AlbumCard(album)) }
             }
-            if (state.excludedCount > 0) {
+            if (!searching && state.excludedCount > 0) {
                 add(AlbumPageItem.ExcludedEntry(state.excludedCount))
             }
-            if (!state.isLoading && state.albums.isEmpty() && state.excludedCount == 0) {
+            if (!state.isLoading && state.albums.isEmpty() && (searching || state.excludedCount == 0)) {
                 add(AlbumPageItem.Empty)
             }
         }
@@ -183,6 +271,12 @@ class AlbumsFragment : Fragment() {
     }
 
     override fun onDestroyView() {
+        if (isSearchMode) {
+            isSearchMode = false
+            viewModel.setSearchQuery(null)
+        }
+        searchBackCallback.isEnabled = false
+        (activity as? MainActivity)?.unbindBottomSearch(this)
         binding.rvAlbums.adapter = null
         binding.rvAlbums.layoutManager = null
         _binding = null

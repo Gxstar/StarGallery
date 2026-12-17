@@ -372,16 +372,27 @@ class PhotoDetailFragment : Fragment() {
                         opts.outWidth,
                         opts.outHeight
                     )
-                    val destUri = mediaRepository.createImageCopyPlaceholder(photo)
-                    if (destUri != null) {
-                        requireContext().contentResolver.openOutputStream(destUri)?.use { output ->
-                            tempFile.inputStream().use { input -> input.copyTo(output) }
-                        }
-                        mediaRepository.finalizeImageCopy(destUri)
-                    }
-                    tempFile.delete()
-                    withContext(Dispatchers.Main) {
+                    var destUri: android.net.Uri? = null
+                    var saved = false
+                    try {
+                        destUri = mediaRepository.createImageCopyPlaceholder(photo)
                         if (destUri != null) {
+                            requireContext().contentResolver.openOutputStream(destUri)?.use { output ->
+                                tempFile.inputStream().use { input -> input.copyTo(output) }
+                            } ?: throw java.io.IOException("openOutputStream returned null")
+                            // finalize 失败会留下 IS_PENDING=1 的幽灵图：本 App 能查到，系统相册看不到
+                            saved = mediaRepository.finalizeImageCopy(destUri)
+                        }
+                    } catch (e: Exception) {
+                        android.util.Log.w("PhotoDetailFragment", "Save cropped image failed", e)
+                    } finally {
+                        if (!saved && destUri != null) {
+                            mediaRepository.deletePlaceholder(destUri)
+                        }
+                        tempFile.delete()
+                    }
+                    withContext(Dispatchers.Main) {
+                        if (saved) {
                             Toast.makeText(requireContext(), R.string.saved, Toast.LENGTH_SHORT).show()
                             viewModel.refreshCurrentPhoto()
                         } else {

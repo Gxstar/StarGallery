@@ -17,6 +17,7 @@ import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.view.updatePadding
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
@@ -34,6 +35,7 @@ import com.gxstar.stargallery.R
 import com.gxstar.stargallery.data.model.Photo
 import com.gxstar.stargallery.data.repository.MediaRepository
 import com.gxstar.stargallery.databinding.FragmentPhotosBinding
+import com.gxstar.stargallery.ui.common.GlassStyler
 import com.gxstar.stargallery.ui.common.DeleteOptionsBottomSheet
 import com.gxstar.stargallery.ui.common.GridSpanCalculator
 import com.gxstar.stargallery.ui.common.GridSpanPreferences
@@ -138,6 +140,7 @@ class AlbumDetailFragment : Fragment() {
         binding.tvTitle.text = args.albumName
         setupClickListeners()
         setupRecyclerView()
+        setupHeaderOverlay()
         observeData()
         checkPermissions()
     }
@@ -243,7 +246,6 @@ class AlbumDetailFragment : Fragment() {
         binding.btnDelete.setOnClickListener { deleteSelectedPhotos() }
         binding.btnFilter.visibility = View.GONE
         binding.btnFilterExif.visibility = View.GONE
-        binding.btnSearch.visibility = View.GONE
     }
 
     private fun shareSelectedPhotos() {
@@ -526,6 +528,27 @@ class AlbumDetailFragment : Fragment() {
         findNavController().navigate(action)
     }
 
+    /** 相册详情复用照片页布局：补齐顶栏玻璃配置与列表顶部 padding 预留 */
+    private fun setupHeaderOverlay() {
+        val backdrop = binding.root
+        GlassStyler.apply(binding.glassTitlePill, backdrop)
+        GlassStyler.apply(binding.glassActionPill, backdrop)
+        GlassStyler.apply(binding.glassSelectionPill, backdrop)
+        GlassStyler.apply(binding.glassSelectionActions, backdrop)
+        binding.topHeaderLayer.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            val h = binding.topHeaderLayer.height
+            if (h > 0 && binding.rvPhotos.paddingTop != h) {
+                binding.rvPhotos.updatePadding(top = h)
+            }
+        }
+        binding.topHeaderLayer.post {
+            val h = binding.topHeaderLayer.height
+            if (h > 0 && binding.rvPhotos.paddingTop != h) {
+                binding.rvPhotos.updatePadding(top = h)
+            }
+        }
+    }
+
     private fun showPopupMenu(view: View) {
         val popupMenu = PopupMenu(requireContext(), view)
         popupMenu.menuInflater.inflate(R.menu.menu_photos, popupMenu.menu)
@@ -533,6 +556,7 @@ class AlbumDetailFragment : Fragment() {
         popupMenu.menu.findItem(R.id.action_select)?.isVisible = false
         popupMenu.menu.findItem(R.id.action_trash)?.isVisible = false
         popupMenu.menu.findItem(R.id.action_about)?.isVisible = false
+        popupMenu.menu.findItem(R.id.action_refresh)?.isVisible = false
 
         popupMenu.setOnMenuItemClickListener { menuItem ->
             when (menuItem.itemId) {

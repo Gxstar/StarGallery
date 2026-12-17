@@ -44,6 +44,10 @@ data class PhotoEntity(
     val isFavorite: Boolean = false,
     val isHidden: Boolean = false,
     val isHdr: Boolean = false,
+    // 是否处于系统回收站（MediaStore IS_TRASHED=1）。
+    // 回收站里的条目仍保留在 Room 里以保存收藏/隐藏/EXIF 状态（见 MediaScanner H3 说明），
+    // 但所有面向用户的查询必须过滤 isTrashed=0，否则会出现「系统相册没有、App 里还在」的幽灵照片。
+    val isTrashed: Boolean = false,
 
     // EXIF 扩展字段（扫描时填充）
     val cameraMake: String? = null,

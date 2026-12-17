@@ -19,6 +19,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import android.view.Gravity
 import androidx.core.content.ContextCompat
+import androidx.core.view.updatePadding
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.setFragmentResultListener
 import androidx.fragment.app.activityViewModels
@@ -33,6 +34,7 @@ import com.bumptech.glide.integration.recyclerview.RecyclerViewPreloader
 import com.bumptech.glide.util.ViewPreloadSizeProvider
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import androidx.appcompat.app.AppCompatDelegate
+import com.gxstar.stargallery.MainActivity
 import com.gxstar.stargallery.R
 import com.gxstar.stargallery.StarGalleryApp
 import com.gxstar.stargallery.data.model.Photo
@@ -45,6 +47,7 @@ import com.google.android.material.chip.Chip
 import me.zhanghai.android.fastscroll.FastScrollerBuilder
 import com.gxstar.stargallery.ui.common.FloatingNavMetrics
 import com.gxstar.stargallery.ui.common.FloatingNavMetrics.applyFloatingNavBottomInset
+import com.gxstar.stargallery.ui.common.GlassStyler
 import com.gxstar.stargallery.ui.common.GridSpanCalculator
 import com.gxstar.stargallery.ui.common.GridSpanPreferences
 import com.gxstar.stargallery.ui.photos.action.BatchActionHandler
@@ -162,6 +165,7 @@ class PhotosFragment : Fragment() {
         val level = MediaAccessHelper.getAccessLevel(requireContext())
         val isPartial = level == MediaAccessHelper.AccessLevel.PARTIAL
         _binding?.partialAccessBanner?.visibility = if (isPartial) View.VISIBLE else View.GONE
+        scheduleHeaderLayoutUpdate()
 
         if (!triggerScan) return
         when (level) {
@@ -204,11 +208,16 @@ class PhotosFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
         initMediaChangeDetector()
         setupRecyclerView()
+        setupHeaderOverlay()
         setupClickListeners()
         setupSearchViews()
         setupFragmentResultListener()
         observeData()
         observeSelectionState()
+        (requireActivity() as? MainActivity)?.let { activity ->
+            activity.bindBottomSearch(this) { enterSearchMode() }
+            activity.setBottomSearchVisible(true)
+        }
         checkPermissions()
     }
 
@@ -260,6 +269,77 @@ class PhotosFragment : Fragment() {
     // 先让 Room 已有数据立即渲染列表，渲染完成后再触发增量扫描，
     // 避免冷启动时增量扫描（全量查 MediaStore + Room 差集）阻塞列表整体出现。
     private var hasRenderedFirstList = false
+
+    /** 顶栏渐隐底完全消失所需的滚动距离（px） */
+    private var headerFadeDistancePx = 1f
+
+    /**
+     * 顶栏浮层：配置玻璃材质 + 渐隐底滚动联动 + 列表顶部 padding 动态预留。
+     * 列表全屏铺到顶栏下方，照片滚动时从玻璃胶囊后面穿过，渐隐底 72dp 内淡出并略微上移。
+     */
+    private fun setupHeaderOverlay() {
+        val backdrop = binding.root
+        GlassStyler.apply(binding.glassTitlePill, backdrop)
+        GlassStyler.apply(binding.glassActionPill, backdrop)
+        GlassStyler.apply(binding.glassSearchBack, backdrop)
+        GlassStyler.apply(binding.glassSearchField, backdrop)
+        GlassStyler.apply(binding.btnSearchClear, backdrop)
+        GlassStyler.apply(binding.glassSelectionPill, backdrop)
+        GlassStyler.apply(binding.glassSelectionActions, backdrop)
+
+        headerFadeDistancePx = 72f * resources.displayMetrics.density
+        binding.topHeaderLayer.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            updateGridTopPadding()
+        }
+        binding.rvPhotos.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                applyHeaderScrollState()
+            }
+        })
+        scheduleHeaderLayoutUpdate()
+    }
+
+    private fun scheduleHeaderLayoutUpdate() {
+        val b = _binding ?: return
+        b.topHeaderLayer.post {
+            if (_binding == null) return@post
+            updateGridTopPadding()
+            applyHeaderScrollState()
+        }
+    }
+
+    /** 列表顶部 padding = 顶栏浮层高度，静止时第一行从顶栏下方开始 */
+    private fun updateGridTopPadding() {
+        val b = _binding ?: return
+        val headerHeight = b.topHeaderLayer.height
+        if (headerHeight <= 0) return
+        if (b.rvPhotos.paddingTop != headerHeight) {
+            b.rvPhotos.updatePadding(top = headerHeight)
+        }
+    }
+
+    /** 正常态：滚动时渐隐底随偏移淡出并轻微上移；搜索/多选态保持实底保证输入与计数可读 */
+    private fun applyHeaderScrollState() {
+        val b = _binding ?: return
+        if (b.normalToolbar.visibility != View.VISIBLE) {
+            b.topBackdrop.alpha = 1f
+            b.topBackdrop.translationY = 0f
+            return
+        }
+        val offset = b.rvPhotos.computeVerticalScrollOffset().coerceAtLeast(0).toFloat()
+        val maxFade = headerFadeDistancePx.coerceAtLeast(1f)
+        val t = (offset / maxFade).coerceIn(0f, 1f)
+        val eased = t * t * (3f - 2f * t)
+        b.topBackdrop.alpha = 1f - eased
+        b.topBackdrop.translationY = -offset.coerceAtMost(maxFade) * 0.35f
+    }
+
+    private fun syncBottomSearchVisibility() {
+        val b = _binding ?: return
+        val searching = b.searchToolbar.visibility == View.VISIBLE
+        val selecting = selectionManager.isSelectionMode.value
+        (activity as? MainActivity)?.setBottomSearchVisible(!searching && !selecting)
+    }
 
     private fun setupSettings() {
         // 用当前方向（onCreate 时）解析。
@@ -340,19 +420,30 @@ class PhotosFragment : Fragment() {
         val systemBarBottom = androidx.core.view.ViewCompat.getRootWindowInsets(binding.rvPhotos)
             ?.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars())?.bottom ?: 0
         val bottomNavReserve = FloatingNavMetrics.contentReservePx(density, systemBarBottom)
-        FastScrollerBuilder(binding.rvPhotos)
-            .setPadding(0, 0, 0, bottomNavReserve)
-            .setPopupTextProvider { _, position ->
-                val list = photoAdapter?.currentList ?: return@setPopupTextProvider ""
-                if (position !in list.indices) return@setPopupTextProvider ""
-                for (i in position downTo 0) {
-                    when (val item = list[i]) {
-                        is PhotoModel.SeparatorItem -> return@setPopupTextProvider item.dateText
-                        else -> {}
-                    }
+        val spacingPx = GridSpanCalculator.dpToPx(2, context.resources.displayMetrics)
+        val popupTextProvider = me.zhanghai.android.fastscroll.PopupTextProvider { _, position ->
+            val list = photoAdapter?.currentList ?: return@PopupTextProvider ""
+            if (position !in list.indices) return@PopupTextProvider ""
+            for (i in position downTo 0) {
+                when (val item = list[i]) {
+                    is PhotoModel.SeparatorItem -> return@PopupTextProvider item.dateText
+                    else -> {}
                 }
-                ""
             }
+            ""
+        }
+        FastScrollerBuilder(binding.rvPhotos)
+            // 默认 RecyclerViewHelper 假设网格项等高且不跨列，
+            // 与「整行日期头 + 图片格」混排的网格不符，会导致滚动条乱跳；改用精确行模型
+            .setViewHelper(
+                PhotoGridFastScrollHelper(
+                    recyclerView = binding.rvPhotos,
+                    spacingPx = spacingPx,
+                    popupTextProvider = popupTextProvider
+                )
+            )
+            .setPadding(0, 0, 0, bottomNavReserve)
+            .setPopupTextProvider(popupTextProvider)
             .setPopupStyle { popupView ->
                 val params = popupView.layoutParams as FrameLayout.LayoutParams
                 params.gravity = Gravity.RIGHT
@@ -392,7 +483,6 @@ class PhotosFragment : Fragment() {
         binding.btnMore.setOnClickListener { showPopupMenu(it) }
         binding.btnFilter.setOnClickListener { viewModel.toggleFavoritesOnly() }
         binding.btnFilterExif.setOnClickListener { showFilterSheet() }
-        binding.btnSearch.setOnClickListener { enterSearchMode() }
         binding.btnBack.setOnClickListener { selectionManager.exitSelectionMode() }
         binding.btnShare.setOnClickListener { handleShareAction() }
         binding.btnHide.setOnClickListener { handleHideAction() }
@@ -408,8 +498,12 @@ class PhotosFragment : Fragment() {
         binding.normalToolbar.visibility = View.GONE
         binding.searchToolbar.visibility = View.VISIBLE
         binding.etSearch.requestFocus()
-        val imm = requireContext().getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager
-        imm?.showSoftInput(binding.etSearch, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+        syncBottomSearchVisibility()
+        scheduleHeaderLayoutUpdate()
+        binding.etSearch.post {
+            val imm = requireContext().getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager
+            imm?.showSoftInput(binding.etSearch, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+        }
     }
 
     /**
@@ -424,6 +518,8 @@ class PhotosFragment : Fragment() {
         val imm = requireContext().getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager
         imm?.hideSoftInputFromWindow(binding.etSearch.windowToken, 0)
         binding.etSearch.clearFocus()
+        syncBottomSearchVisibility()
+        scheduleHeaderLayoutUpdate()
     }
 
     private fun setupSearchViews() {
@@ -790,15 +886,6 @@ class PhotosFragment : Fragment() {
             }
         }
 
-        viewLifecycleOwner.lifecycleScope.launch {
-            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                viewModel.isSearching.collect { searching ->
-                    binding.btnSearch.setImageResource(
-                        if (searching) R.drawable.ic_filter_active else R.drawable.ic_search
-                    )
-                }
-            }
-        }
     }
 
     private fun findFirstVisiblePhotoId(): Long {
@@ -830,12 +917,15 @@ class PhotosFragment : Fragment() {
                     backPressedCallback.isEnabled = isSelectionMode
                     if (isSelectionMode) {
                         binding.normalToolbar.visibility = View.GONE
+                        binding.searchToolbar.visibility = View.GONE
                         binding.selectionToolbar.visibility = View.VISIBLE
                     } else {
                         binding.normalToolbar.visibility = View.VISIBLE
                         binding.selectionToolbar.visibility = View.GONE
                     }
+                    syncBottomSearchVisibility()
                     updateChipBarVisibility()
+                    scheduleHeaderLayoutUpdate()
                     refreshVisibleItems()
                 }
             }
@@ -882,6 +972,7 @@ class PhotosFragment : Fragment() {
                 R.id.action_sort -> { showSortDialog(); true }
                 R.id.action_group -> { showGroupDialog(); true }
                 R.id.action_columns -> { showColumnsDialog(); true }
+                R.id.action_refresh -> { refreshData(); true }
                 R.id.action_theme -> { showThemeDialog(); true }
                 R.id.action_trash -> { navigateToTrash(); true }
                 R.id.action_hidden -> { navigateToHidden(); true }
@@ -1257,6 +1348,7 @@ class PhotosFragment : Fragment() {
     private fun updateChipBarVisibility() {
         binding.chipBar.visibility =
             if (hasActiveConditions && !selectionManager.isSelectionMode.value) View.VISIBLE else View.GONE
+        scheduleHeaderLayoutUpdate()
     }
 
     /** 逐条移除生效条件，按类型分派到不同 ViewModel 动作 */
@@ -1326,6 +1418,7 @@ class PhotosFragment : Fragment() {
                 viewModel.lastGridOffset = lm.findViewByPosition(first)?.top ?: 0
             }
         }
+        (activity as? MainActivity)?.unbindBottomSearch(this)
         mediaChangeDetector.destroy()
         selectionManager.clear()
         gridLayoutManager?.spanSizeLookup = null

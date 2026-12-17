@@ -24,7 +24,8 @@ data class AlbumsUiState(
     val excludedCount: Int = 0,
     val totalPhotoCount: Int = 0,
     val isLoading: Boolean = true,
-    val sortMode: AlbumSortMode = AlbumSortMode.COUNT
+    val sortMode: AlbumSortMode = AlbumSortMode.COUNT,
+    val searchQuery: String? = null
 )
 
 @HiltViewModel
@@ -36,31 +37,41 @@ class AlbumsViewModel @Inject constructor(
     private val _pageData = MutableStateFlow<AlbumPageData?>(null)
     private val _isLoading = MutableStateFlow(true)
     private val _sortMode = MutableStateFlow(AlbumSortMode.COUNT)
+    private val _searchQuery = MutableStateFlow<String?>(null)
 
     val uiState: StateFlow<AlbumsUiState> = combine(
         _pageData,
         excludedAlbumManager.excludedBucketIds,
         _sortMode,
-        _isLoading
-    ) { data, excludedIds, sortMode, isLoading ->
+        _isLoading,
+        _searchQuery
+    ) { data, excludedIds, sortMode, isLoading, searchQuery ->
         val allAlbums = data?.albums.orEmpty()
+        val query = searchQuery?.trim().orEmpty()
         val visibleAlbums = allAlbums.filter { it.id !in excludedIds }
+        val filteredAlbums = if (query.isEmpty()) {
+            visibleAlbums
+        } else {
+            visibleAlbums.filter { it.name.contains(query, ignoreCase = true) }
+        }
         val sortedAlbums = when (sortMode) {
-            AlbumSortMode.COUNT -> visibleAlbums.sortedWith(
+            AlbumSortMode.COUNT -> filteredAlbums.sortedWith(
                 compareByDescending<Album> { it.photoCount }.thenByDescending { it.lastTakenAt }
             )
-            AlbumSortMode.RECENT -> visibleAlbums.sortedWith(
+            AlbumSortMode.RECENT -> filteredAlbums.sortedWith(
                 compareByDescending<Album> { it.lastTakenAt }.thenByDescending { it.photoCount }
             )
         }
         AlbumsUiState(
             albums = sortedAlbums,
-            // 回忆卡片锚点落在被排除相册里的，整卡隐藏，避免点进去看到被过滤内容
-            memories = data?.memories.orEmpty().filter { it.anchorBucketId !in excludedIds },
+            // 搜索时只展示匹配相册：回忆卡与排除入口先收起，避免干扰结果
+            memories = if (query.isNotEmpty()) emptyList()
+            else data?.memories.orEmpty().filter { it.anchorBucketId !in excludedIds },
             excludedCount = allAlbums.count { it.id in excludedIds },
             totalPhotoCount = sortedAlbums.sumOf { it.photoCount },
             isLoading = isLoading,
-            sortMode = sortMode
+            sortMode = sortMode,
+            searchQuery = query.takeIf { it.isNotEmpty() }
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AlbumsUiState())
 
@@ -79,6 +90,10 @@ class AlbumsViewModel @Inject constructor(
 
     fun setSortMode(mode: AlbumSortMode) {
         _sortMode.value = mode
+    }
+
+    fun setSearchQuery(query: String?) {
+        _searchQuery.value = query?.trim()?.takeIf { it.isNotEmpty() }
     }
 
     /** 相册页读取权限被拒时收掉加载态，展示空状态提示而不是一直「正在整理相册」 */

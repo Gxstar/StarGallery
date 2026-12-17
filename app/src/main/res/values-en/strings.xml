@@ -41,6 +41,7 @@
     <!-- Actions -->
     <string name="search">Search</string>
     <string name="search_hint">Search by file name</string>
+    <string name="search_albums_hint">Search album name</string>
     <string name="search_result">Search: %1$s — %2$d photos</string>
     <string name="search_no_result">No matching photos found</string>
     <string name="clear">Clear</string>
@@ -103,6 +104,7 @@
     <string name="group_by_month">By month</string>
     <string name="group_by_year">By year</string>
     <string name="select_group">Select grouping</string>
+    <string name="refresh_media">Refresh library</string>
 
     <!-- Delete Options -->
     <string name="delete_options_title">Delete media</string>
@@ -292,6 +294,7 @@
 
     <!-- Albums page redesign -->
     <string name="albums_subtitle">%1$d albums · %2$s photos</string>
+    <string name="albums_search_result">Search: %1$s — %2$d albums</string>
     <string name="albums_loading">Organizing albums…</string>
     <string name="albums_memories_title">Memories</string>
     <string name="albums_section_title">My Albums</string>

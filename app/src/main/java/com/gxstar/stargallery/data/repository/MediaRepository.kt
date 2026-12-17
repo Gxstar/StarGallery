@@ -14,6 +14,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
+import android.util.Log
 import com.gxstar.stargallery.data.model.Album
 import com.gxstar.stargallery.data.model.AlbumPageData
 import com.gxstar.stargallery.data.model.Memory
@@ -55,7 +56,13 @@ class MediaRepository @Inject constructor(
             MediaStore.Images.Media.DISPLAY_NAME
         )
 
-        contentResolver.query(uri, projection, "${MediaStore.Images.Media._ID} = ?", arrayOf(id.toString()), null)?.use { cursor ->
+        contentResolver.query(
+            uri,
+            projection,
+            "${MediaStore.Images.Media._ID} = ? AND ${MediaStore.MediaColumns.IS_PENDING} = 0 AND ${MediaStore.MediaColumns.IS_TRASHED} = 0",
+            arrayOf(id.toString()),
+            null
+        )?.use { cursor ->
             if (cursor.moveToFirst()) {
                 cursor.toPhoto()
             } else null
@@ -81,7 +88,8 @@ class MediaRepository @Inject constructor(
             MediaStore.Files.FileColumns.MEDIA_TYPE
         )
         val selection = "(${MediaStore.Files.FileColumns.MEDIA_TYPE} = ${MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE} " +
-            "OR ${MediaStore.Files.FileColumns.MEDIA_TYPE} = ${MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO})"
+            "OR ${MediaStore.Files.FileColumns.MEDIA_TYPE} = ${MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO}) " +
+            "AND ${MediaStore.MediaColumns.IS_PENDING} = 0 AND ${MediaStore.MediaColumns.IS_TRASHED} = 0"
 
         class AlbumBuilder(val id: Long, val name: String) {
             var count = 0
@@ -260,7 +268,8 @@ class MediaRepository @Inject constructor(
 
         val selection = "${MediaStore.Files.FileColumns.BUCKET_ID} = ? " +
             "AND (${MediaStore.Files.FileColumns.MEDIA_TYPE} = ${MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE} " +
-            "OR ${MediaStore.Files.FileColumns.MEDIA_TYPE} = ${MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO})"
+            "OR ${MediaStore.Files.FileColumns.MEDIA_TYPE} = ${MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO}) " +
+            "AND ${MediaStore.MediaColumns.IS_PENDING} = 0 AND ${MediaStore.MediaColumns.IS_TRASHED} = 0"
         val selectionArgs = arrayOf(bucketId.toString())
 
         val sortColumn = when (sortType) {
@@ -305,7 +314,7 @@ class MediaRepository @Inject constructor(
             )
             deleteRequest.intentSender
         } catch (e: Exception) {
-            e.printStackTrace()
+            Log.w(TAG, "createDeleteRequest failed: uri=${photo.uri}", e)
             null
         }
     }
@@ -322,7 +331,7 @@ class MediaRepository @Inject constructor(
             )
             trashRequest.intentSender
         } catch (e: Exception) {
-            e.printStackTrace()
+            Log.w(TAG, "createTrashRequest failed: uri=${photo.uri}", e)
             null
         }
     }
@@ -333,7 +342,8 @@ class MediaRepository @Inject constructor(
     suspend fun getPhotoCount(): Int = withContext(Dispatchers.IO) {
         val uri = MediaStore.Files.getContentUri("external")
         val selection = "(${MediaStore.Files.FileColumns.MEDIA_TYPE} = ${MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE} " +
-                "OR ${MediaStore.Files.FileColumns.MEDIA_TYPE} = ${MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO})"
+                "OR ${MediaStore.Files.FileColumns.MEDIA_TYPE} = ${MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO}) " +
+                "AND ${MediaStore.MediaColumns.IS_PENDING} = 0"
         val bundle = Bundle().apply {
             putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_EXCLUDE)
             putString(ContentResolver.QUERY_ARG_SQL_SELECTION, selection)
@@ -354,7 +364,7 @@ class MediaRepository @Inject constructor(
             val deleteRequest = MediaStore.createDeleteRequest(contentResolver, uris)
             deleteRequest.intentSender
         } catch (e: Exception) {
-            e.printStackTrace()
+            Log.w(TAG, "createDeleteRequest failed for ${photos.size} items: uris=${photos.map { it.uri }}", e)
             null
         }
     }
@@ -370,7 +380,7 @@ class MediaRepository @Inject constructor(
             val trashRequest = MediaStore.createTrashRequest(contentResolver, uris, true)
             trashRequest.intentSender
         } catch (e: Exception) {
-            e.printStackTrace()
+            Log.w(TAG, "createTrashRequest failed for ${photos.size} items: uris=${photos.map { it.uri }}", e)
             null
         }
     }
@@ -406,7 +416,8 @@ class MediaRepository @Inject constructor(
             // 明确增加过滤条件：is_trashed = 1 且必须是图片或视频
             val selection = "(${MediaStore.MediaColumns.IS_TRASHED} = 1) AND " +
                     "(${MediaStore.Files.FileColumns.MEDIA_TYPE} = ${MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE} " +
-                    "OR ${MediaStore.Files.FileColumns.MEDIA_TYPE} = ${MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO})"
+                    "OR ${MediaStore.Files.FileColumns.MEDIA_TYPE} = ${MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO}) " +
+                    "AND ${MediaStore.MediaColumns.IS_PENDING} = 0"
 
             putString(ContentResolver.QUERY_ARG_SQL_SELECTION, selection)
 
@@ -561,14 +572,26 @@ class MediaRepository @Inject constructor(
     /**
      * 将 IS_PENDING 设为 0，完成 MediaStore 条目的发布。
      */
-    suspend fun finalizeImageCopy(uri: Uri) = withContext(Dispatchers.IO) {
+    suspend fun finalizeImageCopy(uri: Uri): Boolean = withContext(Dispatchers.IO) {
         try {
             val values = ContentValues().apply {
                 put(MediaStore.Images.Media.IS_PENDING, 0)
             }
-            contentResolver.update(uri, values, null, null)
+            contentResolver.update(uri, values, null, null) > 0
         } catch (e: Exception) {
-            e.printStackTrace()
+            Log.w(TAG, "finalizeImageCopy failed: uri=$uri", e)
+            false
+        }
+    }
+
+    /**
+     * 删除未完成的 pending 占位条目（裁剪写入失败时回滚，避免本 App 能查到而系统相册看不到的幽灵图）
+     */
+    suspend fun deletePlaceholder(uri: Uri) = withContext(Dispatchers.IO) {
+        try {
+            contentResolver.delete(uri, null, null)
+        } catch (e: Exception) {
+            Log.w(TAG, "deletePlaceholder failed: uri=$uri", e)
         }
     }
 
@@ -625,6 +648,7 @@ class MediaRepository @Inject constructor(
     }
 
     companion object {
+        private const val TAG = "MediaRepository"
         private const val MAX_MEMORIES = 4
         private const val MAX_ON_THIS_DAY_MEMORIES = 3
         private const val MIN_MONTH_MEMORY_PHOTOS = 3

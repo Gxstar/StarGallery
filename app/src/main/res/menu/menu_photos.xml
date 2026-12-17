@@ -13,6 +13,9 @@
         android:id="@+id/action_columns"
         android:title="@string/columns" />
     <item
+        android:id="@+id/action_refresh"
+        android:title="@string/refresh_media" />
+    <item
         android:id="@+id/action_theme"
         android:title="@string/theme" />
     <item

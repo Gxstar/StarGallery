@@ -15,6 +15,7 @@ import com.gxstar.stargallery.data.local.ThumbnailManager
 import com.gxstar.stargallery.data.local.exif.ExifExtractor
 import com.gxstar.stargallery.data.local.preferences.ScanPreferences
 import com.gxstar.stargallery.data.model.Photo
+import com.gxstar.stargallery.util.MediaAccessHelper
 import androidx.room.withTransaction
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -117,85 +118,72 @@ class MediaScanner @Inject constructor(
         try {
             _scanState.emit(ScanState.Scanning(0, 0, 0f))
 
-            // 1. 查询所有媒体
+            // 1. 查询所有可见媒体（已过滤 IS_PENDING 未发布项与回收站项）
             val allMedia = queryAllMediaFromMediaStore()
             val total = allMedia.size
             Log.i(TAG, "Found $total media files to scan")
 
-            if (total == 0) {
-                _scanState.emit(ScanState.Completed(0, 0))
-                return@withContext
-            }
+            if (total > 0) {
+                // 2. 批量写入 Room
+                var processedCount = 0
+                val batchSize = 100
+                val batches = allMedia.chunked(batchSize)
+                val hiddenIds = photoDao.getHiddenPhotoIds().toSet()
+                val existingExif = photoDao.getExifSnapshots().associateBy { it.id }
 
-            // 2. 批量写入 Room
-            var processedCount = 0
-            val batchSize = 100
-            val batches = allMedia.chunked(batchSize)
-            val hiddenIds = photoDao.getHiddenPhotoIds().toSet()
-            val existingExif = photoDao.getExifSnapshots().associateBy { it.id }
+                appDatabase.withTransaction {
+                    for (batch in batches) {
+                        val entities = batch.map { item ->
+                            val exif = existingExif[item.id]
+                            PhotoEntity(
+                                id = item.id,
+                                uri = item.uri,
+                                displayName = item.displayName,
+                                dateTaken = item.dateTaken,
+                                dateModified = item.dateModified,
+                                dateAdded = item.dateAdded,
+                                mimeType = item.mimeType,
+                                width = item.width,
+                                height = item.height,
+                                size = item.size,
+                                bucketId = item.bucketId,
+                                bucketName = item.bucketName,
+                                latitude = exif?.latitude,
+                                longitude = exif?.longitude,
+                                orientation = item.orientation,
+                                isFavorite = item.isFavorite,
+                                isHidden = item.id in hiddenIds,
+                                isTrashed = false,
+                                cameraMake = exif?.cameraMake,
+                                cameraModel = exif?.cameraModel,
+                                lensModel = exif?.lensModel,
+                                isoEquivalent = exif?.isoEquivalent,
+                                focalLength = exif?.focalLength,
+                                focalLength35mmEquiv = exif?.focalLength35mmEquiv,
+                                fNumber = exif?.fNumber,
+                                shutterSpeed = exif?.shutterSpeed,
+                                exifImageWidth = exif?.exifImageWidth,
+                                exifImageHeight = exif?.exifImageHeight,
+                                lut1 = exif?.lut1,
+                                lut2 = exif?.lut2,
+                                flash = exif?.flash,
+                                exposureCompensation = exif?.exposureCompensation,
+                                meteringMode = exif?.meteringMode,
+                                photoStyle = exif?.photoStyle,
+                                isHdr = detectUltraHdr(item.uri)
+                            )
+                        }
+                        photoDao.insertAll(entities)
 
-            appDatabase.withTransaction {
-                for (batch in batches) {
-                    val entities = batch.map { item ->
-                        val exif = existingExif[item.id]
-                        PhotoEntity(
-                            id = item.id,
-                            uri = item.uri,
-                            displayName = item.displayName,
-                            dateTaken = item.dateTaken,
-                            dateModified = item.dateModified,
-                            dateAdded = item.dateAdded,
-                            mimeType = item.mimeType,
-                            width = item.width,
-                            height = item.height,
-                            size = item.size,
-                            bucketId = item.bucketId,
-                            bucketName = item.bucketName,
-                            latitude = exif?.latitude,
-                            longitude = exif?.longitude,
-                            orientation = item.orientation,
-                            isFavorite = item.isFavorite,
-                            isHidden = item.id in hiddenIds,
-                            cameraMake = exif?.cameraMake,
-                            cameraModel = exif?.cameraModel,
-                            lensModel = exif?.lensModel,
-                            isoEquivalent = exif?.isoEquivalent,
-                            focalLength = exif?.focalLength,
-                            focalLength35mmEquiv = exif?.focalLength35mmEquiv,
-                            fNumber = exif?.fNumber,
-                            shutterSpeed = exif?.shutterSpeed,
-                            exifImageWidth = exif?.exifImageWidth,
-                            exifImageHeight = exif?.exifImageHeight,
-                            lut1 = exif?.lut1,
-                            lut2 = exif?.lut2,
-                            flash = exif?.flash,
-                            exposureCompensation = exif?.exposureCompensation,
-                            meteringMode = exif?.meteringMode,
-                            photoStyle = exif?.photoStyle,
-                            isHdr = detectUltraHdr(item.uri)
-                        )
-                    }
-                    photoDao.insertAll(entities)
-
-                    processedCount += batch.size
-                    val progress = processedCount.toFloat() / total
-                    _scanState.emit(ScanState.Scanning(processedCount, total, progress))
-                }
-
-                // 全量扫描完成后，删除已不存在于 MediaStore 的记录。
-                // H3 修复：validIds 用「包含回收站」的 ID 集合——移入回收站的照片虽不在
-                // allMedia（不显示），但仍算「存在」，不可清掉其 Room 记录（收藏/隐藏/EXIF 状态）。
-                // 注意 allMedia 保持 MATCH_EXCLUDE，回收站照片不会被重新写入/显示在相册。
-                val validIds = queryAllMediaIdsIncludingTrashed().toSet()
-                val roomIds = photoDao.getAllPhotoIds()
-                val idsToRemove = roomIds - validIds
-                if (idsToRemove.isNotEmpty()) {
-                    idsToRemove.chunked(500).forEach { batch ->
-                        thumbnailManager.deleteThumbnails(batch.toSet())
-                        photoDao.deleteByIds(batch)
+                        processedCount += batch.size
+                        val progress = processedCount.toFloat() / total
+                        _scanState.emit(ScanState.Scanning(processedCount, total, progress))
                     }
                 }
             }
+
+            // 3. 对账：同步回收站标记、清理已彻底不存在的记录（含未发布 pending 残留）、补回缺失媒体
+            reconcileTrashedAndStale()
 
             val duration = System.currentTimeMillis() - startTime
             Log.i(TAG, "Full scan completed: $total media in ${duration}ms")
@@ -226,7 +214,7 @@ class MediaScanner @Inject constructor(
         _isExtractingExif.value = true
         exifJob = CoroutineScope(Dispatchers.IO).launch {
             try {
-                val allPhotoIds = photoDao.getAllPhotoIds()
+                val allPhotoIds = photoDao.getVisiblePhotoIds()
                 if (allPhotoIds.isEmpty()) {
                     _exifProgress.value = 1f
                     _isExtractingExif.value = false
@@ -359,9 +347,6 @@ class MediaScanner @Inject constructor(
         val startTime = System.currentTimeMillis()
 
         try {
-            // 记录本次增量扫描次数，用于节流"全量差集"删除检查（每 50 次执行一次）
-            scanPreferences.incrementalSinceDeletionCheck += 1
-
             val lastScanTime = scanPreferences.lastScanTime
             val changedMedia = queryMediaModifiedAfter(lastScanTime)
 
@@ -421,36 +406,14 @@ class MediaScanner @Inject constructor(
                 generateThumbnailsForPhotos(changedMedia.map { it.id })
             }
 
-            // 全量差集（清理孤立记录 + 补回回收站还原记录）开销大，
-            // 仅在达到删除检查间隔时执行，平时依赖时间戳增量扫描覆盖变更。
-            var removedIds: Set<Long> = emptySet()
-            if (scanPreferences.needsDeletionCheck()) {
-                // H3 修复：差集计算必须用「包含回收站」的 MediaStore ID 集合。
-                // 原用 MATCH_EXCLUDE 会把移入系统回收站、但本地 Room 仍有记录的照片
-                // 误判为永久删除，清掉收藏/隐藏/EXIF 等本地状态；从回收站恢复后只能重新扫描。
-                val mediaStoreIds = queryAllMediaIdsIncludingTrashed()
-                val roomIds = photoDao.getAllPhotoIds()
-                val mediaStoreIdSet = mediaStoreIds.toSet()
-                val roomIdSet = roomIds.toSet()
-
-                removedIds = roomIdSet - mediaStoreIdSet
-                if (removedIds.isNotEmpty()) {
-                    Log.i(TAG, "Removing ${removedIds.size} stale records (permanently deleted)")
-                    thumbnailManager.deleteThumbnails(removedIds)
-                    photoDao.deleteByIds(removedIds.toList())
-                }
-
-                val missingIds = mediaStoreIdSet - roomIdSet
-                if (missingIds.isNotEmpty()) {
-                    Log.i(TAG, "Adding ${missingIds.size} missing records (restored from trash)")
-                    syncSpecificPhotos(missingIds.toList())
-                }
-
-                scanPreferences.resetIncrementalCounter()
-            }
+            // 每次增量扫描都做轻量对账（只查 _ID / IS_TRASHED 两列）：
+            // - 外部移入/移出回收站不改变 DATE_MODIFIED，时间戳增量查不到，必须靠对账同步 isTrashed
+            // - 外部永久删除/未发布 pending 残留靠对账清理，不再依赖「每 50 次」的节流（用户等不到）
+            // - 补回缺失可见媒体（外部新增、回收站恢复、裁剪保存完成等）
+            val reconciled = reconcileTrashedAndStale()
 
             val duration = System.currentTimeMillis() - startTime
-            Log.i(TAG, "Incremental scan completed: ${changedMedia.size} media found, ${removedIds.size} cleaned in ${duration}ms")
+            Log.i(TAG, "Incremental scan completed: ${changedMedia.size} media found, ${reconciled} reconciled in ${duration}ms")
 
             // H2 + M1 修复：仅在全流程成功后推进时间戳。
             // - H2：异常时不推进，下次扫描用旧时间点重查，避免失败媒体永久漏扫
@@ -521,6 +484,7 @@ class MediaScanner @Inject constructor(
                     orientation = item.orientation,
                     isFavorite = item.isFavorite,
                     isHidden = item.id in hiddenIds,
+                    isTrashed = false,
                     cameraMake = exif?.cameraMake,
                     cameraModel = exif?.cameraModel,
                     lensModel = exif?.lensModel,
@@ -576,37 +540,14 @@ class MediaScanner @Inject constructor(
 
         val startTime = System.currentTimeMillis()
         try {
-            val mediaStoreIds = queryAllMediaIdsIncludingTrashed().toSet()
-            val roomIds = photoDao.getAllPhotoIds().toSet()
-            val missingIds = mediaStoreIds - roomIds
-
-            Log.i(TAG, "Reconcile: MediaStore=${mediaStoreIds.size} Room=${roomIds.size} missing=${missingIds.size}")
-
-            if (missingIds.isEmpty()) {
-                _scanState.emit(ScanState.Completed(0, System.currentTimeMillis() - startTime))
-                return@withContext 0
-            }
-
-            _scanState.emit(ScanState.Scanning(0, missingIds.size, 0f))
-            // 复用分批同步逻辑，逐批入库并发射进度；后处理延后到全部入库后统一做
-            missingIds.chunked(400).forEach { batchIds ->
-                val items = queryMediaByIds(batchIds)
-                if (items.isNotEmpty()) syncItems(items, withPostProcess = false)
-            }
-
+            val restored = reconcileTrashedAndStale()
             val duration = System.currentTimeMillis() - startTime
-            Log.i(TAG, "Reconcile completed: ${missingIds.size} media restored in ${duration}ms")
-            _scanState.emit(ScanState.Completed(missingIds.size, duration))
-            // 补回后更新扫描时间戳，避免下次增量重复处理
-            scanPreferences.lastScanTime = System.currentTimeMillis() / 1000
-
-            // 统一后处理：后台提取 EXIF + 生成缩略图，避免 15 批各起一个 EXIF 协程
-            val restoredList = missingIds.toList()
-            CoroutineScope(Dispatchers.IO).launch {
-                extractExifForPhotos(restoredList)
-                generateThumbnailsForPhotos(restoredList)
+            Log.i(TAG, "Reconcile completed: $restored media synced in ${duration}ms")
+            _scanState.emit(ScanState.Completed(restored, duration))
+            if (restored > 0) {
+                scanPreferences.lastScanTime = System.currentTimeMillis() / 1000
             }
-            missingIds.size
+            restored
         } catch (e: Exception) {
             Log.e(TAG, "Reconcile failed", e)
             _scanState.emit(ScanState.Error(e.message ?: "Unknown error"))
@@ -614,6 +555,80 @@ class MediaScanner @Inject constructor(
         } finally {
             isScanning = false
         }
+    }
+
+    /**
+     * 对账 MediaStore（过滤未发布 pending）与 Room：
+     * 1) 清理 MediaStore 中已彻底不存在的残留记录（永久删除、pending 占位残留）
+     * 2) 同步回收站状态 isTrashed —— 回收站条目保留 Room 记录（收藏/隐藏/EXIF）但从 UI 隐藏
+     * 3) 补回缺失的可见媒体（新增、从回收站恢复、裁剪生成、权限升级）
+     *
+     * 部分授权时 MediaStore 可见集合不完整，只允许补回缺失项，不做清理与回收站标记，避免误删。
+     * @return 本次同步的媒体数量
+     */
+    private suspend fun reconcileTrashedAndStale(): Int {
+        // null 表示查询失败（不要误删）；空列表表示确实没有任何媒体（FULL 权限下应清空残留）
+        val states = queryAllMediaIdAndTrashStates() ?: return 0
+
+        val visibleIds = HashSet<Long>(states.size)
+        val trashedIds = HashSet<Long>()
+        states.forEach { (id, trashed) ->
+            if (trashed) trashedIds.add(id) else visibleIds.add(id)
+        }
+
+        val roomStates = photoDao.getAllTrashStates()
+        val roomIds = roomStates.map { it.id }.toSet()
+        var synced = 0
+
+        if (MediaAccessHelper.getAccessLevel(context) == MediaAccessHelper.AccessLevel.FULL) {
+            // 1) 彻底不存在 → 清理
+            val existingIds = visibleIds + trashedIds
+            val staleIds = roomIds - existingIds
+            if (staleIds.isNotEmpty()) {
+                Log.i(TAG, "Removing ${staleIds.size} stale records")
+                staleIds.chunked(500).forEach { batch ->
+                    thumbnailManager.deleteThumbnails(batch.toSet())
+                    photoDao.deleteByIds(batch)
+                }
+                synced += staleIds.size
+            }
+
+            // 2) 回收站状态同步
+            val nowTrashed = roomStates
+                .filter { !it.isTrashed && it.id in trashedIds }
+                .map { it.id }
+            if (nowTrashed.isNotEmpty()) {
+                Log.i(TAG, "Marking ${nowTrashed.size} records as trashed")
+                nowTrashed.chunked(500).forEach { batch ->
+                    photoDao.updateTrashedBatch(batch, true)
+                }
+                synced += nowTrashed.size
+            }
+
+            val restoredIds = roomStates
+                .filter { it.isTrashed && it.id in visibleIds }
+                .map { it.id }
+            if (restoredIds.isNotEmpty()) {
+                Log.i(TAG, "Restoring ${restoredIds.size} records from trash")
+                restoredIds.chunked(500).forEach { batch ->
+                    photoDao.updateTrashedBatch(batch, false)
+                }
+                syncSpecificPhotos(restoredIds)
+                synced += restoredIds.size
+            }
+        }
+
+        // 3) 补回缺失的可见媒体
+        val missingVisible = visibleIds - roomIds
+        if (missingVisible.isNotEmpty()) {
+            Log.i(TAG, "Adding ${missingVisible.size} missing visible records")
+            missingVisible.toList().chunked(400).forEach { batch ->
+                syncSpecificPhotos(batch)
+            }
+            synced += missingVisible.size
+        }
+
+        return synced
     }
 
     /**
@@ -882,7 +897,8 @@ class MediaScanner @Inject constructor(
         val uri = MediaStore.Files.getContentUri("external")
 
         val selection = "(${MediaStore.Files.FileColumns.MEDIA_TYPE} = ${MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE} " +
-                "OR ${MediaStore.Files.FileColumns.MEDIA_TYPE} = ${MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO})"
+                "OR ${MediaStore.Files.FileColumns.MEDIA_TYPE} = ${MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO}) " +
+                "AND ${MediaStore.MediaColumns.IS_PENDING} = 0"
 
         val projection = arrayOf(
             MediaStore.Files.FileColumns._ID,
@@ -973,7 +989,8 @@ class MediaScanner @Inject constructor(
 
         val selection = "(${MediaStore.Files.FileColumns.MEDIA_TYPE} = ${MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE} " +
                 "OR ${MediaStore.Files.FileColumns.MEDIA_TYPE} = ${MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO}) " +
-                "AND ${MediaStore.Files.FileColumns.DATE_MODIFIED} >= $modifiedAfter"
+                "AND ${MediaStore.Files.FileColumns.DATE_MODIFIED} >= $modifiedAfter " +
+                "AND ${MediaStore.MediaColumns.IS_PENDING} = 0"
 
         val projection = arrayOf(
             MediaStore.Files.FileColumns._ID,
@@ -1058,7 +1075,8 @@ class MediaScanner @Inject constructor(
         val selection = "(${MediaStore.Files.FileColumns.MEDIA_TYPE} = ${MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE} " +
                 "OR ${MediaStore.Files.FileColumns.MEDIA_TYPE} = ${MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO}) " +
                 "AND ${MediaStore.Files.FileColumns._ID} IN ($idList) " +
-                "AND ${MediaStore.MediaColumns.IS_TRASHED} = 0"
+                "AND ${MediaStore.MediaColumns.IS_TRASHED} = 0 " +
+                "AND ${MediaStore.MediaColumns.IS_PENDING} = 0"
 
         val projection = arrayOf(
             MediaStore.Files.FileColumns._ID,
@@ -1130,37 +1148,37 @@ class MediaScanner @Inject constructor(
     }
 
     /**
-     * 查询 MediaStore 中所有媒体文件的 _ID（用于清理孤立记录）
-     * 只查单列，性能轻量
+     * 查询 MediaStore 中所有非 pending 媒体的 (_ID, IS_TRASHED)。
+     * 只查两列，性能轻量，用于回收站状态同步与残留记录清理。
      */
-    private fun queryAllMediaIdsFromMediaStore(): List<Long> {
-        return queryAllMediaIds(trashMatch = MediaStore.MATCH_EXCLUDE)
-    }
-
-    /**
-     * 对账专用：查询包含回收站项的全部媒体 ID。
-     * 差集对账时必须把回收站里的照片算作「仍在」，否则会把移入回收站的记录误删（H3）。
-     */
-    private fun queryAllMediaIdsIncludingTrashed(): List<Long> {
-        return queryAllMediaIds(trashMatch = MediaStore.MATCH_INCLUDE)
-    }
-
-    private fun queryAllMediaIds(trashMatch: Int): List<Long> {
-        val ids = mutableListOf<Long>()
+    private fun queryAllMediaIdAndTrashStates(): List<Pair<Long, Boolean>>? {
+        val result = mutableListOf<Pair<Long, Boolean>>()
         val uri = MediaStore.Files.getContentUri("external")
         val selection = "(${MediaStore.Files.FileColumns.MEDIA_TYPE} = ${MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE} " +
-                "OR ${MediaStore.Files.FileColumns.MEDIA_TYPE} = ${MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO})"
-        val projection = arrayOf(MediaStore.Files.FileColumns._ID)
+                "OR ${MediaStore.Files.FileColumns.MEDIA_TYPE} = ${MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO}) " +
+                "AND ${MediaStore.MediaColumns.IS_PENDING} = 0"
+        val projection = arrayOf(
+            MediaStore.Files.FileColumns._ID,
+            MediaStore.MediaColumns.IS_TRASHED
+        )
         val bundle = Bundle().apply {
-            putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, trashMatch)
+            putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_INCLUDE)
             putString(ContentResolver.QUERY_ARG_SQL_SELECTION, selection)
         }
-        context.contentResolver.query(uri, projection, bundle, null)?.use { cursor ->
-            while (cursor.moveToNext()) {
-                ids.add(cursor.getLong(0))
+        val cursor = try {
+            context.contentResolver.query(uri, projection, bundle, null)
+        } catch (e: Exception) {
+            Log.e(TAG, "queryAllMediaIdAndTrashStates failed", e)
+            null
+        } ?: return null
+        cursor.use { c ->
+            val idIndex = c.getColumnIndexOrThrow(MediaStore.Files.FileColumns._ID)
+            val trashedIndex = c.getColumnIndexOrThrow(MediaStore.MediaColumns.IS_TRASHED)
+            while (c.moveToNext()) {
+                result.add(c.getLong(idIndex) to (c.getInt(trashedIndex) == 1))
             }
         }
-        return ids
+        return result
     }
 
     /**

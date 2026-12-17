@@ -4,7 +4,6 @@ import android.animation.ArgbEvaluator
 import android.animation.ValueAnimator
 import android.content.res.Configuration
 import android.graphics.Color
-import android.graphics.Outline
 import android.os.Build
 import android.os.Bundle
 import android.util.TypedValue
@@ -13,7 +12,6 @@ import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.view.ViewOutlineProvider
 import android.view.WindowManager
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
@@ -27,6 +25,7 @@ import androidx.navigation.NavOptions
 import androidx.navigation.fragment.NavHostFragment
 import androidx.navigation.ui.setupWithNavController
 import com.gxstar.stargallery.databinding.ActivityMainBinding
+import com.gxstar.stargallery.ui.common.GlassStyler
 import dagger.hilt.android.AndroidEntryPoint
 import kotlin.math.abs
 
@@ -48,6 +47,13 @@ class MainActivity : AppCompatActivity() {
      * 否则横滑回忆会同时触发 onFling 导致误切到照片页。
      */
     private var suppressTabSwipeForGesture = false
+
+    /** 当前页面（照片/相册）注入的底部搜索圆点击回调 */
+    private var bottomSearchOwner: Any? = null
+    private var bottomSearchAction: (() -> Unit)? = null
+
+    /** 搜索态/多选态时临时隐藏底部搜索圆（用 INVISIBLE 保持 tab 胶囊位置不跳动） */
+    private var bottomSearchVisible = true
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         // 必须放在 Activity 层：FragmentContainerView 是 ViewGroup，子 View（RecyclerView）
@@ -133,7 +139,7 @@ class MainActivity : AppCompatActivity() {
      * 针对悬浮样式的 bottom_nav，通过调整 Margin 来实现适配
      */
     private fun setupWindowInsets() {
-        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(binding.bottomNavGlass) { view, windowInsets ->
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(binding.bottomDock) { view, windowInsets ->
             val insets = windowInsets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars())
             val params = view.layoutParams as ViewGroup.MarginLayoutParams
 
@@ -152,7 +158,7 @@ class MainActivity : AppCompatActivity() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         // 屏幕旋转后重新应用底部导航栏的 insets（宽度由布局定死，不再按屏宽重算）
-        binding.bottomNavGlass.requestApplyInsets()
+        binding.bottomDock.requestApplyInsets()
         // 屏幕旋转后重算导航形态（底部导航 / 侧边导航）
         applyNavigationVisibility()
     }
@@ -179,6 +185,10 @@ class MainActivity : AppCompatActivity() {
         navController.addOnDestinationChangedListener { _, destination, _ ->
             binding.navigationRail.menu.findItem(destination.id)?.isChecked = true
             syncGlassNavSelection(destination.id)
+            // 离开主页面再回来时恢复搜索圆可见（搜索/多选态在页面 view 重建时会重新设置）
+            if (destination.id == R.id.photosFragment || destination.id == R.id.albumsFragment) {
+                bottomSearchVisible = true
+            }
             applyNavigationVisibility()
         }
         binding.navigationRail.menu.findItem(
@@ -204,37 +214,47 @@ class MainActivity : AppCompatActivity() {
      * 3. `enableShadow` 是矩形灰块，必须关；改用 elevation 时父容器需 clipChildren=false。
      */
     private fun setupGlassNavBar() {
-        val glass = binding.bottomNavGlass
-        glass.enableDynamicBackground = true
-        glass.backdropSource = binding.rootLayout
-        glass.enableShadow = false
-        // 2026-12 A/B（QWEA0 demo 小胶囊配方）：opacity 0.5f 是量纲错误（范围 0-100），
-        // 80f + 14dp 斜面 / 7dp 折射 / 3dp 软边 + 传感器高光，色散与饱和同 demo
-        glass.enableEdgeHighlight = true
-        glass.edgeHighlightOpacity = 80f
-        glass.enableSensorHighlight = true
-        glass.dispersionStrength = 0.10f
-        glass.saturation = 150f
-        val density = resources.displayMetrics.density
-        glass.bevelWidth = 14f * density
-        glass.refractionHeight = 7f * density
-        glass.edgeSoftness = 3f * density
+        GlassStyler.apply(binding.bottomNavGlass, binding.rootLayout)
+        GlassStyler.apply(binding.bottomSearchGlass, binding.rootLayout)
 
-        // 方案 A：系统 elevation 按圆角 outline 投柔和阴影（库 enableShadow 是矩形灰块不可用）
-        glass.outlineProvider = object : ViewOutlineProvider() {
-            override fun getOutline(view: View, outline: Outline) {
-                outline.setRoundRect(
-                    0, 0, view.width, view.height,
-                    minOf(view.width, view.height) / 2f
-                )
-            }
-        }
-        glass.elevation = 6f * density
-
+        binding.btnSearchDock.setOnClickListener { bottomSearchAction?.invoke() }
         binding.navItemPhotos.setOnClickListener { navigateToTab(R.id.photosFragment) }
         binding.navItemAlbums.setOnClickListener { navigateToTab(R.id.albumsFragment) }
 
         // 选中镜片与前景色的初始定位由 setupNavigation 末尾的 syncGlassNavSelection 完成
+    }
+
+    /**
+     * 当前主页面（照片/相册 Fragment）绑定底部搜索圆。
+     * owner 用于防止旧页面 onDestroyView 时清掉新页面刚注册的回调。
+     */
+    fun bindBottomSearch(owner: Any, action: () -> Unit) {
+        bottomSearchOwner = owner
+        bottomSearchAction = action
+        updateBottomSearchVisibility()
+    }
+
+    fun unbindBottomSearch(owner: Any) {
+        if (bottomSearchOwner === owner) {
+            bottomSearchOwner = null
+            bottomSearchAction = null
+        }
+    }
+
+    /** 搜索态/多选态临时隐藏搜索圆；用 INVISIBLE 保留占位，tab 胶囊不会横跳 */
+    fun setBottomSearchVisible(visible: Boolean) {
+        if (bottomSearchVisible == visible) return
+        bottomSearchVisible = visible
+        updateBottomSearchVisibility()
+    }
+
+    private fun updateBottomSearchVisibility() {
+        if (!::binding.isInitialized) return
+        val currentId = navController.currentDestination?.id
+        val isMain = currentId == R.id.photosFragment || currentId == R.id.albumsFragment
+        // 隐藏时用 GONE：tab 胶囊单独居中，避免整体向左偏 30dp 的失衡
+        binding.bottomSearchGlass.visibility =
+            if (isMain && bottomSearchVisible) View.VISIBLE else View.GONE
     }
 
     /**
@@ -374,12 +394,21 @@ class MainActivity : AppCompatActivity() {
         val isTablet = resources.configuration.screenWidthDp >= 600
         val currentId = navController.currentDestination?.id
         val isMain = currentId == R.id.photosFragment || currentId == R.id.albumsFragment
-        if (isMain) {
-            binding.navigationRail.visibility = if (isTablet) View.VISIBLE else View.GONE
-            binding.bottomNavGlass.visibility = if (isTablet) View.GONE else View.VISIBLE
-        } else {
-            binding.navigationRail.visibility = View.GONE
-            binding.bottomNavGlass.visibility = View.GONE
+        binding.navigationRail.visibility = if (isMain && isTablet) View.VISIBLE else View.GONE
+        binding.bottomDock.visibility = if (isMain) View.VISIBLE else View.GONE
+        // 平板用左侧 rail 时隐藏 tab 胶囊，但底部 dock 的搜索圆仍保留
+        binding.bottomNavGlass.visibility = if (isTablet) View.GONE else View.VISIBLE
+        updateBottomSearchVisibility()
+        // 平板模式只剩搜索圆：贴右下角而不是孤零零悬在底部正中
+        val lp = binding.bottomDock.layoutParams as androidx.constraintlayout.widget.ConstraintLayout.LayoutParams
+        val targetBias = if (isMain && isTablet) 1f else 0.5f
+        val targetEnd = if (isMain && isTablet) (16f * resources.displayMetrics.density).toInt() else 0
+        val targetStart = 0
+        if (lp.horizontalBias != targetBias || lp.marginEnd != targetEnd || lp.marginStart != targetStart) {
+            lp.horizontalBias = targetBias
+            lp.marginEnd = targetEnd
+            lp.marginStart = targetStart
+            binding.bottomDock.layoutParams = lp
         }
     }
     

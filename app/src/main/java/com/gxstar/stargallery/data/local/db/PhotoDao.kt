@@ -49,38 +49,38 @@ interface PhotoDao {
 
     // ==================== 统计 ====================
 
-    @Query("SELECT COUNT(*) FROM photos")
+    @Query("SELECT COUNT(*) FROM photos WHERE isTrashed = 0")
     fun getPhotoCountFlow(): Flow<Int>
 
-    @Query("SELECT COUNT(*) FROM photos WHERE isFavorite = 1")
+    @Query("SELECT COUNT(*) FROM photos WHERE isTrashed = 0 AND isFavorite = 1")
     fun getFavoriteCountFlow(): Flow<Int>
 
-    @Query("SELECT COUNT(*) FROM photos")
+    @Query("SELECT COUNT(*) FROM photos WHERE isTrashed = 0")
     suspend fun getPhotoCount(): Int
 
-    @Query("SELECT COUNT(*) FROM photos WHERE isFavorite = 1")
+    @Query("SELECT COUNT(*) FROM photos WHERE isTrashed = 0 AND isFavorite = 1")
     suspend fun getFavoriteCount(): Int
 
     // ==================== 全量 Flow 查询 ====================
 
-    @Query("SELECT * FROM photos ORDER BY dateTaken DESC")
+    @Query("SELECT * FROM photos WHERE isTrashed = 0 ORDER BY dateTaken DESC")
     fun getAllPhotosFlow(): Flow<List<PhotoEntity>>
 
-    @Query("SELECT * FROM photos")
+    @Query("SELECT * FROM photos WHERE isTrashed = 0")
     suspend fun getAllPhotos(): List<PhotoEntity>
 
     // ==================== 手动分页查询 ====================
 
-    @Query("SELECT * FROM photos ORDER BY dateTaken DESC LIMIT :limit OFFSET :offset")
+    @Query("SELECT * FROM photos WHERE isTrashed = 0 ORDER BY dateTaken DESC LIMIT :limit OFFSET :offset")
     suspend fun getPhotosByDateTakenPaged(offset: Int, limit: Int): List<PhotoEntity>
 
-    @Query("SELECT * FROM photos ORDER BY dateAdded DESC LIMIT :limit OFFSET :offset")
+    @Query("SELECT * FROM photos WHERE isTrashed = 0 ORDER BY dateAdded DESC LIMIT :limit OFFSET :offset")
     suspend fun getPhotosByDateAddedPaged(offset: Int, limit: Int): List<PhotoEntity>
 
-    @Query("SELECT * FROM photos WHERE isFavorite = 1 ORDER BY dateTaken DESC LIMIT :limit OFFSET :offset")
+    @Query("SELECT * FROM photos WHERE isTrashed = 0 AND isFavorite = 1 ORDER BY dateTaken DESC LIMIT :limit OFFSET :offset")
     suspend fun getFavoritePhotosByDateTakenPaged(offset: Int, limit: Int): List<PhotoEntity>
 
-    @Query("SELECT * FROM photos WHERE isFavorite = 1 ORDER BY dateAdded DESC LIMIT :limit OFFSET :offset")
+    @Query("SELECT * FROM photos WHERE isTrashed = 0 AND isFavorite = 1 ORDER BY dateAdded DESC LIMIT :limit OFFSET :offset")
     suspend fun getFavoritePhotosByDateAddedPaged(offset: Int, limit: Int): List<PhotoEntity>
 
     // ==================== 相册/bucket 查询 ====================
@@ -90,10 +90,10 @@ interface PhotoDao {
     @Query("SELECT id FROM photos WHERE isHidden = 1")
     suspend fun getHiddenPhotoIds(): List<Long>
 
-    @Query("SELECT COUNT(*) FROM photos WHERE isHidden = 1")
+    @Query("SELECT COUNT(*) FROM photos WHERE isTrashed = 0 AND isHidden = 1")
     fun getHiddenCountFlow(): Flow<Int>
 
-    @Query("SELECT COUNT(*) FROM photos WHERE isHidden = 1")
+    @Query("SELECT COUNT(*) FROM photos WHERE isTrashed = 0 AND isHidden = 1")
     suspend fun getHiddenCount(): Int
 
     @Query("UPDATE photos SET isHidden = :isHidden WHERE id = :photoId")
@@ -112,10 +112,10 @@ interface PhotoDao {
 
     // ==================== 可见照片 / EXIF 完成度统计 ====================
 
-    @Query("SELECT COUNT(*) FROM photos WHERE isHidden = 0")
+    @Query("SELECT COUNT(*) FROM photos WHERE isTrashed = 0 AND isHidden = 0")
     fun getVisiblePhotoCountFlow(): Flow<Int>
 
-    @Query("SELECT COUNT(*) FROM photos WHERE cameraMake IS NOT NULL OR cameraModel IS NOT NULL")
+    @Query("SELECT COUNT(*) FROM photos WHERE isTrashed = 0 AND (cameraMake IS NOT NULL OR cameraModel IS NOT NULL)")
     fun getExifCompletedCountFlow(): Flow<Int>
 
     // ==================== HDR 修正 ====================
@@ -123,7 +123,7 @@ interface PhotoDao {
     /**
      * 查询 isHdr=0 的 JPEG 照片 ID 列表（用于全量扫描后修正旧数据）
      */
-    @Query("SELECT id FROM photos WHERE isHdr = 0 AND mimeType IN ('image/jpeg', 'image/jpg')")
+    @Query("SELECT id FROM photos WHERE isTrashed = 0 AND isHdr = 0 AND mimeType IN ('image/jpeg', 'image/jpg')")
     suspend fun getNonHdrJpegIds(): List<Long>
 
     // ==================== EXIF 快照 ====================
@@ -171,6 +171,20 @@ interface PhotoDao {
 
     @Query("SELECT id FROM photos")
     suspend fun getAllPhotoIds(): List<Long>
+
+    @Query("SELECT id FROM photos WHERE isTrashed = 0")
+    suspend fun getVisiblePhotoIds(): List<Long>
+
+    data class PhotoTrashState(
+        val id: Long,
+        val isTrashed: Boolean
+    )
+
+    @Query("SELECT id, isTrashed FROM photos")
+    suspend fun getAllTrashStates(): List<PhotoTrashState>
+
+    @Query("UPDATE photos SET isTrashed = :isTrashed WHERE id IN (:photoIds)")
+    suspend fun updateTrashedBatch(photoIds: List<Long>, isTrashed: Boolean)
 
     /**
      * 检查指定 ID 列表中哪些在数据库中存在
