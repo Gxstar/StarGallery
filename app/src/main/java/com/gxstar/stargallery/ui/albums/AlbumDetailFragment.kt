@@ -1,6 +1,7 @@
 package com.gxstar.stargallery.ui.albums
 
 import com.gxstar.stargallery.data.model.SortType
+import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.Manifest
 import android.app.Activity
@@ -146,6 +147,12 @@ class AlbumDetailFragment : Fragment() {
         setupHeaderOverlay()
         observeData()
         checkPermissions()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // 同 PhotosFragment：从详情页返回时先把窗口色彩模式切回默认，避免列表玻璃在 HDR 窗口下发白
+        activity?.window?.colorMode = ActivityInfo.COLOR_MODE_DEFAULT
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {

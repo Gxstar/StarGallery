@@ -686,6 +686,16 @@ class PhotoPageViewHolder(
     }
 
     /**
+     * 重新应用当前页上次生效的窗口色彩模式（SDR / WIDE / HDR）。
+     * 详情页 onPause 会把窗口复位到默认，onResume 时用它把 HDR/广色域页面恢复回来。
+     */
+    fun reapplyWindowColorMode() {
+        if (isActive) {
+            applyWindowColorMode(lastAppliedColorMode)
+        }
+    }
+
+    /**
      * 重置窗口色彩模式为默认（SDR），同步执行，用于 recycle 场景
      */
     private fun resetWindowColorMode() {
