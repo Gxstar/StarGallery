@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 图片信息面板里的胶囊标签底：固定白色实心，由代码按格式颜色做 backgroundTint（低饱和 tinted pill）。
+     不再使用高饱和实心蓝/橙块，避免压过玻璃材质。 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="#FFFFFFFF" />
+    <corners android:radius="100dp" />
+</shape>

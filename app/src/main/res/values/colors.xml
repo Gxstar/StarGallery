@@ -83,4 +83,17 @@
     <color name="rail_glass_stroke">#33000000</color>
     <!-- 玻璃上的次级文字（时间）：要比 text_secondary 深一档，否则压在透底玻璃上会融掉 -->
     <color name="detail_glass_text_secondary">#FF3C3C3E</color>
+
+    <!-- 图片信息玻璃面板：内嵌分组的浅色凹槽（在玻璃上用极低透明度黑，避免又变回白卡） -->
+    <color name="info_divider">#1C000000</color>
+    <color name="info_label">#99000000</color>
+    <color name="info_icon">#80000000</color>
+    <color name="info_text_secondary">#FF47474E</color>
+    <color name="info_text_tertiary">#FF77777F</color>
+    <color name="info_style_chip_bg">#12000000</color>
+    <color name="info_style_chip_text">#FF4A4A52</color>
+    <!-- 毛玻璃信息卡：底层画面高斯模糊 → 30% 压暗 → 76% 白染色。不再靠不透明衬底保清晰 -->
+    <color name="info_card_dim">#4D000000</color>
+    <color name="info_card_tint">#C2FFFFFF</color>
+    <color name="info_card_border">#73FFFFFF</color>
 </resources>

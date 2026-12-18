@@ -1,537 +1,541 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/infoSheetRoot"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@drawable/bg_bottom_sheet"
-    android:padding="20dp">
+    android:background="@android:color/transparent"
+    android:clipChildren="false"
+    android:clipToPadding="false"
+    android:paddingStart="12dp"
+    android:paddingTop="10dp"
+    android:paddingEnd="12dp"
+    android:paddingBottom="10dp">
 
-    <LinearLayout
+    <!-- 整张信息卡 = 一枚独立悬浮胶囊（一卡式规格卡）：
+         左右留 12dp、圆角 36dp、底部避开手势条。
+         不用 LiquidGlass 着色器：背景由 FrostedBackdropDrawable 画「底层画面高斯模糊 + 半透明染色」，
+         不再需要压不透明的纯色衬底，文字也清晰。 -->
+    <FrameLayout
+        android:id="@+id/infoPanel"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical">
+        android:layout_height="wrap_content">
 
-        <!-- Header: filename + format badge -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical">
-
-            <TextView
-                android:id="@+id/tvTitle"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:textColor="@color/text_primary"
-                android:textSize="17sp"
-                android:fontFamily="sans-serif-medium"
-                android:maxLines="1"
-                android:ellipsize="end"
-                android:text="---" />
-
-            <TextView
-                android:id="@+id/badgeFormat"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:paddingStart="8dp"
-                android:paddingEnd="8dp"
-                android:paddingTop="3dp"
-                android:paddingBottom="3dp"
-                android:textColor="#FFFFFF"
-                android:textSize="11sp"
-                android:fontFamily="sans-serif-medium"
-                android:visibility="gone"
-                android:text="---" />
-
-            <TextView
-                android:id="@+id/badgeHdr"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:paddingStart="8dp"
-                android:paddingEnd="8dp"
-                android:paddingTop="3dp"
-                android:paddingBottom="3dp"
-                android:text="HDR"
-                android:textColor="#FFFFFF"
-                android:textSize="11sp"
-                android:fontFamily="sans-serif-medium"
-                android:visibility="gone" />
-        </LinearLayout>
-
-        <!-- Date -->
-        <TextView
-            android:id="@+id/tvDate"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:layout_marginBottom="12dp"
-            android:textColor="@color/text_tertiary"
-            android:textSize="13sp"
-            android:text="---" />
-
-        <!-- Card 1: 拍摄设备 -->
-        <LinearLayout
-            android:id="@+id/cardCamera"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:background="@drawable/bg_card_light"
-            android:padding="16dp"
-            android:layout_marginBottom="12dp">
-
-            <!-- Camera -->
-            <LinearLayout
+            <androidx.core.widget.NestedScrollView
+                android:id="@+id/infoScroll"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:layout_marginBottom="8dp">
-
-                <ImageView
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
-                    android:src="@drawable/ic_camera"
-                    app:tint="@color/text_tertiary" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/photo_info_camera"
-                    android:textColor="@color/text_tertiary"
-                    android:textSize="13sp"
-                    android:layout_marginStart="10dp"
-                    android:layout_marginEnd="8dp" />
-
-                <TextView
-                    android:id="@+id/tvCameraValue"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:textColor="@color/text_primary"
-                    android:textSize="14sp"
-                    android:fontFamily="sans-serif-medium"
-                    android:gravity="end"
-                    android:text="---" />
-            </LinearLayout>
-
-            <!-- Lens -->
-            <LinearLayout
-                android:id="@+id/rowLens"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:layout_marginBottom="8dp">
-
-                <ImageView
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
-                    android:src="@drawable/ic_lens"
-                    app:tint="@color/text_tertiary" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/photo_info_lens"
-                    android:textColor="@color/text_tertiary"
-                    android:textSize="13sp"
-                    android:layout_marginStart="10dp"
-                    android:layout_marginEnd="8dp" />
-
-                <TextView
-                    android:id="@+id/tvLensValue"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:textColor="@color/text_primary"
-                    android:textSize="14sp"
-                    android:fontFamily="sans-serif-medium"
-                    android:gravity="end"
-                    android:maxLines="1"
-                    android:ellipsize="end"
-                    android:text="---" />
-            </LinearLayout>
-
-            <!-- Resolution -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical">
-
-                <ImageView
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
-                    android:src="@drawable/ic_info"
-                    app:tint="@color/text_tertiary" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/photo_info_resolution"
-                    android:textColor="@color/text_tertiary"
-                    android:textSize="13sp"
-                    android:layout_marginStart="10dp"
-                    android:layout_marginEnd="8dp" />
-
-                <TextView
-                    android:id="@+id/tvResolutionValue"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:textColor="@color/text_primary"
-                    android:textSize="14sp"
-                    android:fontFamily="sans-serif-medium"
-                    android:gravity="end"
-                    android:text="---" />
-            </LinearLayout>
-
-        </LinearLayout>
-
-        <!-- Card 2: 拍摄参数 -->
-        <LinearLayout
-            android:id="@+id/cardExposure"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:background="@drawable/bg_card_light"
-            android:layout_marginBottom="12dp">
-
-            <!-- Row 1: ISO + Aperture + Exposure Comp -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center">
+                android:overScrollMode="never"
+                android:scrollbars="none">
 
                 <LinearLayout
-                    android:layout_width="0dp"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
                     android:orientation="vertical"
-                    android:gravity="center"
-                    android:paddingTop="8dp"
-                    android:paddingBottom="8dp">
+                    android:paddingStart="16dp"
+                    android:paddingTop="14dp"
+                    android:paddingEnd="16dp"
+                    android:paddingBottom="12dp">
+
+                    <!-- ① 身份条：文件名 + 格式/HDR 徽章 -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/tvTitle"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:fontFamily="sans-serif-medium"
+                            android:letterSpacing="-0.01"
+                            android:maxLines="1"
+                            android:text="---"
+                            android:textColor="@color/text_primary"
+                            android:textSize="16sp" />
+
+                        <TextView
+                            android:id="@+id/badgeFormat"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="7dp"
+                            android:background="@drawable/bg_info_pill"
+                            android:fontFamily="sans-serif-medium"
+                            android:paddingStart="7dp"
+                            android:paddingTop="4dp"
+                            android:paddingEnd="7dp"
+                            android:paddingBottom="4dp"
+                            android:text="---"
+                            android:textSize="9.5sp"
+                            android:visibility="gone" />
+
+                        <TextView
+                            android:id="@+id/badgeHdr"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="5dp"
+                            android:background="@drawable/bg_info_pill"
+                            android:fontFamily="sans-serif-medium"
+                            android:paddingStart="7dp"
+                            android:paddingTop="4dp"
+                            android:paddingEnd="7dp"
+                            android:paddingBottom="4dp"
+                            android:text="HDR"
+                            android:textSize="9.5sp"
+                            android:visibility="gone" />
+                    </LinearLayout>
+
+                    <!-- 日期 · 时间 · 大小（· ⚡） -->
                     <TextView
+                        android:id="@+id/tvDate"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="@string/photo_info_iso"
-                        android:textColor="@color/text_tertiary"
-                        android:textSize="11sp" />
-                    <TextView
-                        android:id="@+id/tvIsoValue"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:textColor="@color/text_primary"
-                        android:textSize="14sp"
-                        android:fontFamily="sans-serif-medium"
-                        android:layout_marginTop="4dp"
-                        android:text="---" />
-                </LinearLayout>
-
-                <View
-                    android:layout_width="1dp"
-                    android:layout_height="match_parent"
-                    android:background="@color/divider" />
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:orientation="vertical"
-                    android:gravity="center"
-                    android:paddingTop="8dp"
-                    android:paddingBottom="8dp">
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/photo_info_aperture"
-                        android:textColor="@color/text_tertiary"
-                        android:textSize="11sp" />
-                    <TextView
-                        android:id="@+id/tvApertureValue"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:textColor="@color/text_primary"
-                        android:textSize="14sp"
-                        android:fontFamily="sans-serif-medium"
-                        android:layout_marginTop="4dp"
-                        android:text="---" />
-                </LinearLayout>
-
-                <View
-                    android:layout_width="1dp"
-                    android:layout_height="match_parent"
-                    android:background="@color/divider" />
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:orientation="vertical"
-                    android:gravity="center"
-                    android:paddingTop="8dp"
-                    android:paddingBottom="8dp">
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/photo_info_exposure_comp"
-                        android:textColor="@color/text_tertiary"
-                        android:textSize="11sp" />
-                    <TextView
-                        android:id="@+id/tvExposureCompValue"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:textColor="@color/text_primary"
-                        android:textSize="14sp"
-                        android:fontFamily="sans-serif-medium"
-                        android:layout_marginTop="4dp"
-                        android:text="---" />
-                </LinearLayout>
-
-            </LinearLayout>
-
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:background="@color/divider" />
-
-            <!-- Row 2: Shutter + Focal + Metering -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center">
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:orientation="vertical"
-                    android:gravity="center"
-                    android:paddingTop="8dp"
-                    android:paddingBottom="8dp">
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/photo_info_shutter"
-                        android:textColor="@color/text_tertiary"
-                        android:textSize="11sp" />
-                    <TextView
-                        android:id="@+id/tvShutterValue"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:textColor="@color/text_primary"
-                        android:textSize="14sp"
-                        android:fontFamily="sans-serif-medium"
-                        android:layout_marginTop="4dp"
-                        android:text="---" />
-                </LinearLayout>
-
-                <View
-                    android:layout_width="1dp"
-                    android:layout_height="match_parent"
-                    android:background="@color/divider" />
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:orientation="vertical"
-                    android:gravity="center"
-                    android:paddingTop="8dp"
-                    android:paddingBottom="8dp">
-                    <TextView
-                        android:id="@+id/tvFocalLabel"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/photo_info_focal"
-                        android:textColor="@color/text_tertiary"
-                        android:textSize="11sp" />
-                    <TextView
-                        android:id="@+id/tvFocalValue"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:textColor="@color/text_primary"
-                        android:textSize="14sp"
-                        android:fontFamily="sans-serif-medium"
-                        android:layout_marginTop="4dp"
-                        android:text="---" />
-                </LinearLayout>
-
-                <View
-                    android:layout_width="1dp"
-                    android:layout_height="match_parent"
-                    android:background="@color/divider" />
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:orientation="vertical"
-                    android:gravity="center"
-                    android:paddingTop="8dp"
-                    android:paddingBottom="8dp">
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/photo_info_metering_mode"
-                        android:textColor="@color/text_tertiary"
-                        android:textSize="11sp" />
-                    <TextView
-                        android:id="@+id/tvMeteringModeValue"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:textColor="@color/text_primary"
-                        android:textSize="14sp"
-                        android:fontFamily="sans-serif-medium"
-                        android:layout_marginTop="4dp"
-                        android:gravity="center"
-                        android:maxLines="1"
+                        android:layout_marginTop="3dp"
                         android:ellipsize="end"
-                        android:text="---" />
+                        android:maxLines="1"
+                        android:text="---"
+                        android:textColor="@color/detail_glass_text_secondary"
+                        android:textSize="11sp" />
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="0.5dp"
+                        android:layout_marginTop="11dp"
+                        android:background="@color/info_divider" />
+
+                    <!-- ②③ 中段左右双栏：左=设备身份，右=曝光矩阵 -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:paddingTop="11dp"
+                        android:paddingBottom="8dp">
+
+                        <!-- 左栏：相机型号做锚点，镜头/分辨率降为两行小字 -->
+                        <LinearLayout
+                            android:id="@+id/devColumn"
+                            android:layout_width="132dp"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical">
+
+                            <LinearLayout
+                                android:id="@+id/devNameRow"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal">
+
+                                <TextView
+                                    android:id="@+id/tvCameraValue"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:ellipsize="end"
+                                    android:maxLines="1"
+                                    android:text="---"
+                                    android:textColor="@color/text_primary"
+                                    android:textSize="11sp"
+                                    android:visibility="gone" />
+                            </LinearLayout>
+
+                            <TextView
+                                android:id="@+id/tvLensValue"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp"
+                                android:ellipsize="end"
+                                android:maxLines="1"
+                                android:text="---"
+                                android:textColor="@color/info_text_secondary"
+                                android:textSize="11sp"
+                                android:visibility="gone" />
+
+                            <TextView
+                                android:id="@+id/tvResolutionValue"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:ellipsize="end"
+                                android:fontFeatureSettings="tnum"
+                                android:maxLines="1"
+                                android:text="---"
+                                android:textColor="@color/info_text_tertiary"
+                                android:textSize="11sp"
+                                android:visibility="gone" />
+                        </LinearLayout>
+
+                        <!-- 双栏之间的唯一竖发丝线 -->
+                        <View
+                            android:id="@+id/vline"
+                            android:layout_width="0.5dp"
+                            android:layout_height="72dp"
+                            android:layout_gravity="center_vertical"
+                            android:layout_marginStart="11dp"
+                            android:layout_marginEnd="11dp"
+                            android:background="@color/info_divider" />
+
+                        <!-- 右栏：曝光矩阵 3×2，左对齐，仅一条横发丝线分行 -->
+                        <LinearLayout
+                            android:id="@+id/cardExposure"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:orientation="horizontal"
+                                android:paddingBottom="8dp">
+
+                                <LinearLayout
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:orientation="vertical">
+
+                                    <TextView
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:text="@string/photo_info_iso"
+                                        android:textColor="@color/info_label"
+                                        android:textSize="9.5sp" />
+
+                                    <TextView
+                                        android:id="@+id/tvIsoValue"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginTop="2dp"
+                                        android:fontFamily="sans-serif-medium"
+                                        android:fontFeatureSettings="tnum"
+                                        android:letterSpacing="-0.015"
+                                        android:text="---"
+                                        android:textColor="@color/text_primary"
+                                        android:textSize="13sp" />
+                                </LinearLayout>
+
+                                <LinearLayout
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:orientation="vertical">
+
+                                    <TextView
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:text="@string/photo_info_aperture"
+                                        android:textColor="@color/info_label"
+                                        android:textSize="9.5sp" />
+
+                                    <TextView
+                                        android:id="@+id/tvApertureValue"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginTop="2dp"
+                                        android:fontFamily="sans-serif-medium"
+                                        android:fontFeatureSettings="tnum"
+                                        android:letterSpacing="-0.015"
+                                        android:text="---"
+                                        android:textColor="@color/text_primary"
+                                        android:textSize="13sp" />
+                                </LinearLayout>
+
+                                <LinearLayout
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:orientation="vertical">
+
+                                    <TextView
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:text="@string/photo_info_exposure_comp"
+                                        android:textColor="@color/info_label"
+                                        android:textSize="9.5sp" />
+
+                                    <TextView
+                                        android:id="@+id/tvExposureCompValue"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginTop="2dp"
+                                        android:fontFamily="sans-serif-medium"
+                                        android:fontFeatureSettings="tnum"
+                                        android:letterSpacing="-0.02"
+                                        android:maxLines="1"
+                                        android:text="---"
+                                        android:textColor="@color/text_primary"
+                                        android:textSize="12sp" />
+                                </LinearLayout>
+                            </LinearLayout>
+
+                            <View
+                                android:layout_width="match_parent"
+                                android:layout_height="0.5dp"
+                                android:background="@color/info_divider" />
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:orientation="horizontal"
+                                android:paddingTop="8dp">
+
+                                <LinearLayout
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:orientation="vertical">
+
+                                    <TextView
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:text="@string/photo_info_shutter"
+                                        android:textColor="@color/info_label"
+                                        android:textSize="9.5sp" />
+
+                                    <TextView
+                                        android:id="@+id/tvShutterValue"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginTop="2dp"
+                                        android:fontFamily="sans-serif-medium"
+                                        android:fontFeatureSettings="tnum"
+                                        android:letterSpacing="-0.015"
+                                        android:maxLines="1"
+                                        android:text="---"
+                                        android:textColor="@color/text_primary"
+                                        android:textSize="13sp" />
+                                </LinearLayout>
+
+                                <LinearLayout
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:orientation="vertical">
+
+                                    <TextView
+                                        android:id="@+id/tvFocalLabel"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:text="@string/photo_info_focal"
+                                        android:textColor="@color/info_label"
+                                        android:textSize="9.5sp" />
+
+                                    <TextView
+                                        android:id="@+id/tvFocalValue"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginTop="2dp"
+                                        android:fontFamily="sans-serif-medium"
+                                        android:fontFeatureSettings="tnum"
+                                        android:letterSpacing="-0.015"
+                                        android:maxLines="1"
+                                        android:text="---"
+                                        android:textColor="@color/text_primary"
+                                        android:textSize="13sp" />
+                                </LinearLayout>
+
+                                <LinearLayout
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:orientation="vertical">
+
+                                    <TextView
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:text="@string/photo_info_metering_mode"
+                                        android:textColor="@color/info_label"
+                                        android:textSize="9.5sp" />
+
+                                    <TextView
+                                        android:id="@+id/tvMeteringModeValue"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginTop="2dp"
+                                        android:ellipsize="end"
+                                        android:fontFamily="sans-serif-medium"
+                                        android:letterSpacing="-0.015"
+                                        android:maxLines="1"
+                                        android:text="---"
+                                        android:textColor="@color/text_primary"
+                                        android:textSize="13sp" />
+                                </LinearLayout>
+                            </LinearLayout>
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <!-- 位置信息：紧接在分辨率 / 曝光区块下面（无分隔线衔接），全宽展示完整地址；
+                         极端长地址才折到第二行，避免左栏窄列截断成「四川省南充市嘉陵区...」 -->
+                    <LinearLayout
+                        android:id="@+id/cardLocation"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="top"
+                        android:orientation="horizontal"
+                        android:paddingTop="3dp"
+                        android:paddingBottom="3dp"
+                        android:visibility="gone">
+
+                        <ImageView
+                            android:layout_width="12dp"
+                            android:layout_height="12dp"
+                            android:layout_marginTop="2dp"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/ic_location"
+                            app:tint="@color/accent" />
+
+                        <TextView
+                            android:id="@+id/tvLocationCoords"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="5dp"
+                            android:layout_marginEnd="6dp"
+                            android:layout_weight="1"
+                            android:breakStrategy="balanced"
+                            android:clickable="true"
+                            android:ellipsize="end"
+                            android:focusable="true"
+                            android:fontFamily="sans-serif-medium"
+                            android:hyphenationFrequency="none"
+                            android:letterSpacing="-0.005"
+                            android:maxLines="2"
+                            android:text="---"
+                            android:textColor="@color/accent"
+                            android:textSize="11sp" />
+
+                        <ImageView
+                            android:layout_width="10dp"
+                            android:layout_height="10dp"
+                            android:layout_marginTop="2dp"
+                            android:alpha="0.55"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/ic_arrow_right"
+                            app:tint="@color/accent" />
+                    </LinearLayout>
+
+                    <View
+                        android:id="@+id/footDivider"
+                        android:layout_width="match_parent"
+                        android:layout_height="0.5dp"
+                        android:background="@color/info_divider" />
+
+                    <!-- ④ 底栏收尾：位置整行可点；风格/LUT 胶囊 -->
+                    <LinearLayout
+                        android:id="@+id/footerSection"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:paddingTop="7dp">
+
+                        <LinearLayout
+                            android:id="@+id/cardPhotoStyle"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical"
+                            android:visibility="gone">
+
+                            <LinearLayout
+                                android:id="@+id/styleRow"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginBottom="6dp"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal"
+                                android:visibility="gone">
+
+                                <TextView
+                                    android:id="@+id/tvPhotoStyleLabel"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="照片风格"
+                                    android:textColor="@color/info_label"
+                                    android:textSize="10.5sp" />
+
+                                <TextView
+                                    android:id="@+id/tvPhotoStyleValue"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginStart="7dp"
+                                    android:background="@drawable/bg_info_pill"
+                                    android:backgroundTint="@color/info_style_chip_bg"
+                                    android:fontFamily="sans-serif-medium"
+                                    android:paddingStart="8dp"
+                                    android:paddingTop="4dp"
+                                    android:paddingEnd="8dp"
+                                    android:paddingBottom="4dp"
+                                    android:text="-"
+                                    android:textColor="@color/info_style_chip_text"
+                                    android:textSize="10.5sp"
+                                    android:visibility="gone" />
+                            </LinearLayout>
+
+                            <LinearLayout
+                                android:id="@+id/rowLuts"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal"
+                                android:visibility="gone">
+
+                                <TextView
+                                    android:id="@+id/tvLutLabel"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="松下LUT"
+                                    android:textColor="@color/info_label"
+                                    android:textSize="10.5sp" />
+
+                                <LinearLayout
+                                    android:id="@+id/containerLuts"
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginStart="7dp"
+                                    android:layout_weight="1"
+                                    android:gravity="start"
+                                    android:orientation="horizontal">
+
+                                    <TextView
+                                        android:id="@+id/chipLut1"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginEnd="5dp"
+                                        android:background="@drawable/bg_info_pill"
+                                        android:ellipsize="end"
+                                        android:fontFamily="sans-serif-medium"
+                                        android:maxLines="1"
+                                        android:paddingStart="8dp"
+                                        android:paddingTop="4dp"
+                                        android:paddingEnd="8dp"
+                                        android:paddingBottom="4dp"
+                                        android:text="---"
+                                        android:textSize="10.5sp"
+                                        android:visibility="gone" />
+
+                                    <TextView
+                                        android:id="@+id/chipLut2"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:background="@drawable/bg_info_pill"
+                                        android:ellipsize="end"
+                                        android:fontFamily="sans-serif-medium"
+                                        android:maxLines="1"
+                                        android:paddingStart="8dp"
+                                        android:paddingTop="4dp"
+                                        android:paddingEnd="8dp"
+                                        android:paddingBottom="4dp"
+                                        android:text="---"
+                                        android:textSize="10.5sp"
+                                        android:visibility="gone" />
+                                </LinearLayout>
+                            </LinearLayout>
+                        </LinearLayout>
+                    </LinearLayout>
+
                 </LinearLayout>
-
-            </LinearLayout>
-
-        </LinearLayout>
-
-        <!-- Card 3: 位置信息 -->
-        <LinearLayout
-            android:id="@+id/cardLocation"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:background="@drawable/bg_card_light"
-            android:padding="16dp"
-            android:layout_marginBottom="12dp"
-            android:clickable="true"
-            android:focusable="true"
-            android:visibility="gone">
-
-            <ImageView
-                android:layout_width="20dp"
-                android:layout_height="20dp"
-                android:src="@drawable/ic_location"
-                app:tint="@color/accent" />
-
-            <TextView
-                android:id="@+id/tvLocationCoords"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="10dp"
-                android:textColor="@color/accent"
-                android:textSize="14sp"
-                android:fontFamily="sans-serif-medium"
-                android:clickable="true"
-                android:focusable="true"
-                android:text="---" />
-
-        </LinearLayout>
-
-        <!-- Card 4: 照片风格 + LUT -->
-        <LinearLayout
-            android:id="@+id/cardPhotoStyle"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:background="@drawable/bg_card_light"
-            android:padding="16dp"
-            android:layout_marginBottom="12dp"
-            android:visibility="gone">
-
-            <!-- Photo Style -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical">
-
-                <TextView
-                    android:id="@+id/tvPhotoStyleLabel"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="照片风格"
-                    android:textColor="@color/text_tertiary"
-                    android:textSize="13sp" />
-
-                <TextView
-                    android:id="@+id/tvPhotoStyleValue"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:textColor="@color/text_primary"
-                    android:textSize="14sp"
-                    android:fontFamily="sans-serif-medium"
-                    android:layout_marginStart="10dp"
-                    android:text="---" />
-            </LinearLayout>
-
-            <!-- LUT row -->
-            <LinearLayout
-                android:id="@+id/rowLuts"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:visibility="gone"
-                android:layout_marginTop="10dp">
-
-                <TextView
-                    android:id="@+id/tvLutLabel"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="松下LUT"
-                    android:textColor="@color/text_tertiary"
-                    android:textSize="13sp" />
-
-                <LinearLayout
-                    android:id="@+id/containerLuts"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:orientation="horizontal"
-                    android:gravity="start"
-                    android:layout_marginStart="10dp">
-
-
-                <TextView
-                    android:id="@+id/chipLut1"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:background="@drawable/bg_tag_purple"
-                    android:paddingStart="10dp"
-                    android:paddingEnd="10dp"
-                    android:paddingTop="4dp"
-                    android:paddingBottom="4dp"
-                    android:textColor="#FFFFFF"
-                    android:textSize="12sp"
-                    android:fontFamily="sans-serif-medium"
-                    android:layout_marginEnd="8dp"
-                    android:visibility="gone"
-                    android:text="---" />
-
-                <TextView
-                    android:id="@+id/chipLut2"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:background="@drawable/bg_tag_orange"
-                    android:paddingStart="10dp"
-                    android:paddingEnd="10dp"
-                    android:paddingTop="4dp"
-                    android:paddingBottom="4dp"
-                    android:textColor="#FFFFFF"
-                    android:textSize="12sp"
-                    android:fontFamily="sans-serif-medium"
-                    android:visibility="gone"
-                    android:text="---" />
-            </LinearLayout>
-
-            </LinearLayout>
-
-        </LinearLayout>
-
-        </LinearLayout>
-</androidx.core.widget.NestedScrollView>
+            </androidx.core.widget.NestedScrollView>
+    </FrameLayout>
+</FrameLayout>

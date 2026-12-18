@@ -1,8 +1,15 @@
 package com.gxstar.stargallery.ui.detail
 
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.content.res.Configuration
-import android.graphics.drawable.GradientDrawable
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.Outline
+import android.graphics.drawable.ColorDrawable
+import android.os.Handler
+import android.os.Looper
+import android.view.PixelCopy
 import android.net.Uri
 import android.os.Bundle
 import android.provider.MediaStore
@@ -10,6 +17,13 @@ import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
+import android.view.animation.DecelerateInterpolator
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updatePadding
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.gxstar.stargallery.R
@@ -17,6 +31,8 @@ import com.gxstar.stargallery.data.local.db.PhotoDao
 import com.gxstar.stargallery.data.local.exif.ExifExtractor
 import com.gxstar.stargallery.data.model.Photo
 import com.gxstar.stargallery.databinding.LayoutPhotoInfoBottomSheetBinding
+import com.gxstar.stargallery.ui.common.FastBlur
+import com.gxstar.stargallery.ui.common.FrostedBackdropDrawable
 import com.gxstar.stargallery.ui.common.constrainBottomSheetWidth
 import com.gxstar.stargallery.ui.util.CoordinateUtils
 import com.gxstar.stargallery.ui.util.DateUtils
@@ -30,6 +46,7 @@ import java.text.DecimalFormat
 import java.util.Locale
 import javax.inject.Inject
 import androidx.lifecycle.lifecycleScope
+import kotlin.math.roundToInt
 
 /**
  * 图片信息详情弹窗
@@ -45,6 +62,16 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
     private val binding get() = _binding!!
 
     private var photo: Photo? = null
+    private var sheetCallback: BottomSheetBehavior.BottomSheetCallback? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // 从 arguments 恢复：切换系统深浅色 / 进程重建时 FragmentManager 会重建弹窗，
+        // 若只靠 newInstance 里的字段赋值，重建后的实例 photo 为 null，整张卡会停在 "---" 占位
+        @Suppress("DEPRECATION")
+        photo = savedInstanceState?.getParcelable(ARG_PHOTO)
+            ?: arguments?.getParcelable(ARG_PHOTO)
+    }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = LayoutPhotoInfoBottomSheetBinding.inflate(inflater, container, false)
@@ -53,6 +80,8 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        setupFrostedPanel()
+        setupInsets()
         val p = photo ?: return
 
         viewLifecycleOwner.lifecycleScope.launch {
@@ -75,6 +104,127 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
                 Log.i(TAG, "EXIF 数据不完整，启动实时提取（仅展示）: photoId=${p.id}")
                 extractExifForDisplay(p)
             }
+        }
+    }
+
+    /**
+     * 毛玻璃信息卡：不用 LiquidGlass 着色器，也不用不透明纯色衬底。
+     *
+     * Dialog 是独立 window，拿不到实时 backdrop；打开时抓一张底层详情页的缩略截图，
+     * 离屏做真实高斯模糊（3 趟盒式模糊近似），通过 [FrostedBackdropDrawable] 按屏幕坐标
+     * 画在卡片背景里：模糊后的画面 + 30% 压暗 + 76% 白/深色染色，既有透底感又保证小字清晰。
+     * 面板拖动时每次重绘都会按新的屏幕位置取背景区域，和下方照片始终对齐。
+     */
+    private fun setupFrostedPanel() {
+        val panel = binding.infoPanel
+        val density = resources.displayMetrics.density
+        val radiusPx = 36f * density
+        val context = requireContext()
+
+        val backdropDrawable = FrostedBackdropDrawable(panel, radiusPx).apply {
+            setColors(
+                tint = ContextCompat.getColor(context, R.color.info_card_tint),
+                dim = ContextCompat.getColor(context, R.color.info_card_dim),
+                border = ContextCompat.getColor(context, R.color.info_card_border),
+                borderWidth = 1f * density
+            )
+        }
+        panel.background = backdropDrawable
+        panel.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: Outline) {
+                outline.setRoundRect(0, 0, view.width, view.height, radiusPx)
+            }
+        }
+        panel.elevation = 10f * density
+
+        // 入场动画（view 层级，不用 window 动画）
+        panel.alpha = 0f
+        panel.translationY = 28f * density
+        panel.post {
+            panel.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setDuration(260L)
+                .setInterpolator(DecelerateInterpolator())
+                .start()
+        }
+
+        captureBlurredBackdrop(backdropDrawable)
+    }
+
+    /**
+     * PixelCopy 抓取底层 Activity 窗口画面 → 下采样到约 260px 宽 → 后台高斯模糊 → 交给背板 drawable。
+     * 只截一次：详情页的照片是静态的，面板里滚动/拖动都不需要重新模糊。
+     */
+    private fun captureBlurredBackdrop(drawable: FrostedBackdropDrawable) {
+        val activity = activity ?: return
+        val window = activity.window ?: return
+        val decor = window.decorView
+        val width = decor.width
+        val height = decor.height
+        if (width <= 0 || height <= 0) return
+
+        val targetWidth = 260
+        val scale = targetWidth.toFloat() / width
+        val targetHeight = (height * scale).roundToInt().coerceAtLeast(1)
+        val origin = IntArray(2)
+        decor.getLocationOnScreen(origin)
+
+        val full = try {
+            Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        } catch (t: Throwable) {
+            Log.w(TAG, "创建背景截图失败，信息卡退化为半透明染色", t)
+            return
+        }
+
+        PixelCopy.request(window, full, { result ->
+            if (result != PixelCopy.SUCCESS) {
+                full.recycle()
+                Log.w(TAG, "PixelCopy 抓取底层画面失败: $result，信息卡退化为半透明染色")
+                return@request
+            }
+            if (_binding == null) {
+                full.recycle()
+                return@request
+            }
+            val small = Bitmap.createScaledBitmap(full, targetWidth, targetHeight, true)
+            if (small !== full) full.recycle()
+            viewLifecycleOwner.lifecycleScope.launch {
+                val blurred = withContext(Dispatchers.Default) {
+                    try {
+                        FastBlur.blur(small, radius = 10)
+                    } catch (t: Throwable) {
+                        Log.w(TAG, "背景模糊失败，信息卡退化为半透明染色", t)
+                        null
+                    } finally {
+                        if (!small.isRecycled) small.recycle()
+                    }
+                }
+                if (blurred != null && _binding != null) {
+                    drawable.setBackdrop(blurred, scale, origin[0], origin[1])
+                    binding.infoPanel.invalidate()
+                }
+            }
+        }, Handler(Looper.getMainLooper()))
+    }
+
+    /**
+     * 面板四周留白 = 10dp 基础留白 + 系统栏安全区，避免手势条压住面板下缘。
+     */
+    private fun setupInsets() {
+        val density = resources.displayMetrics.density
+        val baseH = (12 * density).roundToInt()
+        // 底部只留 12dp：BottomSheetDialog 已把设计成底部安全区垫在 sheet 上，
+        // 与详情页底部工具栏「12dp + 手势条」的贴底位置对齐，卡片下缘不再悬空一截
+        val baseB = (12 * density).roundToInt()
+        ViewCompat.setOnApplyWindowInsetsListener(binding.infoSheetRoot) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.updatePadding(
+                left = baseH + bars.left,
+                right = baseH + bars.right,
+                bottom = baseB
+            )
+            insets
         }
     }
 
@@ -120,10 +270,45 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
 
         // 其他 EXIF 信息暂时隐藏（等待实时提取）
         binding.tvCameraValue.visibility = View.GONE
-        binding.rowLens.visibility = View.GONE
+        binding.tvLensValue.visibility = View.GONE
         binding.cardExposure.visibility = View.GONE
         binding.cardLocation.visibility = View.GONE
         binding.cardPhotoStyle.visibility = View.GONE
+        syncSplitVisibility()
+    }
+
+    /**
+     * 按左右双栏实际有值的块，决定设备栏 / 竖发丝线 / 曝光矩阵的显隐：
+     * 无相机 EXIF 时不会露出空白的相机行，只剩分辨率时左栏只显示分辨率。
+     */
+    private fun syncSplitVisibility() {
+        val hasCamera = binding.tvCameraValue.visibility == View.VISIBLE
+        val hasLens = binding.tvLensValue.visibility == View.VISIBLE
+        val hasResolution = binding.tvResolutionValue.visibility == View.VISIBLE
+        // 位置行已改为 split 下方的全宽行，不再计入左栏内容
+        val hasLeft = hasCamera || hasLens || hasResolution
+        binding.devNameRow.visibility = if (hasCamera) View.VISIBLE else View.GONE
+        binding.devColumn.visibility = if (hasLeft) View.VISIBLE else View.GONE
+
+        val hasExposure = binding.cardExposure.visibility == View.VISIBLE
+        binding.vline.visibility = if (hasLeft && hasExposure) View.VISIBLE else View.GONE
+
+        // 没有曝光矩阵时左栏独占整行；有曝光矩阵时固定 132dp（位置行已移出左栏，不再需要更宽），
+        // 把余量留给右栏，保证「中央重点」这类四字测光值不被截断
+        val density = resources.displayMetrics.density
+        val devLp = binding.devColumn.layoutParams
+        val desiredWidth =
+            if (hasExposure) (132 * density).roundToInt()
+            else ViewGroup.LayoutParams.MATCH_PARENT
+        if (devLp.width != desiredWidth) {
+            devLp.width = desiredWidth
+            binding.devColumn.layoutParams = devLp
+        }
+
+        // 底栏只剩风格/LUT 胶囊，没有就整段隐藏分隔线与留白
+        val hasFooter = binding.cardPhotoStyle.visibility == View.VISIBLE
+        binding.footDivider.visibility = if (hasFooter) View.VISIBLE else View.GONE
+        binding.footerSection.visibility = if (hasFooter) View.VISIBLE else View.GONE
     }
 
     /**
@@ -171,7 +356,7 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
         val lens = exifData.lensModel?.trim()
         if (!lens.isNullOrBlank()) {
             binding.tvLensValue.text = lens
-            binding.rowLens.visibility = View.VISIBLE
+            binding.tvLensValue.visibility = View.VISIBLE
         }
 
         // 分辨率
@@ -183,7 +368,6 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
             binding.tvResolutionValue.text = "$width × $height  •  ${mpStr} MP"
             binding.tvResolutionValue.visibility = View.VISIBLE
         }
-
         // 拍摄参数
         val iso = exifData.isoEquivalent
         val fNumber = exifData.fNumber
@@ -264,20 +448,28 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
         if (hasPhotoStyle || hasLut) {
             binding.cardPhotoStyle.visibility = View.VISIBLE
             if (photoStyle != null) {
+                binding.styleRow.visibility = View.VISIBLE
                 binding.tvPhotoStyleLabel.visibility = View.VISIBLE
+                binding.tvPhotoStyleValue.visibility = View.VISIBLE
                 binding.tvPhotoStyleValue.text = photoStyle
+            } else {
+                binding.styleRow.visibility = View.GONE
+                binding.tvPhotoStyleValue.visibility = View.GONE
+                binding.tvPhotoStyleValue.text = null
             }
             if (hasLut) {
                 binding.rowLuts.visibility = View.VISIBLE
                 if (lut1Text != null) {
                     binding.chipLut1.text = lut1Text
                     binding.chipLut1.visibility = View.VISIBLE
+                    applyTintedPill(binding.chipLut1, 0xFFAF52DE.toInt())
                 } else {
                     binding.chipLut1.visibility = View.GONE
                 }
                 if (lut2Text != null) {
                     binding.chipLut2.text = lut2Text
                     binding.chipLut2.visibility = View.VISIBLE
+                    applyTintedPill(binding.chipLut2, 0xFFFF9500.toInt())
                 } else {
                     binding.chipLut2.visibility = View.GONE
                 }
@@ -291,6 +483,7 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
                 binding.tvDate.text = "$currentText  •  ⚡"
             }
         }
+        syncSplitVisibility()
     }
 
     private fun bindData(photo: Photo, entity: com.gxstar.stargallery.data.local.db.PhotoEntity) {
@@ -334,9 +527,9 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
         val lens = entity.lensModel?.trim()
         if (!lens.isNullOrBlank()) {
             binding.tvLensValue.text = lens
-            binding.rowLens.visibility = View.VISIBLE
+            binding.tvLensValue.visibility = View.VISIBLE
         } else {
-            binding.rowLens.visibility = View.GONE
+            binding.tvLensValue.visibility = View.GONE
         }
 
         // 分辨率 + 文件大小
@@ -352,7 +545,6 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
         } else {
             binding.tvResolutionValue.visibility = View.GONE
         }
-
         // 拍摄参数
         val iso = entity.isoEquivalent
         val fNumber = entity.fNumber
@@ -451,10 +643,13 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
         if (hasPhotoStyle || hasLut) {
             binding.cardPhotoStyle.visibility = View.VISIBLE
             if (photoStyle != null) {
+                binding.styleRow.visibility = View.VISIBLE
                 binding.tvPhotoStyleLabel.visibility = View.VISIBLE
+                binding.tvPhotoStyleValue.visibility = View.VISIBLE
                 binding.tvPhotoStyleValue.text = photoStyle
             } else {
-                binding.tvPhotoStyleLabel.visibility = View.GONE
+                binding.styleRow.visibility = View.GONE
+                binding.tvPhotoStyleValue.visibility = View.GONE
                 binding.tvPhotoStyleValue.text = null
             }
             if (hasLut) {
@@ -462,12 +657,14 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
                 if (lut1Text != null) {
                     binding.chipLut1.text = lut1Text
                     binding.chipLut1.visibility = View.VISIBLE
+                    applyTintedPill(binding.chipLut1, 0xFFAF52DE.toInt())
                 } else {
                     binding.chipLut1.visibility = View.GONE
                 }
                 if (lut2Text != null) {
                     binding.chipLut2.text = lut2Text
                     binding.chipLut2.visibility = View.VISIBLE
+                    applyTintedPill(binding.chipLut2, 0xFFFF9500.toInt())
                 } else {
                     binding.chipLut2.visibility = View.GONE
                 }
@@ -478,6 +675,7 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
             binding.rowLuts.visibility = View.GONE
             binding.cardPhotoStyle.visibility = View.GONE
         }
+        syncSplitVisibility()
     }
 
     /**
@@ -493,6 +691,30 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
     private fun isChineseLocale(): Boolean {
         val locale = resources.configuration.locales.get(0)
         return locale.language == "zh"
+    }
+
+    private fun isNightMode(): Boolean =
+        (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                Configuration.UI_MODE_NIGHT_YES
+
+    /**
+     * 低饱和 tinted 胶囊（格式 / HDR / LUT 标签共用）：
+     * 底色用基色 15%（夜间 26%）透明度，文字用基色向黑/白偏移后的墨色，
+     * 既保留颜色语义，又不会像实心高饱和色块那样压过玻璃材质。
+     */
+    private fun applyTintedPill(tv: android.widget.TextView, baseColor: Int) {
+        val night = isNightMode()
+        val ink = if (night) {
+            ColorUtils.blendARGB(baseColor, Color.WHITE, 0.24f)
+        } else {
+            ColorUtils.blendARGB(baseColor, Color.BLACK, 0.18f)
+        }
+        val alpha = ((if (night) 0.26f else 0.15f) * 255f).roundToInt()
+        tv.setTextColor(ink)
+        ViewCompat.setBackgroundTintList(
+            tv,
+            ColorStateList.valueOf(ColorUtils.setAlphaComponent(baseColor, alpha))
+        )
     }
 
     private fun resolveMeteringMode(mode: String): String {
@@ -541,7 +763,7 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
         binding.badgeFormat.visibility = View.VISIBLE
         binding.badgeFormat.text = format
 
-        val color = when (format) {
+        val baseColor = when (format) {
             "JPG", "JPEG" -> 0xFF007AFF.toInt()
             "PNG" -> 0xFF8E8E93.toInt()
             "GIF" -> 0xFFFF9500.toInt()
@@ -553,12 +775,7 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
             "视频" -> 0xFFFF3B30.toInt()
             else -> 0xFF007AFF.toInt()
         }
-        val drawable = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = 8f * resources.displayMetrics.density
-            setColor(color)
-        }
-        binding.badgeFormat.background = drawable
+        applyTintedPill(binding.badgeFormat, baseColor)
     }
 
     private fun setupHdrBadge(isHdr: Boolean) {
@@ -567,12 +784,7 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
             return
         }
         binding.badgeHdr.visibility = View.VISIBLE
-        val drawable = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = 8f * resources.displayMetrics.density
-            setColor(0xFFFF9500.toInt())
-        }
-        binding.badgeHdr.background = drawable
+        applyTintedPill(binding.badgeHdr, 0xFFFF9500.toInt())
     }
 
     private fun readExposureTimeFromExif(photo: Photo) {
@@ -593,10 +805,9 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
             }
             if (!desc.isNullOrBlank()) {
                 val cleaned = desc.removeSuffix(" s").removeSuffix("sec").trim()
-                // 避免过长的分数（如 "1054277/1000000000"），改用 formatShutterSpeed 的简洁格式
-                val isLongFraction = cleaned.contains("/") && cleaned.replace("/", "").any { it.isDigit() } &&
-                        cleaned.length > 12
-                if (!isLongFraction) {
+                // 只接受干净的分数（如 "1/100"）；"0.01" 这类纯小数丢了单位，保留 formatShutterSpeed 的结果
+                val isFraction = cleaned.matches(Regex("^\\d+\\s*/\\s*\\d+$")) && cleaned.length <= 12
+                if (isFraction) {
                     binding.tvShutterValue.text = cleaned
                 }
             }
@@ -622,7 +833,9 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
 
     private fun showLocationText(text: String, lat: Double, lng: Double) {
         binding.tvLocationCoords.text = text
-        binding.tvLocationCoords.setOnClickListener { openInMap(lat, lng) }
+        val openMap = View.OnClickListener { openInMap(lat, lng) }
+        binding.tvLocationCoords.setOnClickListener(openMap)
+        binding.cardLocation.setOnClickListener(openMap)
     }
 
     private fun buildDmsText(lat: Double, lng: Double): String {
@@ -715,20 +928,55 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
         return DecimalFormat("#,##0.#").format(size / Math.pow(1024.0, digitGroups.toDouble())) + " " + units[digitGroups]
     }
 
+    /** 清掉 BottomSheetDialog 各层底色（window / container / coordinator / design_bottom_sheet）。 */
+    private fun clearSheetBackgrounds() {
+        val dlg = dialog ?: return
+        dlg.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        val sheet = dlg.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
+        if (sheet != null) {
+            val transparent = ColorDrawable(Color.TRANSPARENT)
+            sheet.background = null
+            sheet.foreground = null
+            (sheet.parent as? View)?.background = transparent
+        }
+        dlg.findViewById<View>(com.google.android.material.R.id.container)
+            ?.background = ColorDrawable(Color.TRANSPARENT)
+    }
+
     override fun onStart() {
         super.onStart()
+        val dlg = dialog ?: return
+
+        // BottomSheetDialog 有独立 window：把 window 背景、动画与 sheet 各层底色全部清空，
+        // 悬浮胶囊外只应露出 dim 后的照片，不能有一层白色底板
+        dlg.window?.setWindowAnimations(0)
+        clearSheetBackgrounds()
+
         // 平板限宽居中，避免参数卡片被拉伸到全宽
         constrainBottomSheetWidth()
 
-        // 横屏 / 矮屏下内容一屏装不下，BottomSheet 默认折叠态只露顶部一截。
-        // 直接展开到最大高度，用户无需手动上滑即可看到全部信息。
-        val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-        val isShortScreen = resources.configuration.screenHeightDp < 600
-        if (isLandscape || isShortScreen) {
-            val sheet = dialog?.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
-            sheet?.post {
-                BottomSheetBehavior.from(sheet).state = BottomSheetBehavior.STATE_EXPANDED
+        val sheet = dlg.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
+        // Material 会在 sheet 首次测量/布局时把 MaterialShapeDrawable 写回 design_bottom_sheet，
+        // onStart 里清完不够，等布局完成再清一次
+        binding.root.post { clearSheetBackgrounds() }
+
+        if (sheet != null) {
+            val behavior = BottomSheetBehavior.from(sheet)
+            behavior.isFitToContents = true
+            behavior.skipCollapsed = true
+            behavior.state = BottomSheetBehavior.STATE_EXPANDED
+
+            // 拖动时 BottomSheet 用 offsetTopAndBottom 移动容器、不重录子视图，
+            // 玻璃会按旧位置采样 → 逐帧 invalidate 强制重绘重新采样
+            sheetCallback?.let { behavior.removeBottomSheetCallback(it) }
+            val callback = object : BottomSheetBehavior.BottomSheetCallback() {
+                override fun onStateChanged(bottomSheet: View, newState: Int) = Unit
+                override fun onSlide(bottomSheet: View, slideOffset: Float) {
+                    _binding?.infoPanel?.invalidate()
+                }
             }
+            sheetCallback = callback
+            behavior.addBottomSheetCallback(callback)
         }
     }
 
@@ -739,9 +987,11 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
 
     companion object {
         const val TAG = "PhotoInfoBottomSheet"
+        private const val ARG_PHOTO = "arg_photo"
+
         fun newInstance(photo: Photo): PhotoInfoBottomSheet {
             return PhotoInfoBottomSheet().apply {
-                this.photo = photo
+                arguments = Bundle().apply { putParcelable(ARG_PHOTO, photo) }
             }
         }
     }

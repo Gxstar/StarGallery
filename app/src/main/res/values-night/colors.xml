@@ -77,4 +77,17 @@
     <color name="rail_glass_fill">#801C1C1E</color>
     <color name="rail_glass_stroke">#40FFFFFF</color>
     <color name="detail_glass_text_secondary">#FFD1D1D6</color>
+
+    <!-- 图片信息玻璃面板（夜间）：内嵌分组用极低透明度白提亮 -->
+    <color name="info_divider">#2EFFFFFF</color>
+    <color name="info_label">#99FFFFFF</color>
+    <color name="info_icon">#8CFFFFFF</color>
+    <color name="info_text_secondary">#FFD1D1D6</color>
+    <color name="info_text_tertiary">#FFA0A0A8</color>
+    <color name="info_style_chip_bg">#24FFFFFF</color>
+    <color name="info_style_chip_text">#FFE5E5EA</color>
+    <!-- 毛玻璃信息卡（夜间）：底层画面高斯模糊 → 30% 压暗 → 76% 深色染色 -->
+    <color name="info_card_dim">#4D000000</color>
+    <color name="info_card_tint">#C21C1C1E</color>
+    <color name="info_card_border">#26FFFFFF</color>
 </resources>
