@@ -3,8 +3,9 @@ package com.gxstar.stargallery.ui.detail
 import android.content.res.Configuration
 import android.app.Activity
 import android.content.Intent
-import android.content.res.ColorStateList
 import android.content.IntentSender
+import android.content.pm.ActivityInfo
+import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Outline
@@ -36,6 +37,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.viewpager2.widget.ViewPager2
+import com.gxstar.stargallery.MainActivity
 import com.gxstar.stargallery.R
 import com.gxstar.stargallery.data.repository.MediaRepository
 import com.gxstar.stargallery.util.HdrDisplayManager
@@ -697,6 +699,8 @@ class PhotoDetailFragment : Fragment() {
     
     override fun onResume() {
         super.onResume()
+        // 恢复当前页的窗口色彩模式（onPause 时统一复位过；查看 HDR 照片返回时需重新切回 HDR/WIDE）
+        pagerAdapter.getCurrentViewHolder()?.reapplyWindowColorMode()
         if (isFullscreen) {
             val controller = WindowCompat.getInsetsController(requireActivity().window, requireActivity().window.decorView)
             controller.hide(WindowInsetsCompat.Type.systemBars())
@@ -712,12 +716,36 @@ class PhotoDetailFragment : Fragment() {
         applyDetailOverlayWidth()
     }
 
+    override fun onPause() {
+        super.onPause()
+        // 离开详情页时立刻把窗口色彩模式复位为默认：不能等到退出转场结束的 onDestroyView
+        // （adapter.clear → resetWindowColorMode），否则返回列表时列表玻璃会在 HDR 窗口下
+        // 重建并捕获 backdrop，触发 LiquidGlass 库的白色兜底。回到详情页会在 onResume 重新应用。
+        val window = activity?.window
+        if (window != null) {
+            if (window.colorMode != ActivityInfo.COLOR_MODE_DEFAULT) {
+                // HDR/广色域窗口切回默认会让底部常驻玻璃的 AGSL 渲染器停留在空白结果，
+                // 通知 MainActivity 在回到主页面时重建渲染器
+                (activity as? MainActivity)?.onPhotoDetailWindowColorModeReset()
+            }
+            window.colorMode = ActivityInfo.COLOR_MODE_DEFAULT
+        }
+    }
+
     override fun onDestroyView() {
         // 退出时确保恢复系统栏显示
         val controller = WindowCompat.getInsetsController(requireActivity().window, requireActivity().window.decorView)
         controller.show(WindowInsetsCompat.Type.systemBars())
         
         pagerAdapter.clear()
+        // 兜底：详情页彻底销毁后窗口一定回到默认色彩模式（避免 HDR 模式残留到列表）
+        val win = activity?.window
+        if (win != null) {
+            if (win.colorMode != ActivityInfo.COLOR_MODE_DEFAULT) {
+                (activity as? MainActivity)?.onPhotoDetailWindowColorModeReset()
+            }
+            win.colorMode = ActivityInfo.COLOR_MODE_DEFAULT
+        }
         ExoPlayerManager.release()
         _binding = null
         super.onDestroyView()

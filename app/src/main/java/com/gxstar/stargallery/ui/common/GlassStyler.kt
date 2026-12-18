@@ -1,6 +1,7 @@
 package com.gxstar.stargallery.ui.common
 
 import android.graphics.Outline
+import android.util.Log
 import android.view.View
 import android.view.ViewOutlineProvider
 import com.example.liquidglass.LiquidGlassView
@@ -38,5 +39,31 @@ object GlassStyler {
             }
         }
         glass.elevation = 6f * density
+    }
+
+    /**
+     * 释放并重建镜头着色器渲染器（GlassLensRenderer）。
+     *
+     * 库的 RenderNode/AGSL 管线在 Activity 窗口色彩模式从 HDR/WIDE 切回默认后，
+     * 会持续输出空白背景（玻璃整块发白，且 enableDynamicBackground 每帧重绘也一直是白），
+     * 只有重新 attach 或重建渲染器才能恢复。库没有公开 reset 接口，这里反射清掉
+     * `lensRenderer` 字段，下一帧绘制时库会自动按当前窗口状态重建。
+     */
+    fun resetLensRenderer(glass: LiquidGlassView) {
+        try {
+            val field = LiquidGlassView::class.java.getDeclaredField("lensRenderer")
+            field.isAccessible = true
+            val renderer = field.get(glass)
+            if (renderer != null) {
+                try {
+                    renderer.javaClass.getMethod("release").invoke(renderer)
+                } catch (_: Throwable) {
+                }
+                field.set(glass, null)
+            }
+            glass.invalidate()
+        } catch (t: Throwable) {
+            Log.w("GlassStyler", "resetLensRenderer failed", t)
+        }
     }
 }

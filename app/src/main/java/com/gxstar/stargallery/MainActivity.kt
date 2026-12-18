@@ -382,6 +382,44 @@ class MainActivity : AppCompatActivity() {
         label.setTextColor(color)
     }
 
+    /** 详情页把 HDR/广色域窗口色彩模式复位默认后置位，回到主页面时兑现一次渲染器重置 */
+    private var pendingBottomGlassReset = false
+
+    /**
+     * 由 PhotoDetailFragment 在离开详情、窗口色彩模式从 HDR/WIDE 复位为默认时调用。
+     * 见 [resetBottomGlassRenderers] 的说明。
+     */
+    fun onPhotoDetailWindowColorModeReset() {
+        pendingBottomGlassReset = true
+        // 导航 destination 回调可能早于 Fragment.onPause（此时已是主页面），
+        // 所以在这里也尝试兑现，不能只等 applyNavigationVisibility
+        maybeScheduleBottomGlassReset()
+    }
+
+    /** 已回到主页面且有待兑现的重置时，安排一次（+ 转场结束后兜底一次）渲染器重建 */
+    private fun maybeScheduleBottomGlassReset() {
+        if (!pendingBottomGlassReset) return
+        val id = navController.currentDestination?.id
+        if (id != R.id.photosFragment && id != R.id.albumsFragment) return
+        pendingBottomGlassReset = false
+        binding.bottomDock.post { resetBottomGlassRenderers() }
+        binding.bottomDock.postDelayed({ resetBottomGlassRenderers() }, 320)
+    }
+
+    /**
+     * 重建底部两个常驻玻璃的 AGSL 镜头渲染器。
+     *
+     * 底部导航/搜索胶囊是 Activity 级常驻视图，走库的 GlassLensRenderer（RenderNode 录制 + RuntimeShader）。
+     * 浏览 HDR 照片时窗口切到 COLOR_MODE_HDR，打开信息卡 Dialog 后退出、窗口再切回 DEFAULT，
+     * 旧渲染器的录制内容会停留在空白结果：玻璃每帧重绘都是白色，滚动也不恢复，只有切后台重新
+     * attach 才正常（顶栏胶囊是 Fragment 内视图，返回时随页面重建所以不受影响）。
+     * 这里在回到主页面、窗口已切回默认后重置渲染器，让下一帧按当前 SDR 窗口重建。
+     */
+    private fun resetBottomGlassRenderers() {
+        GlassStyler.resetLensRenderer(binding.bottomNavGlass)
+        GlassStyler.resetLensRenderer(binding.bottomSearchGlass)
+    }
+
     /**
      * 平板（宽度 >= 600dp）使用左侧 NavigationRail，手机使用底部 BottomNavigationView。
      * 仅在首页网格与相册列表两个主页面显示导航，其余页面（详情/设置等）一律隐藏。
@@ -399,6 +437,9 @@ class MainActivity : AppCompatActivity() {
         // 平板用左侧 rail 时隐藏 tab 胶囊，但底部 dock 的搜索圆仍保留
         binding.bottomNavGlass.visibility = if (isTablet) View.GONE else View.VISIBLE
         updateBottomSearchVisibility()
+        if (isMain) {
+            maybeScheduleBottomGlassReset()
+        }
         // 平板模式只剩搜索圆：贴右下角而不是孤零零悬在底部正中
         val lp = binding.bottomDock.layoutParams as androidx.constraintlayout.widget.ConstraintLayout.LayoutParams
         val targetBias = if (isMain && isTablet) 1f else 0.5f
@@ -432,4 +473,5 @@ class MainActivity : AppCompatActivity() {
         /** 选中镜片过渡时长，与 nav_graph 的 slide 动画 300ms 对齐 */
         private const val NAV_SELECTION_DURATION_MS = 300L
     }
+
 }
