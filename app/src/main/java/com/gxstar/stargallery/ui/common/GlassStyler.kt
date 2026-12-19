@@ -5,6 +5,7 @@ import android.util.Log
 import android.view.View
 import android.view.ViewOutlineProvider
 import com.example.liquidglass.LiquidGlassView
+import java.util.WeakHashMap
 
 /**
  * 液态玻璃统一配置（2026-12 定稿配方，与底栏/详情页完全一致）。
@@ -16,7 +17,19 @@ import com.example.liquidglass.LiquidGlassView
  */
 object GlassStyler {
 
+    /** 已注册的玻璃视图（弱引用）；窗口色彩模式切换后据此统一重建镜头渲染器 */
+    private val registry = WeakHashMap<LiquidGlassView, Boolean>()
+
+    /**
+     * 把玻璃视图纳入统一管理。GlassStyler.apply 会自动注册；
+     * 详情页顶/底栏那 6 块玻璃是手写配方（未走 apply），需在配置处显式调用。
+     */
+    fun register(glass: LiquidGlassView) {
+        synchronized(registry) { registry[glass] = true }
+    }
+
     fun apply(glass: LiquidGlassView, backdropSource: View) {
+        register(glass)
         glass.enableDynamicBackground = true
         glass.backdropSource = backdropSource
         glass.enableShadow = false
@@ -39,6 +52,23 @@ object GlassStyler {
             }
         }
         glass.elevation = 6f * density
+    }
+
+    /**
+     * 窗口色彩模式（HDR / WIDE / DEFAULT）实际切换后，重建当前窗口里所有已 attach
+     * 玻璃视图的镜头渲染器。库的 RenderNode/AGSL 管线在色域切换后会持续输出空白
+     * （玻璃整块发白），必须释放重建才能恢复；GONE 但已 attach 的视图（如详情页期间
+     * 隐藏的底部导航）也要清掉旧渲染器，等重新可见时按当前窗口状态新建。
+     */
+    fun resetAllAttached() {
+        val snapshot = synchronized(registry) {
+            registry.keys.filterNotNull().toList()
+        }
+        snapshot.forEach { glass ->
+            if (glass.isAttachedToWindow) {
+                resetLensRenderer(glass)
+            }
+        }
     }
 
     /**

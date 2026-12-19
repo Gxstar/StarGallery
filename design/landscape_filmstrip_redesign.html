@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>横屏图片详情页 · 胶片条方案示意</title>
+<style>
+  :root{
+    --ink:#0A0A0C; --ink2:#3C3C3E; --label:#8A8A92; --muted:#6B6B73;
+    --page:#F2F2F5; --card:#FFFFFF; --line:#E6E6EA;
+    --accent:#007AFF; --red:#FF453A; --amber:#FF9F0A; --green:#30B85A;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--page);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Noto Sans CJK SC","WenQuanYi Micro Hei",system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;}
+  .page{max-width:1260px;margin:0 auto;padding:46px 40px 70px;}
+  .eyebrow{font-size:12px;letter-spacing:.14em;color:#8A8A92;margin:0 0 10px;font-weight:600;}
+  h1{font-size:30px;font-weight:680;letter-spacing:-.6px;margin:0 0 12px;line-height:1.22;}
+  .lede{font-size:14px;line-height:1.72;color:#55555C;margin:0;max-width:880px;}
+  .meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px;}
+  .meta span{font-size:11.5px;color:#6E6E76;background:#FFFFFF;border:1px solid var(--line);
+    padding:5px 11px;border-radius:999px;}
+
+  section{margin-top:52px;}
+  .sec-head{display:flex;align-items:baseline;gap:12px;margin-bottom:18px;}
+  .sec-no{font-size:12px;font-weight:700;color:#A5A5AD;letter-spacing:.08em;font-variant-numeric:tabular-nums;}
+  .sec-head h2{font-size:20px;font-weight:660;letter-spacing:-.3px;margin:0;}
+  .sec-head .desc{font-size:12.5px;color:#8A8A92;margin-left:auto;}
+
+  /* ============ 现状截图 ============ */
+  .shot-frame{background:#fff;border:1px solid var(--line);border-radius:26px;padding:12px;
+    box-shadow:0 18px 44px rgba(16,18,30,.08);}
+  .shot{position:relative;border-radius:16px;overflow:hidden;line-height:0;background:#fff;}
+  .shot img{width:100%;display:block;}
+  .band{position:absolute;border-radius:9px;pointer-events:none;}
+  .band.film{left:-2px;right:-2px;top:63.8%;height:11.9%;border:1.6px dashed var(--red);
+    background:rgba(255,69,58,.07);}
+  .band.act{left:1.2%;right:1.2%;top:79.6%;height:12.2%;border:1.6px dashed var(--amber);
+    background:rgba(255,159,10,.07);}
+  .dot{position:absolute;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;
+    font-size:12.5px;font-weight:750;color:#fff;box-shadow:0 0 0 2.5px #fff,0 3px 8px rgba(0,0,0,.25);z-index:2;
+    font-variant-numeric:tabular-nums;}
+  .dot.r{background:var(--red);} .dot.a{background:#E8890B;}
+  .legend{display:grid;grid-template-columns:1fr 1fr;gap:14px 28px;margin-top:22px;}
+  .leg{display:flex;gap:12px;align-items:flex-start;}
+  .leg .num{flex:0 0 auto;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;
+    font-size:12px;font-weight:750;color:#fff;margin-top:1px;}
+  .leg .num.r{background:var(--red);} .leg .num.a{background:#E8890B;}
+  .leg h4{margin:0 0 3px;font-size:13.5px;font-weight:650;}
+  .leg p{margin:0;font-size:12.5px;line-height:1.62;color:#62626A;}
+
+  /* ============ 苹果参照 ============ */
+  .ref-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;}
+  .ref-card{background:#fff;border:1px solid var(--line);border-radius:22px;padding:16px 16px 20px;}
+  .ref-visual{position:relative;height:168px;border-radius:15px;overflow:hidden;
+    background:linear-gradient(165deg,#EEEFF3,#E3E4EA);display:flex;align-items:center;justify-content:center;}
+  .mini-land{position:relative;width:252px;height:116px;border-radius:11px;overflow:hidden;background:#0B0B0D;
+    box-shadow:0 8px 20px rgba(0,0,0,.25),inset 0 0 0 1px rgba(255,255,255,.08);}
+  .mini-land img{position:absolute;left:50%;top:0;transform:translateX(-50%);height:100%;width:auto;display:block;}
+  .mini-land .m-photo{position:absolute;left:50%;top:0;transform:translateX(-50%);height:100%;width:154px;overflow:hidden;}
+  .mini-land .m-photo img{height:100%;width:auto;max-width:none;left:0;transform:none;}
+  .m-top{position:absolute;left:6px;right:6px;top:6px;display:flex;justify-content:space-between;align-items:center;z-index:2;}
+  .m-top i{display:block;border-radius:50%;background:rgba(255,255,255,.88);box-shadow:0 2px 5px rgba(0,0,0,.25);}
+  .m-top i.sq{width:12px;height:12px;} .m-top i.pill{width:38px;height:12px;border-radius:6px;}
+  .m-tools{position:absolute;left:6px;right:6px;bottom:6px;display:flex;justify-content:space-between;align-items:center;z-index:2;}
+  .m-tools i{display:block;border-radius:50%;background:rgba(255,255,255,.88);box-shadow:0 2px 5px rgba(0,0,0,.25);}
+  .m-tools i.sq{width:12px;height:12px;} .m-tools i.pill{width:36px;height:12px;border-radius:6px;}
+  .mini-land.faded .m-top,.mini-land.faded .m-tools{opacity:.28;}
+  .tap{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;
+    display:flex;flex-direction:column;align-items:center;gap:5px;}
+  .tap .ring{width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,.25);
+    box-shadow:0 0 0 5px rgba(255,255,255,.12),0 0 0 1px rgba(255,255,255,.55);}
+  .tap small{font-size:9px;color:#fff;background:rgba(0,0,0,.4);padding:2px 7px;border-radius:99px;white-space:nowrap;}
+  .mini-port{position:relative;width:74px;height:140px;border-radius:13px;overflow:hidden;background:#0B0B0D;
+    box-shadow:0 8px 20px rgba(0,0,0,.25),inset 0 0 0 1px rgba(255,255,255,.08);}
+  .mini-port .mp-photo{position:absolute;left:0;right:0;top:14px;height:86px;overflow:hidden;}
+  .mini-port .mp-photo img{width:100%;height:100%;object-fit:cover;display:block;}
+  .mini-port .mp-strip{position:absolute;left:7px;right:7px;bottom:9px;display:flex;gap:2.5px;}
+  .mini-port .mp-strip i{flex:1;height:15px;border-radius:2.5px;background:#c7c9d2;}
+  .mini-port .mp-strip i:first-child{background:#fff;box-shadow:0 0 0 1px #fff;}
+  .mini-port .mp-pill{position:absolute;left:50%;top:4px;transform:translateX(-50%);width:28px;height:6px;border-radius:3px;background:rgba(255,255,255,.6);}
+  .ref-tag{position:absolute;left:12px;top:12px;font-size:10.5px;font-weight:600;color:#fff;background:rgba(20,20,24,.72);
+    padding:3px 9px;border-radius:99px;z-index:4;backdrop-filter:blur(8px);}
+  .ref-card h4{margin:15px 2px 6px;font-size:14px;font-weight:650;}
+  .ref-card p{margin:0 2px;font-size:12.5px;line-height:1.68;color:#62626A;}
+  .ref-quote{margin-top:16px;display:flex;gap:12px;align-items:flex-start;padding:14px 18px;background:#fff;
+    border:1px solid var(--line);border-radius:16px;font-size:12.5px;line-height:1.65;color:#5A5A62;}
+  .ref-quote b{color:var(--ink);font-weight:650;}
+  .ref-quote svg{flex:0 0 auto;margin-top:2px;color:#B0B0B8;}
+
+  /* ============ 方案卡片 ============ */
+  .plan{background:#fff;border:1px solid var(--line);border-radius:28px;padding:28px 30px 30px;
+    margin-top:22px;box-shadow:0 16px 44px rgba(16,18,30,.055);scroll-margin-top:20px;}
+  .plan.recommend{border-color:#CFE3FF;box-shadow:0 20px 52px rgba(0,104,255,.10),0 0 0 1px rgba(0,122,255,.10);}
+  .plan-head{display:flex;align-items:center;gap:15px;flex-wrap:wrap;}
+  .plan-badge{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;font-size:19px;font-weight:750;
+    background:#F1F2F6;color:#2C2C33;flex:0 0 auto;}
+  .plan.recommend .plan-badge{background:linear-gradient(160deg,#0A84FF,#0062E0);color:#fff;box-shadow:0 6px 16px rgba(0,110,255,.32);}
+  .plan-head h3{margin:0;font-size:19px;font-weight:680;letter-spacing:-.3px;display:flex;align-items:center;gap:9px;flex-wrap:wrap;}
+  .plan-head .sub{margin:4px 0 0;font-size:12.8px;color:#7C7C85;}
+  .tag{font-size:10.5px;font-weight:700;letter-spacing:.04em;padding:3px 9px;border-radius:99px;line-height:1.3;}
+  .tag.rec{background:#E7F2FF;color:#0064D6;}
+  .hint{margin-left:auto;font-size:11.5px;color:#7A7A84;background:#F5F5F8;border:1px solid #ECECF1;
+    padding:6px 12px;border-radius:99px;display:flex;align-items:center;gap:6px;white-space:nowrap;}
+  .hint i{width:7px;height:7px;border-radius:50%;background:#0A84FF;display:block;}
+
+  /* 设备外框 */
+  .device{width:1120px;height:523px;max-width:100%;margin:24px auto 0;background:#17171A;
+    border-radius:46px;padding:8px;box-shadow:0 26px 60px rgba(10,12,24,.26),inset 0 0 0 1.5px rgba(255,255,255,.09);}
+  .viewport{position:relative;width:1104px;height:507px;max-width:100%;border-radius:38px;overflow:hidden;background:#0B0B0D;}
+  .screen{position:absolute;left:0;top:0;width:817px;height:375px;transform:scale(1.35128);transform-origin:0 0;
+    background:#0B0B0D;color:#fff;overflow:hidden;user-select:none;cursor:pointer;
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Noto Sans CJK SC","WenQuanYi Micro Hei",system-ui,sans-serif;}
+
+  .photo{position:absolute;left:calc(50% - 250px);top:0;width:500px;height:375px;overflow:hidden;}
+  .photo img{width:100%;height:100%;object-fit:cover;object-position:left center;display:block;}
+  .screen .status{position:absolute;left:24px;right:24px;top:3px;height:20px;display:flex;align-items:center;
+    justify-content:space-between;z-index:8;font-size:12px;font-weight:650;letter-spacing:.01em;}
+  .screen .status .sright{display:flex;align-items:center;gap:5px;}
+  .sig{display:flex;align-items:flex-end;gap:1.6px;height:11px;}
+  .sig i{display:block;width:2.6px;border-radius:.8px;background:#fff;}
+  .sig i:nth-child(1){height:4px}.sig i:nth-child(2){height:6px}.sig i:nth-child(3){height:8.4px}.sig i:nth-child(4){height:11px}
+  .net{font-size:10px;font-weight:700;letter-spacing:.02em;}
+  .batt{width:24px;height:11.5px;border:1.2px solid rgba(255,255,255,.8);border-radius:3.2px;padding:1.1px;position:relative;display:block;}
+  .batt::after{content:"";position:absolute;right:-3.2px;top:3px;width:1.7px;height:4px;border-radius:0 1px 1px 0;background:rgba(255,255,255,.65);}
+  .batt i{display:block;height:100%;width:86%;background:#fff;border-radius:1.4px;}
+
+  .glass{background:linear-gradient(160deg,rgba(255,255,255,.33),rgba(255,255,255,.15));
+    border:.8px solid rgba(255,255,255,.42);
+    -webkit-backdrop-filter:blur(16px) saturate(160%);backdrop-filter:blur(16px) saturate(160%);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.58),inset 0 -1px 0 rgba(255,255,255,.10),0 6px 16px rgba(0,0,0,.22);
+    color:#fff;}
+  .fab{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;}
+  .ic{width:22px;height:22px;display:block;}
+  .ic.fill{fill:currentColor;stroke:none;}
+
+  .topbar{position:absolute;left:18px;right:18px;top:30px;height:46px;z-index:5;
+    display:flex;align-items:center;justify-content:space-between;}
+  .datecap{position:absolute;left:50%;top:0;transform:translateX(-50%);height:46px;border-radius:23px;
+    padding:0 21px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;white-space:nowrap;}
+  .datecap b{font-size:15px;font-weight:700;line-height:1.15;letter-spacing:-.1px;}
+  .datecap span{font-size:11px;font-weight:600;line-height:1.22;opacity:.84;}
+
+  .actions{position:absolute;left:18px;right:18px;bottom:26px;height:46px;z-index:5;
+    display:flex;align-items:center;justify-content:space-between;}
+  .capsule{height:46px;border-radius:23px;display:flex;align-items:center;padding:0 6px;}
+  .tool{width:52px;height:46px;display:grid;place-items:center;}
+  .tool .ic{width:24px;height:24px;}
+
+  .chrome{transition:opacity .22s ease;}
+  .screen.immersive .chrome{opacity:0;pointer-events:none;}
+
+  /* ---------- 方案 B：玻璃 Dock ---------- */
+  .dock{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);width:508px;height:50px;border-radius:25px;
+    display:flex;align-items:center;padding:0 6px;z-index:6;
+    background:linear-gradient(180deg,rgba(58,58,64,.54),rgba(22,22,26,.50));
+    border:1px solid rgba(255,255,255,.30);
+    -webkit-backdrop-filter:blur(24px) saturate(170%);backdrop-filter:blur(24px) saturate(170%);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.40),inset 0 -1px 0 rgba(255,255,255,.08),0 12px 30px rgba(0,0,0,.36);}
+  .dstrip{flex:1;min-width:0;height:38px;display:flex;align-items:center;gap:2px;overflow:hidden;
+    -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 18px,#000 calc(100% - 18px),transparent 100%);
+    mask-image:linear-gradient(90deg,transparent 0,#000 18px,#000 calc(100% - 18px),transparent 100%);}
+  .dthumb{flex:0 0 auto;width:var(--w,28px);height:32px;border-radius:5px;
+    background-image:url(assets/sample_photo.png);background-repeat:no-repeat;
+    background-size:var(--s,230%) auto;background-position:var(--p,50% 50%);filter:var(--f,none);opacity:.88;}
+  .dthumb.sel{opacity:1;z-index:1;box-shadow:0 0 0 2px #fff,0 2px 9px rgba(0,0,0,.42);}
+  .ddiv{flex:0 0 auto;width:1px;height:22px;background:rgba(255,255,255,.24);margin:0 8px 0 7px;}
+  .dtools{flex:0 0 auto;display:flex;align-items:center;}
+  .dtool{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#fff;}
+  .dtool .ic{width:20px;height:20px;}
+
+  /* ---------- 方案 C：右侧竖轨 ---------- */
+  .rail{position:absolute;right:14px;top:50%;transform:translateY(-50%);width:52px;padding:7px;
+    border-radius:26px;display:flex;flex-direction:column;gap:4px;z-index:6;}
+  .rthumb{width:38px;height:38px;border-radius:9px;
+    background-image:url(assets/sample_photo.png);background-repeat:no-repeat;
+    background-size:var(--s,240%) auto;background-position:var(--p,50% 50%);filter:var(--f,none);opacity:.84;}
+  .rthumb.sel{opacity:1;box-shadow:0 0 0 2px #fff,0 2px 8px rgba(0,0,0,.4);}
+
+  /* 方案备注区 */
+  .plan-notes{display:grid;grid-template-columns:1.06fr 1fr 1fr;gap:0;margin-top:26px;border-top:1px solid var(--line);padding-top:22px;}
+  .pnote{padding:0 26px;border-left:1px solid var(--line);}
+  .pnote:first-child{padding-left:0;border-left:none;}
+  .pnote:last-child{padding-right:0;}
+  .pnote h5{margin:0 0 9px;font-size:11px;font-weight:700;letter-spacing:.1em;color:#9A9AA3;text-transform:uppercase;}
+  .pnote p{margin:0;font-size:12.8px;line-height:1.74;color:#4E4E56;}
+  .pnote ul{margin:0;padding:0;list-style:none;}
+  .pnote li{position:relative;padding-left:15px;font-size:12.8px;line-height:1.66;color:#4E4E56;margin-bottom:5px;}
+  .pnote li:last-child{margin-bottom:0;}
+  .pnote li::before{content:"";position:absolute;left:0;top:8px;width:5px;height:5px;border-radius:50%;background:#0A84FF;opacity:.75;}
+  .pnote.trade li::before{background:#B9B9C2;}
+  .pnote li b{color:var(--ink);font-weight:650;}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:18px;}
+  .chip{font-size:11.5px;color:#55555E;background:#F5F5F8;border:1px solid #ECECF2;padding:5px 11px;border-radius:8px;
+    font-variant-numeric:tabular-nums;}
+  .chip b{font-weight:650;color:#2C2C33;}
+
+  /* ============ 对比与落地 ============ */
+  .card{background:#fff;border:1px solid var(--line);border-radius:24px;padding:26px 28px;}
+  table.cmp{width:100%;border-collapse:separate;border-spacing:0;background:#fff;border:1px solid var(--line);
+    border-radius:20px;overflow:hidden;font-size:12.8px;}
+  table.cmp th,table.cmp td{padding:13px 16px;text-align:left;vertical-align:top;border-bottom:1px solid #EFEFF3;line-height:1.5;}
+  table.cmp tr:last-child td{border-bottom:none;}
+  table.cmp th{background:#F8F8FA;font-size:11.5px;font-weight:700;color:#7A7A84;letter-spacing:.03em;}
+  table.cmp td:first-child{font-weight:600;color:#3A3A42;white-space:nowrap;}
+  table.cmp .colb{background:#F4F9FF;}
+  table.cmp th.colb{background:#E9F3FF;color:#0064D6;}
+  table.cmp .yes{color:#118A3F;font-weight:650;}
+  table.cmp .no{color:#9A9AA3;}
+  table.cmp .mid{color:#B06A00;}
+
+  .verdict{margin-top:20px;display:flex;gap:14px;align-items:flex-start;background:#fff;border:1px solid #D9E8FF;
+    border-radius:20px;padding:22px 24px;}
+  .verdict .v-ic{flex:0 0 auto;width:34px;height:34px;border-radius:11px;background:linear-gradient(160deg,#0A84FF,#0062E0);
+    color:#fff;display:grid;place-items:center;box-shadow:0 6px 14px rgba(0,110,255,.28);}
+  .verdict h4{margin:0 0 6px;font-size:14.5px;font-weight:680;}
+  .verdict p{margin:0;font-size:12.8px;line-height:1.72;color:#4E4E56;}
+  .verdict p b{color:var(--ink);font-weight:650;}
+
+  .spec-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px;}
+  .spec-col h4{margin:0 0 12px;font-size:13.5px;font-weight:680;display:flex;align-items:center;gap:8px;}
+  .spec-col h4 span{font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:99px;background:#F1F2F6;color:#7A7A84;letter-spacing:.03em;}
+  .spec-list{margin:0;padding:0;list-style:none;}
+  .spec-list li{font-size:12.6px;line-height:1.72;color:#4E4E56;padding:8px 0;border-top:1px dashed #E9E9EE;display:flex;gap:10px;}
+  .spec-list li:first-child{border-top:none;padding-top:0;}
+  .spec-list li b{color:var(--ink);font-weight:650;}
+  .spec-list li .k{flex:0 0 82px;color:#8A8A93;font-weight:600;}
+  .spec-list li .v{flex:1;}
+  .steps{margin:0;padding:0;list-style:none;counter-reset:st;}
+  .steps li{counter-increment:st;position:relative;padding:0 0 11px 30px;font-size:12.6px;line-height:1.68;color:#4E4E56;}
+  .steps li:last-child{padding-bottom:0;}
+  .steps li::before{content:counter(st);position:absolute;left:0;top:1px;width:20px;height:20px;border-radius:7px;
+    background:#F1F2F6;color:#55555E;font-size:11px;font-weight:700;display:grid;place-items:center;}
+  .steps li b{color:var(--ink);font-weight:650;}
+  .spec-foot{margin-top:16px;padding:12px 14px;background:#F7F7FA;border-radius:12px;font-size:12px;line-height:1.68;color:#5A5A62;}
+  .spec-foot b{display:block;margin-bottom:2px;font-size:10.5px;letter-spacing:.07em;color:#8A8A93;font-weight:700;}
+  .steps li code,.spec-list code{font-family:"SF Mono","JetBrains Mono","Menlo",monospace;font-size:11.3px;
+    background:#F4F4F7;padding:1px 5px;border-radius:5px;color:#45454D;}
+
+  .footer{margin-top:46px;text-align:center;font-size:11.5px;color:#A0A0A8;letter-spacing:.03em;}
+
+  @media (max-width:900px){
+    .page{padding:28px 18px 50px;}
+    .ref-grid{grid-template-columns:1fr;}
+    .legend,.spec-grid,.plan-notes{grid-template-columns:1fr;}
+    .pnote{padding:0;border-left:none;margin-bottom:16px;}
+    .hint{margin-left:0;}
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.6 5.2 8 12l6.6 6.8"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24">
+      <circle cx="12" cy="5.2" r="1.55" fill="currentColor" stroke="none"/>
+      <circle cx="12" cy="12" r="1.55" fill="currentColor" stroke="none"/>
+      <circle cx="12" cy="18.8" r="1.55" fill="currentColor" stroke="none"/>
+    </symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3.6M8.3 7.2 12 3.5l3.7 3.7M5.6 12.4v6.1a1.9 1.9 0 0 0 1.9 1.9h9a1.9 1.9 0 0 0 1.9-1.9v-6.1"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20.1S4.8 15.5 4.8 10.1A3.9 3.9 0 0 1 12 7.8a3.9 3.9 0 0 1 7.2 2.3c0 5.4-7.2 10-7.2 10Z"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9"/><path d="M12 11.2v5"/>
+      <circle cx="12" cy="7.6" r="1.05" fill="currentColor" stroke="none"/>
+    </symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7.5h8.1M18.1 7.5H20M4 16.5h2.1M12 16.5h8"/>
+      <circle cx="15.1" cy="7.5" r="2.3"/><circle cx="8.9" cy="16.5" r="2.3"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V5.5A1.4 1.4 0 0 1 10.9 4h2.2a1.4 1.4 0 0 1 1.4 1.5V7M6.6 7l.9 11.5a2 2 0 0 0 2 1.9h5a2 2 0 0 0 2-1.9L17.4 7M10.2 11v5.5M13.8 11v5.5"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 2.8 14.2 9l6.2 2.2-6.2 2.2L12 19.6l-2.2-6.2L3.6 11.2 9.8 9 12 2.8Z"/></symbol>
+  </defs>
+</svg>
+
+<div class="page">
+  <header>
+    <p class="eyebrow">STAR GALLERY · 横屏图片详情页 · 设计示意</p>
+    <h1>横屏看图，别让「图片带」横穿照片</h1>
+    <p class="lede">真机横屏截图（2656×1220 / 817×375dp）里，44dp 的胶片条没有容器、直接通栏压在照片和两侧留白上，下方还叠着一整行 46dp 工具按钮：常驻控件约 116dp，占去屏高 31%，两端还各切出半张缩略图。下面先看现状，再参考苹果的处理，给出三个方案。</p>
+    <div class="meta">
+      <span>截图 2026-12-20 00:40</span>
+      <span>小米 25113PN0EC · 520dpi</span>
+      <span>横屏 817 × 375dp</span>
+      <span>浅色主题</span>
+    </div>
+  </header>
+
+  <!-- ==================== 01 现状 ==================== -->
+  <section>
+    <div class="sec-head">
+      <span class="sec-no">01</span>
+      <h2>现状：四个突兀点</h2>
+      <span class="desc">真机截图 · 红框为胶片条，橙框为工具区</span>
+    </div>
+    <div class="shot-frame">
+      <div class="shot">
+        <img src="cur_landscape_hd.png" alt="当前横屏详情页截图">
+        <div class="band film"></div>
+        <div class="band act"></div>
+        <span class="dot r" style="left:44%;top:68.2%">1</span>
+        <span class="dot r" style="left:1.4%;top:71%">2</span>
+        <span class="dot a" style="left:32.6%;top:84.6%">3</span>
+        <span class="dot a" style="left:86.4%;top:84.6%">4</span>
+      </div>
+    </div>
+    <div class="legend">
+      <div class="leg"><span class="num r">1</span><div><h4>无容器裸条，把照片拦腰切断</h4><p>44dp 高的胶片条通栏铺开，没有底板、没有边界，直接盖在照片的树叶上，画面被横切一刀。</p></div></div>
+      <div class="leg"><span class="num r">2</span><div><h4>两端露出半张缩略图</h4><p>左右边缘各切出半张图，没有渐隐也没有收口；同一条带子跨过照片白边两种底色，像没做完的控件。</p></div></div>
+      <div class="leg"><span class="num a">3</span><div><h4>底部双层堆叠，吃掉 31% 屏高</h4><p>胶片条 44 + 间距 14 + 按钮行 46 + 底距/inset ≈ 116dp / 375dp；三键胶囊还正压在照片下部。</p></div></div>
+      <div class="leg"><span class="num a">4</span><div><h4>白底上的白玻璃几乎“隐身”</h4><p>浅色主题下两侧是纯白 letterbox；白色玻璃圆钮在白底上只剩阴影轮廓，与中央照片割裂成两个世界。</p></div></div>
+    </div>
+  </section>
+
+  <!-- ==================== 02 苹果 ==================== -->
+  <section>
+    <div class="sec-head">
+      <span class="sec-no">02</span>
+      <h2>苹果是怎么显示的</h2>
+      <span class="desc">iPhone「照片」· 横屏看图</span>
+    </div>
+    <div class="ref-grid">
+      <div class="ref-card">
+        <div class="ref-visual">
+          <span class="ref-tag">横屏</span>
+          <div class="mini-land">
+            <div class="m-photo"><img src="assets/sample_photo.png" alt=""></div>
+          </div>
+        </div>
+        <h4>横屏不常驻缩略图带</h4>
+        <p>横屏看照片时，整张照片是绝对主角；底部没有常驻的胶片条，翻页交给左右轻扫。高度只剩约 375pt，最先砍掉的就是纵向堆叠。</p>
+      </div>
+      <div class="ref-card">
+        <div class="ref-visual">
+          <span class="ref-tag">轻点画面</span>
+          <div class="mini-land faded">
+            <div class="m-photo"><img src="assets/sample_photo.png" alt=""></div>
+            <div class="m-top"><i class="sq"></i><i class="pill"></i><i class="sq"></i></div>
+            <div class="m-tools"><i class="sq"></i><i class="pill"></i><i class="sq"></i></div>
+            <div class="tap"><span class="ring"></span><small>轻点 · 隐藏 / 显示控件</small></div>
+          </div>
+        </div>
+        <h4>轻点一下，控件整体让位</h4>
+        <p>Apple 官方说明：轻点照片即可隐藏屏幕上的控制，再次轻点恢复。看图时随叫随到，而不是一直糊在画面上。</p>
+      </div>
+      <div class="ref-card">
+        <div class="ref-visual">
+          <span class="ref-tag">竖屏</span>
+          <div class="mini-port">
+            <span class="mp-pill"></span>
+            <div class="mp-photo"><img src="assets/sample_photo.png" alt=""></div>
+            <div class="mp-strip"><i></i><i></i><i></i><i></i><i></i></div>
+          </div>
+        </div>
+        <h4>缩略图带属于竖屏和大屏</h4>
+        <p>竖屏高度充足时，照片下方才出现缩略图带用于快速跳转；Mac 版更是把「显示缩览图」做成手动开关——它是按需工具，不是每屏必备。</p>
+      </div>
+    </div>
+    <div class="ref-quote">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.7" r="1" fill="currentColor" stroke="none"/></svg>
+      <div><b>一句话总结苹果的思路：</b>不是把缩略图带做得更小更透，而是「横屏就不让它常驻」——<b>照片优先、控件按需</b>。缩略图速览的需求用「轻点唤出」或「手势翻页」来满足。</div>
+    </div>
+  </section>
+
+  <!-- ==================== 03 三个方案 ==================== -->
+  <section>
+    <div class="sec-head">
+      <span class="sec-no">03</span>
+      <h2>三个更理想的展示方式</h2>
+      <span class="desc">同一张 4:3 照片 · 817×375dp 真实比例 · 以下示意可点击画面体验隐藏/显示控件</span>
+    </div>
+
+    <!-- ---------- 方案 A ---------- -->
+    <article class="plan" id="plan-a">
+      <div class="plan-head">
+        <div class="plan-badge">A</div>
+        <div>
+          <h3>横屏去条，轻点沉浸</h3>
+          <p class="sub">学 iOS：横屏不常驻胶片条，翻页交给左右滑动手势</p>
+        </div>
+        <span class="hint"><i></i>轻点画面 · 隐藏 / 显示控件</span>
+      </div>
+      <div class="device">
+        <div class="viewport">
+          <div class="screen" data-plan="a">
+            <div class="photo"><img src="assets/sample_photo.png" alt=""></div>
+            <div class="status">
+              <span>00:40</span>
+              <span class="sright"><span class="sig"><i></i><i></i><i></i><i></i></span><span class="net">5G</span><span class="batt"><i></i></span></span>
+            </div>
+            <div class="topbar chrome">
+              <div class="fab glass"><svg class="ic" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-back"/></svg></div>
+              <div class="datecap glass"><b>2026年10月25日</b><span>13:32 · 6 / 32</span></div>
+              <div class="fab glass"><svg class="ic fill"><use href="#i-more"/></svg></div>
+            </div>
+            <div class="actions chrome">
+              <div class="fab glass"><svg class="ic" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><use href="#i-share"/></svg></div>
+              <div class="capsule glass">
+                <span class="tool"><svg class="ic" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><use href="#i-heart"/></svg></span>
+                <span class="tool"><svg class="ic" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><use href="#i-info"/></svg></span>
+                <span class="tool"><svg class="ic" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><use href="#i-sliders"/></svg></span>
+              </div>
+              <div class="fab glass"><svg class="ic" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><use href="#i-trash"/></svg></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="plan-notes">
+        <div class="pnote"><h5>做法</h5><p>横屏隐藏胶片条；顶部三块玻璃、底部按钮行（46dp）保留，沿用现有 <b>toggleFullscreen</b>，轻点画面收起全部控件；日期胶囊补上「6 / 32」页码做上下文；两侧留白改深色沉浸底。</p></div>
+        <div class="pnote"><h5>好在哪</h5><ul>
+          <li>照片没有任何横向遮挡，最干净</li>
+          <li>常驻控件只剩 <b>46dp / 12%</b>，轻点后为 0</li>
+          <li>最贴近 iOS，改动最小，只动可见性与背景</li>
+        </ul></div>
+        <div class="pnote trade"><h5>代价</h5><ul>
+          <li>看不到相邻照片，快速跳多张只能连续滑动</li>
+          <li>更适合作为「沉浸态」，单独用会少一个速览入口</li>
+        </ul></div>
+      </div>
+      <div class="chips">
+        <span class="chip"><b>胶片条</b> 横屏隐藏</span>
+        <span class="chip"><b>底部常驻</b> 46dp</span>
+        <span class="chip"><b>轻点</b> 隐藏至 0</span>
+        <span class="chip"><b>背景</b> #0B0B0D</span>
+        <span class="chip"><b>实现量</b> 最小</span>
+      </div>
+    </article>
+
+    <!-- ---------- 方案 B ---------- -->
+    <article class="plan recommend" id="plan-b">
+      <div class="plan-head">
+        <div class="plan-badge">B</div>
+        <div>
+          <h3>单行玻璃 Dock <span class="tag rec">推荐</span></h3>
+          <p class="sub">把图片带和五个操作收进一条 50dp 的悬浮药丸</p>
+        </div>
+        <span class="hint"><i></i>轻点画面 · 隐藏 / 显示控件</span>
+      </div>
+      <div class="device">
+        <div class="viewport">
+          <div class="screen" data-plan="b">
+            <div class="photo"><img src="assets/sample_photo.png" alt=""></div>
+            <div class="status">
+              <span>00:40</span>
+              <span class="sright"><span class="sig"><i></i><i></i><i></i><i></i></span><span class="net">5G</span><span class="batt"><i></i></span></span>
+            </div>
+            <div class="topbar chrome">
+              <div class="fab glass"><svg class="ic" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-back"/></svg></div>
+              <div class="datecap glass"><b>2026年10月25日</b><span>13:32 · 6 / 32</span></div>
+              <div class="fab glass"><svg class="ic fill"><use href="#i-more"/></svg></div>
+            </div>
+            <div class="dock chrome">
+              <div class="dstrip">
+                <span class="dthumb" style="--w:26px;--s:330%;--p:2% 12%;--f:saturate(1.08)"></span>
+                <span class="dthumb" style="--w:22px;--s:420%;--p:56% 18%"></span>
+                <span class="dthumb" style="--w:24px;--s:300%;--p:28% 60%;--f:saturate(1.05)"></span>
+                <span class="dthumb sel" style="--w:34px;--s:360%;--p:6% 26%;--f:saturate(1.1)"></span>
+                <span class="dthumb" style="--w:24px;--s:280%;--p:42% 84%"></span>
+                <span class="dthumb" style="--w:30px;--s:380%;--p:96% 70%;--f:brightness(1.04)"></span>
+                <span class="dthumb" style="--w:26px;--s:340%;--p:70% 6%"></span>
+                <span class="dthumb" style="--w:32px;--s:300%;--p:15% 45%;--f:saturate(1.05)"></span>
+                <span class="dthumb" style="--w:26px;--s:400%;--p:45% 55%"></span>
+                <span class="dthumb" style="--w:28px;--s:280%;--p:60% 95%"></span>
+                <span class="dthumb" style="--w:24px;--s:360%;--p:88% 30%"></span>
+              </div>
+              <div class="ddiv"></div>
+              <div class="dtools">
+                <span class="dtool"><svg class="ic" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><use href="#i-share"/></svg></span>
+                <span class="dtool"><svg class="ic" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><use href="#i-heart"/></svg></span>
+                <span class="dtool"><svg class="ic" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><use href="#i-info"/></svg></span>
+                <span class="dtool"><svg class="ic" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><use href="#i-sliders"/></svg></span>
+                <span class="dtool"><svg class="ic" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><use href="#i-trash"/></svg></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="plan-notes">
+        <div class="pnote"><h5>做法</h5><p>去掉独立胶片条和按钮行，底部只留一条居中的液态玻璃 <b>Dock（508×50dp，圆角 25dp）</b>：左侧 32dp 高缩略图带、两端 18dp 渐隐；竖线分隔后是 分享 / 收藏 / 信息 / 编辑 / 删除 五个 40dp 图标键；当前项 2dp 白环。轻点画面整条 Dock 淡出。</p></div>
+        <div class="pnote"><h5>好在哪</h5><ul>
+          <li>常驻高度 <b>50dp = 13%</b>，比现状 116dp 省掉 66dp</li>
+          <li>一个容器消化全部底部元素，边界明确、不再横穿照片</li>
+          <li>缩略图 + 五个操作一个不少，学习成本几乎为零</li>
+        </ul></div>
+        <div class="pnote trade"><h5>代价</h5><ul>
+          <li>Dock 仍覆盖照片底部 50dp，但只是窄窄一条</li>
+          <li>单张缩略图缩到 32dp 高，一屏约 8 张</li>
+          <li>需新增横屏布局变体，改动量中等</li>
+        </ul></div>
+      </div>
+      <div class="chips">
+        <span class="chip"><b>Dock</b> 508 × 50dp / R25</span>
+        <span class="chip"><b>缩略图</b> 32dp / R5 / 间距 2dp</span>
+        <span class="chip"><b>渐隐</b> 两端 18dp</span>
+        <span class="chip"><b>选中</b> 2dp 白环</span>
+        <span class="chip"><b>操作键</b> 20dp 图标 / 40dp 视觉 / 44dp 命中</span>
+        <span class="chip"><b>材质</b> regular + 深色 tint / blur 24dp</span>
+      </div>
+    </article>
+
+    <!-- ---------- 方案 C ---------- -->
+    <article class="plan" id="plan-c">
+      <div class="plan-head">
+        <div class="plan-badge">C</div>
+        <div>
+          <h3>右侧竖排缩略图轨</h3>
+          <p class="sub">把纵向的带子立起来，放进横屏多余的两侧留白</p>
+        </div>
+        <span class="hint"><i></i>轻点画面 · 隐藏 / 显示控件</span>
+      </div>
+      <div class="device">
+        <div class="viewport">
+          <div class="screen" data-plan="c">
+            <div class="photo"><img src="assets/sample_photo.png" alt=""></div>
+            <div class="status">
+              <span>00:40</span>
+              <span class="sright"><span class="sig"><i></i><i></i><i></i><i></i></span><span class="net">5G</span><span class="batt"><i></i></span></span>
+            </div>
+            <div class="topbar chrome">
+              <div class="fab glass"><svg class="ic" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-back"/></svg></div>
+              <div class="datecap glass"><b>2026年10月25日</b><span>13:32 · 6 / 32</span></div>
+              <div class="fab glass"><svg class="ic fill"><use href="#i-more"/></svg></div>
+            </div>
+            <div class="rail glass chrome">
+              <span class="rthumb" style="--s:330%;--p:2% 20%"></span>
+              <span class="rthumb" style="--s:380%;--p:80% 8%"></span>
+              <span class="rthumb sel" style="--s:360%;--p:6% 26%;--f:saturate(1.1)"></span>
+              <span class="rthumb" style="--s:280%;--p:40% 88%"></span>
+              <span class="rthumb" style="--s:380%;--p:96% 72%;--f:brightness(1.04)"></span>
+            </div>
+            <div class="actions chrome">
+              <div class="fab glass"><svg class="ic" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><use href="#i-share"/></svg></div>
+              <div class="capsule glass">
+                <span class="tool"><svg class="ic" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><use href="#i-heart"/></svg></span>
+                <span class="tool"><svg class="ic" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><use href="#i-info"/></svg></span>
+                <span class="tool"><svg class="ic" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><use href="#i-sliders"/></svg></span>
+              </div>
+              <div class="fab glass"><svg class="ic" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><use href="#i-trash"/></svg></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="plan-notes">
+        <div class="pnote"><h5>做法</h5><p>屏幕右侧安全区内放一个 <b>52×220dp</b> 的玻璃竖托盘：5 张 38dp 圆角缩略图竖排，选中 2dp 白环；底部保留原按钮行。4:3 或竖幅照片左右本就有留白，托盘正好落在留白里，完全不压照片。</p></div>
+        <div class="pnote"><h5>好在哪</h5><ul>
+          <li>纵向占用为 <b>0</b>，主体画面完整无遮挡</li>
+          <li>把横屏最富余的横向空间利用起来</li>
+          <li>气质接近专业图库 / 修图工具，辨识度高</li>
+        </ul></div>
+        <div class="pnote trade"><h5>代价</h5><ul>
+          <li>竖着滚缩略图 vs 横向翻照片，方向感不一致</li>
+          <li>宽幅 / 满屏照片时会压在图边上，需要自动隐藏</li>
+          <li>一屏只露出 5 张，更适合平板而非手机</li>
+        </ul></div>
+      </div>
+      <div class="chips">
+        <span class="chip"><b>托盘</b> 52 × 220dp / R26</span>
+        <span class="chip"><b>缩略图</b> 38dp / R9 / 间距 4dp</span>
+        <span class="chip"><b>位置</b> 右 14dp · 垂直居中</span>
+        <span class="chip"><b>纵向占用</b> 0dp</span>
+        <span class="chip"><b>适合</b> 平板 / 宽屏</span>
+      </div>
+    </article>
+  </section>
+
+  <!-- ==================== 04 对比与落地 ==================== -->
+  <section>
+    <div class="sec-head">
+      <span class="sec-no">04</span>
+      <h2>横向对比与推荐落地</h2>
+      <span class="desc">按 817×375dp 横屏计算</span>
+    </div>
+    <table class="cmp">
+      <thead>
+        <tr>
+          <th>维度</th>
+          <th>现状</th>
+          <th>A · 去条沉浸</th>
+          <th class="colb">B · 玻璃 Dock（推荐）</th>
+          <th>C · 右侧竖轨</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>胶片条形态</td>
+          <td>通栏裸条 44dp</td>
+          <td class="no">横屏不显示</td>
+          <td class="colb">Dock 内 32dp 缩略图带</td>
+          <td>右侧 5 张竖排</td>
+        </tr>
+        <tr>
+          <td>底部常驻高度</td>
+          <td><b>≈116dp / 31%</b></td>
+          <td class="yes">46dp / 12%（可隐藏到 0）</td>
+          <td class="colb yes">50dp / 13%（可隐藏到 0）</td>
+          <td>46dp / 12%（侧轨不入纵向）</td>
+        </tr>
+        <tr>
+          <td>遮挡主图</td>
+          <td class="no">胶片条横穿 + 按钮压在照片上</td>
+          <td class="yes">仅底部 46dp</td>
+          <td class="colb mid">底部一条 50dp 窄带</td>
+          <td class="yes">4:3 / 竖幅为 0；宽图会浮在图边</td>
+        </tr>
+        <tr>
+          <td>快速跳多张</td>
+          <td class="yes">支持</td>
+          <td class="no">只能左右滑动</td>
+          <td class="colb yes">支持（条内滑动，约 8 张可见）</td>
+          <td class="mid">支持（5 张可见，竖向滚动）</td>
+        </tr>
+        <tr>
+          <td>操作入口</td>
+          <td>5 个，双层</td>
+          <td>5 个，单行</td>
+          <td class="colb yes">5 个，收进同一 Dock</td>
+          <td>5 个，单行</td>
+        </tr>
+        <tr>
+          <td>视觉突兀感</td>
+          <td class="no">高</td>
+          <td class="yes">无</td>
+          <td class="colb yes">低：有容器、有渐隐、有边界</td>
+          <td>低</td>
+        </tr>
+        <tr>
+          <td>实现成本</td>
+          <td>—</td>
+          <td class="yes">最低</td>
+          <td class="colb mid">中（新增横屏布局）</td>
+          <td class="mid">中（竖排 Adapter + 避让逻辑）</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="verdict">
+      <div class="v-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-spark"/></svg></div>
+      <div>
+        <h4>推荐：横屏 = 方案 B（默认）＋ 方案 A（轻点进入纯看图），竖屏保持现状</h4>
+        <p>苹果的答案偏向 A，但 StarGallery 底部本来就有 5 个操作，直接去掉图片带会让「速览 + 跳转」能力断档。<b>方案 B 把「图片带 + 5 个操作」合进一个 50dp 的液态玻璃 Dock</b>，占用从 31% 压到 13%，缩略图有了容器和渐隐，照片不再被拦腰横切；轻点画面沿用现有 <code>toggleFullscreen()</code> 收起 Dock 即可得到 A 的沉浸态。<b>两套方案共用同一套代码，只是两个状态。</b></p>
+      </div>
+    </div>
+
+    <div class="spec-grid">
+      <div class="card spec-col">
+        <h4>方案 B 设计规格 <span>817×375dp</span></h4>
+        <ul class="spec-list">
+          <li><span class="k">Dock</span><span class="v"><b>508 × 50dp</b>，圆角 25dp，底距 12dp + nav inset；玻璃沿用 <code>nav_glass_tint</code> / regular / blur 0.055，动态采样 <code>rootContainer</code></span></li>
+          <li><span class="k">缩略图</span><span class="v">高 <b>32dp</b>、圆角 5dp、间距 2dp、宽按比例 0.62–1.55（沿用现有常量）；两端各 <b>18dp</b> 渐隐；选中 <b>2dp 白环</b> + <code>0 2 8 rgba(0,0,0,.35)</code>，不缩放、不重排</span></li>
+          <li><span class="k">操作键</span><span class="v">图标 20dp / 视觉命中 40dp / 实际触控区 ≥ 44dp；分隔线 1 × 22dp，白 24%</span></li>
+          <li><span class="k">动效</span><span class="v">选中态 120ms 交叉淡化；轻点画面 200ms 整体淡出（复用 <code>fadeView</code>），<code>itemAnimator = null</code> 保留</span></li>
+          <li><span class="k">背景</span><span class="v">横屏看图页底色 <b>#0B0B0D</b>，呼应 iOS；若必须保留浅色主题，Dock 用深色 tint（黑 45%）+ 白图标</span></li>
+        </ul>
+        <div class="spec-foot"><b>回归检查</b>竖屏胶片条现状不变 · 横竖屏旋转 · 单张时 Dock 收窄 · HDR / WIDE 色彩模式切换后玻璃重建 · 浅色与夜间主题对比度 · 宽幅照片下的 Dock 浮层</div>
+      </div>
+      <div class="card spec-col">
+        <h4>Android 落地要点 <span>建议顺序</span></h4>
+        <ol class="steps">
+          <li>新增 <code>layout-land/fragment_photo_detail.xml</code>：横屏把原 <code>filmstrip</code> + <code>bottomBar</code> 换成一个 <code>LiquidGlassView</code> Dock 容器（内嵌横向 <code>RecyclerView</code> + 5 个键），竖屏布局原样保留。</li>
+          <li>复用 <code>DetailFilmstripAdapter</code>，把 44dp 改为按目标高度传入（横屏 32dp）；<code>widthFor()</code> 与 Glide <code>override</code> 跟随高度即可。</li>
+          <li><code>centerFilmstripOn()</code> 改作用到 Dock 内的列表，<code>submitList</code> 完成回调不变；<code>setSelected()</code> 直接沿用。</li>
+          <li>两端渐隐用两层 18dp 渐变 overlay View 盖在 RecyclerView 上，无需改 Adapter 或自定义绘制。</li>
+          <li>Dock 玻璃按现有 <code>setupGlassOverlays()</code> 注册：<code>enableDynamicBackground</code> + <code>backdropSource = rootContainer</code> + <code>GlassStyler.register()</code>，配方与顶栏一致。</li>
+          <li>只有一张照片时 Dock 收窄为仅操作键；<code>list.size &gt; 1</code> 的判断沿用。Dock 放进 <code>bottomOverlay</code> 内，<code>toggleFullscreen()</code> 自动生效。</li>
+          <li>横屏退出全屏恢复背景色时按方向区分（横屏 <code>#0B0B0D</code>，竖屏 <code>colorSurface</code>）；旋转回调里重算 Dock 宽度与缩略图选中居中。</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <p class="footer">StarGallery · 横屏图片详情页胶片条方案示意 · 截图为真机实拍，示意中的照片为生成示例素材</p>
+</div>
+
+<script>
+  // 轻点画面：切换控件显隐（示意 A / B / C 的沉浸态）
+  document.querySelectorAll('.screen').forEach(function (screen) {
+    screen.addEventListener('click', function (e) {
+      if (e.target.closest('.dthumb, .rthumb, .dtool, .tool, .fab, .datecap')) return;
+      screen.classList.toggle('immersive');
+    });
+  });
+  // 示意 B：点击缩略图切换选中环
+  document.querySelectorAll('.dstrip, .rail').forEach(function (strip) {
+    strip.addEventListener('click', function (e) {
+      var t = e.target.closest('.dthumb, .rthumb');
+      if (!t) return;
+      strip.querySelectorAll('.dthumb, .rthumb').forEach(function (x) { x.classList.remove('sel'); });
+      t.classList.add('sel');
+      e.stopPropagation();
+    });
+  });
+  window.addEventListener('load', function () {
+    document.documentElement.dataset.pageHeight = String(document.documentElement.scrollHeight);
+  });
+</script>
+</body>
+</html>

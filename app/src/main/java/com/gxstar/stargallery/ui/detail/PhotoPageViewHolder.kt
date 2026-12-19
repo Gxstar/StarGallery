@@ -1,15 +1,11 @@
 package com.gxstar.stargallery.ui.detail
 
 import android.app.Activity
-import android.content.ContextWrapper
-import android.content.pm.ActivityInfo
 import android.content.Context
+import android.content.ContextWrapper
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.ColorSpace
 import android.graphics.ImageDecoder
-import android.os.Handler
-import android.os.Looper
 import android.util.Log
 import android.view.LayoutInflater
 import android.view.MotionEvent
@@ -36,6 +32,9 @@ import com.github.panpf.zoomimage.view.zoom.ScrollBarSpec
 import com.gxstar.stargallery.R
 import com.gxstar.stargallery.data.model.Photo
 import com.gxstar.stargallery.databinding.ItemPhotoPageBinding
+import com.gxstar.stargallery.ui.detail.display.DecodePlan
+import com.gxstar.stargallery.ui.detail.display.DecodePlanner
+import com.gxstar.stargallery.ui.detail.display.DetailColorModeController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -53,20 +52,10 @@ class PhotoPageViewHolder(
     private val onEdgeSwipe: ((isSwipeRight: Boolean) -> Unit)? = null,
     private val viewPagerSwipeController: ((enabled: Boolean) -> Unit)? = null,
     private val onSingleTap: (() -> Unit)? = null,
-    private val hdrDisplayEnabled: () -> Boolean = { true }
+    private val modeController: DetailColorModeController
 ) {
     private var exoPlayer: ExoPlayer? = null
     private var currentPhoto: Photo? = null
-
-    /** 从 context 链中提取真正的 Activity */
-    private val activity: Activity? by lazy {
-        var ctx = binding.root.context
-        while (ctx is ContextWrapper) {
-            if (ctx is Activity) return@lazy ctx
-            ctx = ctx.baseContext
-        }
-        ctx as? Activity
-    }
 
     @OptIn(UnstableApi::class)
     private var viewHolderScope: CoroutineScope? = null
@@ -79,23 +68,8 @@ class PhotoPageViewHolder(
     private var hasNotifiedEdgeSwipe = false
     private var lastEdgeDirection = 0
 
-    /** 当前页面是否可见（由 Adapter 设置） */
+    /** 当前页面是否可见（由 Adapter 设置）。窗口色彩模式统一由 DetailColorModeController 管理 */
     var isActive: Boolean = false
-        set(value) {
-            if (field != value) {
-                field = value
-                // 变为可见时，重新应用之前存储的窗口模式
-                if (value && lastAppliedColorMode == ColorMode.HDR) {
-                    applyWindowColorMode(ColorMode.HDR)
-                }
-            }
-        }
-
-    /** 最近一次生效的窗口色彩模式 */
-    private var lastAppliedColorMode: ColorMode = ColorMode.DEFAULT
-
-    /** 用于延迟执行 window.colorMode 变更的 Handler，避免打断 ViewPager2 触摸/滚动 */
-    private val hdrHandler = Handler(Looper.getMainLooper())
 
     private val swipeThreshold = 10f
 
@@ -195,6 +169,12 @@ class PhotoPageViewHolder(
         currentPhoto = photo
         binding.progressBar.visibility = View.VISIBLE
 
+        if (photo.isVideo || photo.isGif) {
+            // 视频 / GIF 不参与 HDR 图片展示：明确上报 DEFAULT，
+            // 避免从 HDR 照片滑到视频页后窗口仍停留在 HDR 模式
+            modeController.onImageReady(photo.id, null)
+        }
+
         if (photo.isVideo && ExoPlayerManager.getCurrentVideoId() == photo.id) {
             restoreVideoPlayback(photo)
         } else {
@@ -204,6 +184,12 @@ class PhotoPageViewHolder(
                 else -> loadImage(photo)
             }
         }
+    }
+
+    /** 强制按当前 HDR 策略重新加载同一张照片（开关变化时由 Adapter 调用）。 */
+    fun reload(photo: Photo, scope: CoroutineScope?) {
+        currentPhoto = null
+        bind(photo, scope)
     }
 
     @OptIn(UnstableApi::class)
@@ -255,7 +241,9 @@ class PhotoPageViewHolder(
     }
 
     /**
-     * 使用 ZoomImageView 加载所有图片格式
+     * 使用 ZoomImageView 加载所有图片格式。
+     * 解码路径由 DecodePlanner 统一决策；窗口色彩模式不在这里设置，
+     * 解码完成后统一上报 DetailColorModeController。
      */
     private fun loadImage(photo: Photo) {
         setMediaVisibility(photo = true)
@@ -266,37 +254,25 @@ class PhotoPageViewHolder(
         // 否则用户看到的是一段纯白（暗色系则近黑）的空页面 + 转圈
         showThumbnailFirst(ctx, photo)
         val maxDimension = maxOf(photo.width, photo.height)
-        // JXL 不支援 BitmapRegionDecoder，無法使用子採樣
-        val needSubsampling = !photo.isJxl && (maxDimension >= 2000 || photo.isRaw)
+        val hdrEnabled = modeController.isHdrDisplayEnabled()
 
-        // HDR 候选：JPEG（Ultra HDR gainmap）/ HEIF（10-bit 高位深、PQ/HLG、gain map）
-        // AVIF 单独走 avif-coder（libavif）路径：原生解码器不支持 4:2:2/4:4:4 与
-        // 12-bit 样本（实测 10-bit 4:4:4 原生失败），详情页经 Glide + AvifRegionDecoder
-        // 解码，色彩模式仍按位图实际属性（colorModeForBitmap）设置
-        val isHdrCandidate = photo.isUltraHdr || photo.isHeic
-        val shouldProbeHdr = (photo.isHdr || isHdrCandidate) && hdrDisplayEnabled()
-
-        if (photo.isAvif) {
-            // AVIF 自适应：优先原生 ImageDecoder（4:2:0 的 HDR AVIF → 真 HDR/WIDE），
-            // 原生不支持（4:2:2/4:4:4 与 12-bit 抛异常）→ 回退 libavif 直连（WIDE 保底）
-            loadAvifAdaptive(photo, maxDimension, ctx)
-        } else if (shouldProbeHdr) {
-            checkHdrAndLoad(photo, maxDimension, needSubsampling, ctx)
-        } else if (photo.isJxl) {
-            // JXL 不走 Glide 的 content:// 解码路径（MediaStore 缩略图对 JXL 失败），
-            // 直接用 jxl-coder 核心库解码字节流，确保 8-bit / 16-bit 均能正确显示。
-            loadJxlDirect(photo, maxDimension, ctx)
-        } else if (needSubsampling) {
-            loadWithSubsampling(photo, ctx)
-        } else {
-            loadFullImage(photo, ctx)
+        when (DecodePlanner.plan(photo, maxDimension, hdrEnabled)) {
+            DecodePlan.AVIF_ADAPTIVE -> loadAvifAdaptive(photo, maxDimension, ctx)
+            DecodePlan.HDR_PROBE -> {
+                val needSubsampling = !photo.isJxl &&
+                    (maxDimension >= DecodePlanner.SUBSAMPLING_THRESHOLD || photo.isRaw)
+                checkHdrAndLoad(photo, maxDimension, needSubsampling, ctx)
+            }
+            DecodePlan.JXL_DIRECT -> loadJxlDirect(photo, maxDimension, ctx)
+            DecodePlan.SUBSAMPLED -> loadWithSubsampling(photo, ctx)
+            DecodePlan.FULL_IMAGE -> loadFullImage(photo, ctx)
         }
     }
 
     /**
      * 直接调用 jxl-coder 核心库解码 JXL 字节流，绕过 Glide 对 content:// Uri
      * 的 MediaStore 缩略图路径（该路径对 JXL 会 setDataSource 失败）。
-     * 16-bit / 广色域 JXL 用 RGBA_F16 配置解码，并切换窗口为 WIDE_COLOR_GAMUT。
+     * 16-bit / 广色域 JXL 用 RGBA_F16 配置解码，最终窗口模式由 DisplayModeResolver 判定（通常为 WIDE）。
      */
     private fun loadJxlDirect(photo: Photo, maxDimension: Int, ctx: Context) {
         configureSubsampling(photo) // JXL 禁用子采样
@@ -323,11 +299,13 @@ class PhotoPageViewHolder(
             }
 
             withContext(Dispatchers.Main) {
+                if (bitmap != null) {
+                    modeController.onImageReady(photo.id, bitmap)
+                }
                 if (bitmap != null && isActive) {
                     // 先清掉缩略图预热请求，防止其迟到覆盖整图
                     Glide.with(ctx).clear(binding.ivPhoto)
                     binding.ivPhoto.setImageBitmap(bitmap)
-                    applyWindowColorMode(colorModeForBitmap(bitmap))
                     updateEdgeState()
                 } else if (isActive) {
                     binding.ivPhoto.setImageResource(android.R.color.darker_gray)
@@ -418,11 +396,12 @@ class PhotoPageViewHolder(
             }
 
             withContext(Dispatchers.Main) {
-                if (bitmap != null && isActive) {
-                    // 确认 HDR 保留：cfg=RGBA_F16 + cs=BT2020_PQ/BT2020_HLG 表示高位深 HDR 输出
+                if (bitmap != null) {
                     Log.d("PhotoPage", "loadAvifDirect OK ${photo.uri} cfg=${bitmap.config} cs=${bitmap.colorSpace} w=${bitmap.width} h=${bitmap.height}")
+                    modeController.onImageReady(photo.id, bitmap)
+                }
+                if (bitmap != null && isActive) {
                     binding.ivPhoto.setImageBitmap(bitmap)
-                    applyWindowColorMode(colorModeForBitmap(bitmap))
                     updateEdgeState()
                 } else if (isActive) {
                     binding.ivPhoto.setImageResource(android.R.color.darker_gray)
@@ -475,10 +454,8 @@ class PhotoPageViewHolder(
                 if (isHdrCandidate) {
                     loadNativeFullImage(photo, maxDim, ctx)
                 } else if (needSubsample) {
-                    applyWindowColorMode(ColorMode.DEFAULT)
                     loadWithSubsampling(photo, ctx)
                 } else {
-                    applyWindowColorMode(ColorMode.DEFAULT)
                     loadFullImage(photo, ctx)
                 }
             }
@@ -513,12 +490,11 @@ class PhotoPageViewHolder(
 
             withContext(Dispatchers.Main) {
                 if (bitmap != null) {
+                    modeController.onImageReady(photo.id, bitmap)
                     // 先清掉缩略图预热请求，防止其迟到覆盖整图
                     Glide.with(ctx).clear(binding.ivPhoto)
                     binding.ivPhoto.subsampling.setDisabled(true)
                     binding.ivPhoto.setImageBitmap(bitmap)
-                    // R4：按位图实际属性（gainmap / PQ/HLG / 宽色域）统一决定色彩模式
-                    applyWindowColorMode(colorModeForBitmap(bitmap))
                     updateEdgeState()
                 } else {
                     loadFullImage(photo, ctx)
@@ -599,7 +575,7 @@ class PhotoPageViewHolder(
     }
 
     /**
-     * Glide 加载监听：资源就绪后按解码 Bitmap 的色域设置窗口色彩模式、隐藏进度条、更新边缘状态。
+     * Glide 加载监听：资源就绪后把解码 Bitmap 上报给色彩模式控制器、隐藏进度条、更新边缘状态。
      * onResourceReady 返回 false，让 Glide 继续把 Drawable 交给 GlideZoomImageView 显示
      * （此时 view 上的 Request 已存在，库会自动生成 SubsamplingImage 驱动子采样）。
      */
@@ -625,85 +601,14 @@ class PhotoPageViewHolder(
             ): Boolean {
                 val bmp = (resource as? android.graphics.drawable.BitmapDrawable)?.bitmap
                 Log.d("PhotoPage", "$tag OK ${photo.uri} mime=${photo.mimeType} cfg=${bmp?.config} cs=${bmp?.colorSpace} from=$dataSource")
-                applyWindowColorMode(colorModeForBitmap(bmp))
+                if (bmp != null) {
+                    modeController.onImageReady(photo.id, bmp)
+                }
                 binding.progressBar.visibility = View.GONE
                 updateEdgeState()
                 return false
             }
         }
-
-    /**
-     * 窗口色彩模式：默认(SDR) / 广色域(WIDE) / HDR。
-     * 16-bit / 广色域 JXL 需切到 WIDE_COLOR_GAMUT 才能正确呈现高位深。
-     */
-    private enum class ColorMode {
-        DEFAULT, WIDE, HDR
-    }
-
-    /**
-     * 根据解码出的 Bitmap 推断应设置的窗口色彩模式：
-     * - gainmap（Ultra HDR / HEIF gain map）→ HDR
-     * - PQ / HLG transfer（10-bit AVIF/HEIF 高位深 HDR 内容）→ HDR（R5）
-     * - 广色域 ColorSpace（如 16-bit JXL 的 RGBA_F16、P3）→ WIDE
-     * - 其余 → DEFAULT
-     */
-    private fun colorModeForBitmap(bitmap: android.graphics.Bitmap?): ColorMode {
-        if (bitmap == null) return ColorMode.DEFAULT
-        val cs = bitmap.colorSpace
-        return when {
-            // R5：gainmap 直判，minSdk 35 无需版本保护
-            bitmap.hasGainmap() -> ColorMode.HDR
-            // R5：仅凭 isWideGamut 会把 PQ/HLG 误判为广色域 SDR，导致亮度/动态范围错误
-            cs != null && (cs.name == ColorSpace.Named.BT2020_PQ.name || cs.name == ColorSpace.Named.BT2020_HLG.name) ->
-                ColorMode.HDR
-            cs != null && cs.isWideGamut -> ColorMode.WIDE
-            else -> ColorMode.DEFAULT
-        }
-    }
-
-    /**
-     * 设置 Activity 窗口的色彩模式（SDR / 广色域 / HDR）
-     * window.colorMode 改动会触发 SurfaceFlinger surface 重配置，
-     * 通过 Handler.post 推迟到当前消息批次后执行，避免打断 ViewPager2 状态转换。
-     * 使用 Handler 而非 View.post 是为了在 recycle() 时能通过
-     * removeCallbacksAndMessages 精确清理未执行的变更，防止旧页面影响新页面。
-     */
-    private fun applyWindowColorMode(mode: ColorMode) {
-        lastAppliedColorMode = mode
-        if (!isActive) {
-            return
-        }
-        hdrHandler.removeCallbacksAndMessages(null)
-        hdrHandler.post {
-            if (!isActive) return@post
-            val window = activity?.window
-            window?.colorMode = when (mode) {
-                ColorMode.HDR -> ActivityInfo.COLOR_MODE_HDR
-                ColorMode.WIDE -> ActivityInfo.COLOR_MODE_WIDE_COLOR_GAMUT
-                ColorMode.DEFAULT -> ActivityInfo.COLOR_MODE_DEFAULT
-            }
-        }
-    }
-
-    /**
-     * 重新应用当前页上次生效的窗口色彩模式（SDR / WIDE / HDR）。
-     * 详情页 onPause 会把窗口复位到默认，onResume 时用它把 HDR/广色域页面恢复回来。
-     */
-    fun reapplyWindowColorMode() {
-        if (isActive) {
-            applyWindowColorMode(lastAppliedColorMode)
-        }
-    }
-
-    /**
-     * 重置窗口色彩模式为默认（SDR），同步执行，用于 recycle 场景
-     */
-    private fun resetWindowColorMode() {
-        if (!isActive) return
-        lastAppliedColorMode = ColorMode.DEFAULT
-        val window = activity?.window
-        window?.colorMode = ActivityInfo.COLOR_MODE_DEFAULT
-    }
 
     private fun setMediaVisibility(
         photo: Boolean = false,
@@ -734,13 +639,9 @@ class PhotoPageViewHolder(
     }
 
     fun recycle() {
-        hdrHandler.removeCallbacksAndMessages(null)
-
         viewHolderJob?.cancel()
         viewHolderJob = null
         viewHolderScope = null
-
-        resetWindowColorMode()
 
         if (currentPhoto?.isVideo == true) {
             ExoPlayerManager.pause()
@@ -793,17 +694,17 @@ class PhotoPageViewHolder(
 
         fun create(
             parent: ViewGroup,
+            modeController: DetailColorModeController,
             onEdgeSwipe: ((isSwipeRight: Boolean) -> Unit)? = null,
             viewPagerSwipeController: ((enabled: Boolean) -> Unit)? = null,
-            onSingleTap: (() -> Unit)? = null,
-            hdrDisplayEnabled: () -> Boolean = { true }
+            onSingleTap: (() -> Unit)? = null
         ): PhotoPageViewHolder {
             val binding = ItemPhotoPageBinding.inflate(
                 LayoutInflater.from(parent.context),
                 parent,
                 false
             )
-            return PhotoPageViewHolder(binding, onEdgeSwipe, viewPagerSwipeController, onSingleTap, hdrDisplayEnabled)
+            return PhotoPageViewHolder(binding, onEdgeSwipe, viewPagerSwipeController, onSingleTap, modeController)
         }
     }
 }

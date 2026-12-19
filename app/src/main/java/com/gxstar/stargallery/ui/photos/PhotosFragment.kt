@@ -3,7 +3,6 @@ package com.gxstar.stargallery.ui.photos
 import com.gxstar.stargallery.data.model.SortType
 import android.Manifest
 import android.content.SharedPreferences
-import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.net.Uri
@@ -1399,11 +1398,6 @@ class PhotosFragment : Fragment() {
 
     override fun onResume() {
         super.onResume()
-        // 从详情页返回时，若刚看过 HDR/广色域照片，窗口可能仍停留在 COLOR_MODE_HDR/WIDE
-        // （退出转场期间详情页还没走到 onDestroyView → resetWindowColorMode）。
-        // 列表玻璃若在 HDR 窗口色彩模式下重建并捕获 backdrop，会落入 LiquidGlass 库的白色兜底，
-        // 所以回到列表的第一时间先切回默认色彩模式，再刷权限/滚动位置。
-        activity?.window?.colorMode = ActivityInfo.COLOR_MODE_DEFAULT
         // 从系统设置返回后检测权限是否升级（部分 → 完整）或降级，触发对应处理
         checkMediaAccessOnResume()
         restoreScrollPosition()

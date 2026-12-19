@@ -86,11 +86,11 @@ data class Photo(
         )
 
     /**
-     * 判断是否为 Ultra HDR 格式图片
-     * Ultra HDR 使用 JPEG 容器，需要通过 Bitmap.hasGainmap() 实际检测
-     * Android 14+ (API 34) 原生支持 Ultra HDR
+     * 是否为 JPEG 格式（Ultra HDR 的容器格式）。
+     * 注意：所有 JPEG 都会返回 true，是否真的是 Ultra HDR 要看位图/文件内容
+     * （详情页由 DecodePlanner + DisplayModeResolver 判断；扫描期由 HdrDetector 检测）。
      */
-    val isUltraHdr: Boolean
+    val isJpeg: Boolean
         get() = mimeType == "image/jpeg" || mimeType == "image/jpg"
 
     /**

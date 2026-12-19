@@ -302,6 +302,137 @@
 
         </androidx.constraintlayout.widget.ConstraintLayout>
 
+        <!-- ==================== 横屏专属：单行玻璃 Dock（竖屏始终 GONE） ====================
+             方案 B+A：横屏把胶片条和 5 个操作收进一条 508×50dp 的悬浮药丸，
+             竖屏仍走上面的 filmstrip + bottomBar，互不干扰。
+             - 宽 = 6 + 262（胶片带） + 16（分隔线） + 5×44（操作键） + 4 = 508dp
+             - 只有一张照片时隐藏胶片带与分隔线，Dock 自动收窄为 230dp 操作条
+             - 缩略图高 32dp（见 DetailFilmstripAdapter.DOCK_ITEM_HEIGHT_DP），两端 18dp 渐隐在代码里做
+             - 玻璃配方与顶栏日期胶囊 / 竖屏按钮一致；挂在 bottomOverlay 内，insets 与全屏淡出自动复用 -->
+        <com.example.liquidglass.LiquidGlassView
+            android:id="@+id/bottomDock"
+            android:layout_width="wrap_content"
+            android:layout_height="50dp"
+            android:layout_gravity="center_horizontal"
+            android:visibility="gone"
+            app:adaptiveTint="false"
+            app:blurAmount="0.055"
+            app:cornerRadius="25dp"
+            app:glassMaterial="regular"
+            app:glassTint="@color/nav_glass_tint"
+            app:glassTintStrength="1.0">
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:background="@drawable/bg_detail_glass_shell"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="6dp"
+                android:paddingEnd="4dp">
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/dockFilmstrip"
+                    android:layout_width="262dp"
+                    android:layout_height="32dp"
+                    android:overScrollMode="never"
+                    android:scrollbars="none" />
+
+                <View
+                    android:id="@+id/dockDivider"
+                    android:layout_width="1dp"
+                    android:layout_height="22dp"
+                    android:layout_marginStart="7dp"
+                    android:layout_marginEnd="8dp"
+                    android:alpha="0.24"
+                    android:background="@color/nav_item_active" />
+
+                <!-- 操作键：44×44dp 触控区，图标 20dp，与顶/底玻璃钮同一套视觉 -->
+                <FrameLayout
+                    android:id="@+id/btnDockShare"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:background="@drawable/ripple_circle">
+
+                    <ImageView
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_gravity="center"
+                        android:contentDescription="@string/send"
+                        android:src="@drawable/ic_share_ios"
+                        android:tint="@color/nav_item_active" />
+
+                </FrameLayout>
+
+                <FrameLayout
+                    android:id="@+id/btnDockFavorite"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:background="@drawable/ripple_circle">
+
+                    <ImageView
+                        android:id="@+id/ivDockFavorite"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_gravity="center"
+                        android:contentDescription="@string/favorite"
+                        android:src="@drawable/ic_favorite"
+                        android:tint="@color/nav_item_active" />
+
+                </FrameLayout>
+
+                <FrameLayout
+                    android:id="@+id/btnDockInfo"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:background="@drawable/ripple_circle">
+
+                    <ImageView
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_gravity="center"
+                        android:contentDescription="@string/info"
+                        android:src="@drawable/ic_info"
+                        android:tint="@color/nav_item_active" />
+
+                </FrameLayout>
+
+                <FrameLayout
+                    android:id="@+id/btnDockEdit"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:background="@drawable/ripple_circle">
+
+                    <ImageView
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_gravity="center"
+                        android:contentDescription="@string/edit"
+                        android:src="@drawable/ic_sliders"
+                        android:tint="@color/nav_item_active" />
+
+                </FrameLayout>
+
+                <FrameLayout
+                    android:id="@+id/btnDockDelete"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:background="@drawable/ripple_circle">
+
+                    <ImageView
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_gravity="center"
+                        android:contentDescription="@string/delete"
+                        android:src="@drawable/ic_trash_outline"
+                        android:tint="@color/nav_item_active" />
+
+                </FrameLayout>
+
+            </LinearLayout>
+
+        </com.example.liquidglass.LiquidGlassView>
+
     </LinearLayout>
 
 </FrameLayout>

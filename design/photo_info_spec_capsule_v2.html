@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>图片信息页 · 一卡式规格胶囊 v2</title>
+<style>
+  :root{
+    --ink:#0A0A0C; --ink2:#3C3C3E; --label:rgba(20,20,22,.56);
+    --accent:#007AFF; --accent-deep:#0066CC;
+    --page:#F2F2F5; --card:#FFFFFF; --line:#E6E6EA;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--page);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Noto Sans CJK SC","Microsoft YaHei",system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;}
+  .page{max-width:1180px;margin:0 auto;padding:40px 36px 48px;}
+  .eyebrow{font-size:11.5px;letter-spacing:.14em;color:#8A8A92;margin:0 0 8px;}
+  h1{font-size:25px;font-weight:650;letter-spacing:-.4px;margin:0 0 8px;}
+  .lede{font-size:13.5px;line-height:1.65;color:#57575E;margin:0;max-width:820px;}
+
+  .stage{display:flex;gap:52px;justify-content:center;align-items:center;flex-wrap:wrap;margin-top:34px;}
+  .phone{width:408px;padding:8px;border-radius:54px;background:#121214;flex:none;
+    box-shadow:0 28px 60px rgba(0,0,0,.2), inset 0 0 0 1px rgba(255,255,255,.09);}
+  .screen{position:relative;width:392px;height:852px;border-radius:46px;overflow:hidden;background:#232323;isolation:isolate;}
+  .photo{position:absolute;inset:0;
+    background:
+      radial-gradient(circle at 22% 24%, rgba(255,228,176,.95) 0%, rgba(255,228,176,0) 34%),
+      radial-gradient(circle at 76% 14%, rgba(208,218,160,.8) 0%, rgba(208,218,160,0) 38%),
+      radial-gradient(circle at 62% 46%, rgba(226,174,98,.92) 0%, rgba(226,174,98,0) 42%),
+      radial-gradient(circle at 16% 64%, rgba(94,106,62,.96) 0%, rgba(94,106,62,0) 52%),
+      linear-gradient(166deg,#7C895D 0%,#C8A066 36%,#7A5F3D 68%,#2E281E 100%);}
+  .photo::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 130px rgba(0,0,0,.42);}
+  .bokeh{position:absolute;border-radius:50%;filter:blur(16px);opacity:.55;pointer-events:none;}
+  .b1{width:150px;height:150px;left:-28px;top:150px;background:#FFE7B8;}
+  .b2{width:110px;height:110px;right:-20px;top:330px;background:#F3B26B;}
+  .b3{width:180px;height:180px;left:120px;top:520px;background:#6F7A45;opacity:.45;}
+  .dim{position:absolute;inset:0;background:rgba(0,0,0,.34);}
+
+  .topbar{position:absolute;left:0;right:0;top:20px;z-index:6;display:flex;align-items:center;justify-content:space-between;padding:0 18px;}
+  .g{background:linear-gradient(180deg,rgba(255,255,255,.38),rgba(255,255,255,.24));
+    -webkit-backdrop-filter:blur(16px) saturate(140%);backdrop-filter:blur(16px) saturate(140%);
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.62), 0 4px 14px rgba(0,0,0,.16);color:#111;}
+  .gbtn{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;}
+  .gcap{height:46px;border-radius:999px;padding:0 24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;}
+  .gcap b{font-size:15px;font-weight:600;line-height:1.15;letter-spacing:-.1px;}
+  .gcap span{font-size:11px;color:#3C3C3E;line-height:1.2;}
+  svg{display:block;}
+
+  /* ============ 单枚独立胶囊 · 规格卡 ============ */
+  .capsule{position:absolute;left:12px;right:12px;bottom:30px;z-index:4;
+    border-radius:36px;padding:14px 16px 12px;
+    background:linear-gradient(180deg,rgba(255,255,255,.90),rgba(255,255,255,.80));
+    -webkit-backdrop-filter:blur(24px) saturate(135%);backdrop-filter:blur(24px) saturate(135%);
+    box-shadow:0 14px 34px rgba(0,0,0,.24),
+      inset 0 0 0 1.5px rgba(255,255,255,.72),
+      inset 0 1px 0 rgba(255,255,255,.95);}
+  .cap-top{display:flex;align-items:center;gap:7px;}
+  .filename{flex:1;font-size:16px;font-weight:650;letter-spacing:-.22px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .badge{font-size:9.5px;font-weight:650;line-height:1;padding:4px 7px;border-radius:999px;white-space:nowrap;letter-spacing:.2px;}
+  .badge.jpg{color:#0062CC;background:rgba(0,122,255,.15);}
+  .badge.hdr{color:#A85A00;background:rgba(255,149,0,.17);}
+  .meta{margin-top:3px;font-size:11px;line-height:1.35;color:var(--ink2);display:flex;align-items:center;gap:5px;white-space:nowrap;overflow:hidden;}
+  .meta i{width:2.5px;height:2.5px;border-radius:50%;background:rgba(60,60,62,.5);display:inline-block;flex:none;}
+  .meta .bolt{display:inline-grid;place-items:center;color:#B25E00;}
+
+  .hline{height:.5px;background:rgba(0,0,0,.11);margin-top:11px;}
+
+  .split{display:flex;align-items:stretch;padding:11px 0 12px;}
+  .dev{width:136px;flex:none;padding-right:2px;min-width:0;}
+  .dev-name{display:flex;align-items:center;gap:5px;font-size:14px;font-weight:650;letter-spacing:-.15px;line-height:1.25;color:var(--ink);}
+  .dev-name .ic{width:13px;height:13px;color:rgba(0,0,0,.5);flex:none;display:grid;place-items:center;}
+  .dev-name span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .dev-lens{margin-top:4px;font-size:10.5px;line-height:1.35;color:#47474E;letter-spacing:-.05px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .dev-res{margin-top:2px;font-size:10.5px;line-height:1.35;color:#77777F;font-variant-numeric:tabular-nums;letter-spacing:-.05px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .vline{width:.5px;background:rgba(0,0,0,.10);flex:none;margin:1px 12px;}
+  .exp{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));min-width:0;}
+  .cell{padding:0 0 8px;min-width:0;}
+  .cell.second{padding:8px 0 0;}
+  .cell.r1{box-shadow:0 .5px 0 rgba(0,0,0,.09);}
+  .el{font-size:9.5px;line-height:1.2;color:var(--label);letter-spacing:.05px;white-space:nowrap;}
+  .ev{margin-top:2px;font-size:13px;font-weight:650;line-height:1.25;letter-spacing:-.2px;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink);}
+  .ev.sm{font-size:12.5px;}
+
+  .foot{padding-top:9px;}
+  .loc{display:flex;align-items:center;gap:6px;height:17px;}
+  .loc .ic{width:12px;height:12px;color:var(--accent);flex:none;display:grid;place-items:center;}
+  .loc .tx{flex:1;font-size:11.5px;font-weight:500;letter-spacing:-.05px;color:var(--accent-deep);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .loc .chev{width:11px;height:11px;color:var(--accent);opacity:.55;flex:none;}
+  .tags{margin-top:7px;display:flex;align-items:center;flex-wrap:wrap;gap:5px 7px;font-size:10.5px;line-height:1.2;color:var(--label);}
+  .chip{font-size:10.5px;font-weight:500;line-height:1.2;padding:4px 8px;border-radius:999px;white-space:nowrap;}
+  .chip.purple{color:#7A3DB8;background:rgba(175,82,222,.17);}
+  .chip.orange{color:#A85A00;background:rgba(255,149,0,.17);}
+  .chip.neutral{color:#4A4A52;background:rgba(0,0,0,.065);}
+
+  .caption{margin-top:16px;text-align:center;font-size:12.5px;color:#4A4A52;display:flex;align-items:center;justify-content:center;gap:9px;}
+  .tag{font-size:11.5px;font-weight:650;padding:3px 9px;border-radius:999px;background:#E6F1FB;color:#185FA5;white-space:nowrap;}
+
+  .side{width:420px;display:flex;flex-direction:column;gap:13px;}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px 17px;}
+  .card h3{font-size:13px;font-weight:650;margin:0 0 3px;letter-spacing:.01em;}
+  .card .sub{font-size:11.5px;color:#8A8A92;margin:0 0 11px;line-height:1.5;}
+  .bar-row{display:flex;align-items:center;gap:9px;margin-top:8px;font-size:11.5px;color:#57575E;}
+  .bar-row .nm{width:32px;flex:none;color:#3C3C3E;font-weight:500;}
+  .bar-track{flex:1;height:9px;border-radius:999px;background:#EFEFF2;overflow:hidden;}
+  .bar-fill{height:100%;border-radius:999px;}
+  .bar-fill.old{width:65%;background:#B7B7BF;}
+  .bar-fill.new{width:27%;background:var(--accent);}
+  .bar-row .pc{width:88px;text-align:right;flex:none;font-variant-numeric:tabular-nums;color:#6C6C74;}
+  .note{margin-top:11px;padding-top:10px;border-top:1px solid #EFEFF2;font-size:11.5px;line-height:1.6;color:#6C6C74;}
+
+  .zones{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none;}
+  .zones li{display:flex;gap:8px;font-size:11.5px;line-height:1.55;color:#4A4A52;}
+  .zones b{font-weight:650;color:#232329;}
+  .num{width:16px;height:16px;border-radius:50%;background:#EEF4FC;color:#185FA5;font-size:10px;font-weight:650;display:grid;place-items:center;flex:none;margin-top:1px;}
+  .type-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px 18px;font-size:11.5px;color:#4A4A52;}
+  .type-grid .t{display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px solid #F2F2F5;}
+  .type-grid .t span:last-child{color:#6C6C74;font-variant-numeric:tabular-nums;}
+  .type-grid .t b{color:#185FA5;font-weight:650;}
+
+  .zoom{margin-top:38px;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:24px 28px 26px;display:flex;align-items:center;gap:44px;flex-wrap:wrap;justify-content:center;}
+  .zoom-left{width:520px;flex:none;}
+  .zoom-title{font-size:12.5px;font-weight:650;color:#4A4A52;margin:0 0 14px;display:flex;align-items:center;gap:8px;}
+  .zoom-title span{font-weight:400;color:#8A8A92;}
+  .zoom-stage{width:468px;padding:18px 20px;position:relative;border-radius:22px;overflow:hidden;
+    background:
+      radial-gradient(circle at 26% 30%, rgba(255,228,176,.95) 0%, rgba(255,228,176,0) 34%),
+      radial-gradient(circle at 72% 20%, rgba(208,218,160,.8) 0%, rgba(208,218,160,0) 38%),
+      radial-gradient(circle at 60% 70%, rgba(226,174,98,.92) 0%, rgba(226,174,98,0) 46%),
+      linear-gradient(160deg,#7C895D 0%,#C8A066 42%,#5F4B33 100%);}
+  .zoom-stage .dark{position:absolute;inset:0;background:rgba(0,0,0,.30);}
+  .zoom-stage .capsule{position:relative;left:auto;right:auto;top:auto;bottom:auto;transform:none;width:auto;}
+  .zoom-right{flex:1;min-width:280px;max-width:420px;}
+  .anno{display:flex;flex-direction:column;gap:11px;}
+  .anno .row{display:flex;gap:10px;font-size:11.5px;line-height:1.55;color:#4A4A52;}
+  .anno .k{flex:none;width:74px;color:#232329;font-weight:650;}
+  .anno .row .dot{width:5px;height:5px;border-radius:50%;background:var(--accent);margin-top:6px;flex:none;}
+  .foot-note{margin-top:20px;font-size:11.5px;line-height:1.7;color:#8A8A92;}
+  @media (max-width:960px){.side{width:min(100%,480px);}.zoom-left,.zoom-stage{width:100%;}}
+</style>
+</head>
+<body>
+<div class="page">
+  <p class="eyebrow">STARGALLERY · 图片信息页重设计 v2</p>
+  <h1>一张悬浮胶囊，重排成「规格卡」</h1>
+  <p class="lede">推倒上一版的「竖排分组 + 内嵌卡片」。整张信息卡只保留一枚悬浮胶囊：顶部身份条 → 中段左右双栏（左设备身份 / 右曝光矩阵）→ 底部位置与风格收尾。信息一条不删，高度从占屏 65% 压到 27%。</p>
+
+  <div class="stage">
+    <div>
+      <div class="phone"><div class="screen">
+        <div class="photo"></div><div class="bokeh b1"></div><div class="bokeh b2"></div><div class="bokeh b3"></div>
+        <div class="dim"></div>
+        <div class="topbar">
+          <div class="g gbtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></div>
+          <div class="g gcap"><b>2026年11月28日</b><span>13:37</span></div>
+          <div class="g gbtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5.5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="18.5" r="1.7"/></svg></div>
+        </div>
+
+        <div class="capsule">
+          <div class="cap-top">
+            <div class="filename">P1265469.jpg</div>
+            <div class="badge jpg">JPG</div>
+          </div>
+          <div class="meta">
+            <span>2026年11月28日 13:37</span><i></i><span>12.5 MB</span>
+          </div>
+
+          <div class="hline"></div>
+
+          <div class="split">
+            <div class="dev">
+              <div class="dev-name">
+                <span class="ic"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="7" width="18" height="12" rx="3"/><circle cx="12" cy="13" r="3.2"/></svg></span>
+                <span>Panasonic DC-S9</span>
+              </div>
+              <div class="dev-lens">LUMIX S 28-200/F4-7.1</div>
+              <div class="dev-res">6000 × 4000 · 24.0 MP</div>
+            </div>
+            <div class="vline"></div>
+            <div class="exp">
+              <div class="cell r1"><div class="el">ISO</div><div class="ev">100</div></div>
+              <div class="cell r1"><div class="el">光圈</div><div class="ev">f/8.0</div></div>
+              <div class="cell r1"><div class="el">曝光补偿</div><div class="ev sm">+0.00 EV</div></div>
+              <div class="cell second"><div class="el">快门</div><div class="ev">1/250</div></div>
+              <div class="cell second"><div class="el">焦距</div><div class="ev">41 mm</div></div>
+              <div class="cell second"><div class="el">测光模式</div><div class="ev">多分区</div></div>
+            </div>
+          </div>
+
+          <div class="hline" style="margin-top:0"></div>
+
+          <div class="foot">
+            <div class="loc">
+              <span class="ic"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 110-5 2.5 2.5 0 010 5z"/></svg></span>
+              <span class="tx">四川省南充市嘉陵区文峰大道黄金江岸湿地公园</span>
+              <span class="chev"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></span>
+            </div>
+            <div class="tags">
+              <span>松下 LUT</span>
+              <span class="chip purple">TXD Gold Autumn (100%)</span>
+            </div>
+          </div>
+        </div>
+      </div></div>
+      <div class="caption">方案 · 一卡式规格胶囊 <span class="tag">约占屏高 27%</span></div>
+    </div>
+
+    <div class="side">
+      <div class="card">
+        <h3>高度：把画面还给照片</h3>
+        <p class="sub">同一条照片：设备 / 曝光 / 位置 / LUT 全部保留</p>
+        <div class="bar-row"><span class="nm">现状</span><div class="bar-track"><div class="bar-fill old"></div></div><span class="pc">552dp · 65%</span></div>
+        <div class="bar-row"><span class="nm">方案</span><div class="bar-track"><div class="bar-fill new"></div></div><span class="pc">229dp · 27%</span></div>
+        <div class="note">比现状少占 <b>323dp</b>。中段左右双栏把「设备 3 行 + 曝光 2 行」并排摆放，是高度腰斩的关键；不是靠缩字号硬压。</div>
+      </div>
+
+      <div class="card">
+        <h3>四区结构：从「列表」改成「规格卡」</h3>
+        <ul class="zones">
+          <li><span class="num">1</span><span><b>身份条</b>：文件名 + 格式 / HDR 徽章，下挂日期 · 时间 · 大小 · 闪光</span></li>
+          <li><span class="num">2</span><span><b>中段左栏 · 设备身份</b>：相机型号做主标题（14sp），镜头与分辨率降为两行小字，不再占三大行</span></li>
+          <li><span class="num">3</span><span><b>中段右栏 · 曝光矩阵</b>：3 列 × 2 行，左对齐；数值 13sp semibold 等宽数字，标签 9.5sp；只用一条发丝横线分行</span></li>
+          <li><span class="num">4</span><span><b>底部收尾</b>：位置整行可点（图钉 + 蓝色地址 + chevron）；风格 / LUT 用低饱和胶囊挂在最后一行</span></li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h3>字号与分隔</h3>
+        <p class="sub">去框线：整卡仅 1 条竖发丝线 + 2 条横发丝线</p>
+        <div class="type-grid">
+          <div class="t"><span>文件名</span><span><b>16sp</b> · 650</span></div>
+          <div class="t"><span>相机型号</span><span><b>14sp</b> · 650</span></div>
+          <div class="t"><span>曝光数值</span><span><b>13sp</b> · 650</span></div>
+          <div class="t"><span>曝光标签</span><span><b>9.5sp</b></span></div>
+          <div class="t"><span>镜头 / 分辨率</span><span><b>10.5sp</b></span></div>
+          <div class="t"><span>日期 / 大小</span><span><b>11sp</b></span></div>
+          <div class="t"><span>位置地址</span><span><b>11.5sp</b></span></div>
+          <div class="t"><span>徽章 / LUT</span><span><b>9.5 / 10.5sp</b></span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>一枚胶囊 + 清晰优先的材质</h3>
+        <p class="sub" style="margin-bottom:0">整体是<b>一张</b>独立悬浮胶囊：左右留 12dp、底部避开手势条，圆角 36dp、悬浮投影。材质沿用详情页 Liquid Glass 配方，但内置 80→90% 磨砂衬底 + 外圈 1.5dp 纯玻璃折射环，先保证小字清晰；夜间自动切深色。全页只需 1 枚动态玻璃，性能负担比上一版 5 枚更小。</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="zoom">
+    <div class="zoom-left">
+      <p class="zoom-title">胶囊细节 <span>放大 1.18× · 实际 368 × 229dp</span></p>
+      <div class="zoom-stage">
+        <div class="dark"></div>
+        <div class="capsule" style="border-radius:40px;padding:16px 19px 15px;">
+          <div class="cap-top">
+            <div class="filename" style="font-size:17px">P1265469.jpg</div>
+            <div class="badge jpg" style="font-size:10px">JPG</div>
+          </div>
+          <div class="meta" style="font-size:11.5px;margin-top:3px"><span>2026年11月28日 13:37</span><i></i><span>12.5 MB</span></div>
+          <div class="hline" style="margin-top:12px"></div>
+          <div class="split" style="padding:12px 0 13px">
+            <div class="dev" style="width:150px">
+              <div class="dev-name" style="font-size:15px">
+                <span class="ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="7" width="18" height="12" rx="3"/><circle cx="12" cy="13" r="3.2"/></svg></span>
+                <span>Panasonic DC-S9</span>
+              </div>
+              <div class="dev-lens" style="font-size:11px">LUMIX S 28-200/F4-7.1</div>
+              <div class="dev-res" style="font-size:11px">6000 × 4000 · 24.0 MP</div>
+            </div>
+            <div class="vline" style="margin:1px 13px"></div>
+            <div class="exp">
+              <div class="cell r1"><div class="el" style="font-size:10px">ISO</div><div class="ev" style="font-size:13.5px">100</div></div>
+              <div class="cell r1"><div class="el" style="font-size:10px">光圈</div><div class="ev" style="font-size:13.5px">f/8.0</div></div>
+              <div class="cell r1"><div class="el" style="font-size:10px">曝光补偿</div><div class="ev" style="font-size:13px">+0.00 EV</div></div>
+              <div class="cell second"><div class="el" style="font-size:10px">快门</div><div class="ev" style="font-size:13.5px">1/250</div></div>
+              <div class="cell second"><div class="el" style="font-size:10px">焦距</div><div class="ev" style="font-size:13.5px">41 mm</div></div>
+              <div class="cell second"><div class="el" style="font-size:10px">测光模式</div><div class="ev" style="font-size:13.5px">多分区</div></div>
+            </div>
+          </div>
+          <div class="hline" style="margin-top:0"></div>
+          <div class="foot" style="padding-top:10px">
+            <div class="loc" style="height:18px">
+              <span class="ic"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 110-5 2.5 2.5 0 010 5z"/></svg></span>
+              <span class="tx" style="font-size:12px">四川省南充市嘉陵区文峰大道黄金江岸湿地公园</span>
+              <span class="chev"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></span>
+            </div>
+            <div class="tags" style="margin-top:8px;font-size:11px">
+              <span>松下 LUT</span>
+              <span class="chip purple" style="font-size:11px">TXD Gold Autumn (100%)</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="zoom-right">
+      <div class="anno">
+        <div class="row"><span class="dot"></span><span><b>整体一枚胶囊</b>：左右各留 12dp，底部留 30dp 避开手势条；圆角 36dp</span></div>
+        <div class="row"><span class="dot"></span><span><b>左栏是「设备卡」</b>：型号做视觉锚点，镜头 / 分辨率退为小字；长型号最多两行省略</span></div>
+        <div class="row"><span class="dot"></span><span><b>右栏是「曝光矩阵」</b>：左对齐 3×2，只用一条横发丝线分行，不用竖线和格子边框</span></div>
+        <div class="row"><span class="dot"></span><span><b>底栏收尾</b>：位置整行可点；风格 / LUT 以胶囊展示；缺失字段整行（或整组）自动隐藏</span></div>
+        <div class="row"><span class="dot"></span><span><b>字号层次</b>：16 / 14 / 13 / 11.5 / 10.5 / 9.5，六级层次取代原来 3 档大字号</span></div>
+      </div>
+    </div>
+  </div>
+
+  <p class="foot-note">设计稿按 392 × 852（1dp ≈ 1px）绘制，示例数据取自真机截图 P1265469.jpg。胶囊本身不画任何边框，靠悬浮阴影 + 外圈 1.5dp 玻璃折射环与照片分离；磨砂衬底保证 9.5–11.5sp 小字在任何照片上都清晰可读。</p>
+</div>
+</body>
+</html>

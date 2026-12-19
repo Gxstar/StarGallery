@@ -6,6 +6,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import com.gxstar.stargallery.data.model.Photo
+import com.gxstar.stargallery.ui.detail.display.DetailColorModeController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -15,10 +16,10 @@ import kotlinx.coroutines.withContext
  */
 class PhotoPagerAdapter(
     private val lifecycleOwner: LifecycleOwner,
+    private val modeController: DetailColorModeController,
     private val onEdgeSwipe: ((isSwipeRight: Boolean) -> Unit)? = null,
     private val viewPagerSwipeController: ((enabled: Boolean) -> Unit)? = null,
-    private val onSingleTap: (() -> Unit)? = null,
-    private val hdrDisplayEnabled: () -> Boolean = { true }
+    private val onSingleTap: (() -> Unit)? = null
 ) : RecyclerView.Adapter<PhotoPagerAdapter.ViewHolder>() {
 
     private val photos = mutableListOf<Photo>()
@@ -27,13 +28,15 @@ class PhotoPagerAdapter(
     // 用 position 做 key 会让删除点之后的 ViewHolder 错位；photoId 恒定不变。
     private val viewHolders = mutableMapOf<Long, PhotoPageViewHolder>()
 
-    /** 当前可见的页面位置 */
+    /** 当前可见的页面位置；变化时同步通知色彩模式控制器 */
     var activePosition: Int = -1
         set(value) {
             if (field != value) {
                 photos.getOrNull(field)?.id?.let { viewHolders[it]?.isActive = false }
                 field = value
-                photos.getOrNull(value)?.id?.let { viewHolders[it]?.isActive = true }
+                val photoId = photos.getOrNull(value)?.id
+                photoId?.let { viewHolders[it]?.isActive = true }
+                modeController.setActivePage(photoId)
             }
         }
 
@@ -73,7 +76,11 @@ class PhotoPagerAdapter(
                 diffResult.dispatchUpdatesTo(this@PhotoPagerAdapter)
                 // 清理已不在新列表中的 ViewHolder 引用（DiffUtil 移除的页面可能未走 onViewRecycled）
                 val validIds = newPhotos.map { it.id }.toSet()
-                viewHolders.entries.removeAll { it.key !in validIds }
+                val removedIds = viewHolders.keys.filter { it !in validIds }
+                if (removedIds.isNotEmpty()) {
+                    viewHolders.entries.removeAll { it.key !in validIds }
+                    removedIds.forEach { modeController.onPageRemoved(it) }
+                }
                 onCommit?.invoke()
             }
         }
@@ -88,6 +95,7 @@ class PhotoPagerAdapter(
             val removed = photos.removeAt(position)
             // 同步移除被删照片的 ViewHolder 引用，避免残留
             viewHolders.remove(removed.id)?.recycle()
+            modeController.onPageRemoved(removed.id)
             notifyItemRemoved(position)
             // 通知后续位置变化
             notifyItemRangeChanged(position, photos.size - position)
@@ -115,11 +123,11 @@ class PhotoPagerAdapter(
     
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
         val viewHolder = PhotoPageViewHolder.create(
-            parent,
-            onEdgeSwipe,
-            viewPagerSwipeController,
-            onSingleTap,
-            hdrDisplayEnabled
+            parent = parent,
+            modeController = modeController,
+            onEdgeSwipe = onEdgeSwipe,
+            viewPagerSwipeController = viewPagerSwipeController,
+            onSingleTap = onSingleTap
         )
         return ViewHolder(viewHolder)
     }
@@ -143,6 +151,20 @@ class PhotoPagerAdapter(
     
     override fun getItemCount(): Int = photos.size
     
+    /**
+     * HDR 开关变化后，按新策略重新加载所有已创建的页面（当前页 + 预加载的左右邻页）。
+     * 只针对已绑定的 ViewHolder，不重建列表；解码完成后各自通过 onImageReady 上报新模式。
+     */
+    fun reloadAllLoadedPages() {
+        if (photos.isEmpty() || viewHolders.isEmpty()) return
+        val photosById = photos.associateBy { it.id }
+        val snapshot = viewHolders.entries.toList()
+        snapshot.forEach { (photoId, holder) ->
+            val photo = photosById[photoId] ?: return@forEach
+            holder.reload(photo, lifecycleOwner.lifecycleScope)
+        }
+    }
+
     /**
      * 清理所有资源
      */

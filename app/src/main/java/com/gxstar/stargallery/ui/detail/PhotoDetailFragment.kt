@@ -4,7 +4,6 @@ import android.content.res.Configuration
 import android.app.Activity
 import android.content.Intent
 import android.content.IntentSender
-import android.content.pm.ActivityInfo
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -36,14 +35,16 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import androidx.viewpager2.widget.ViewPager2
-import com.gxstar.stargallery.MainActivity
 import com.gxstar.stargallery.R
 import com.gxstar.stargallery.data.repository.MediaRepository
 import com.gxstar.stargallery.util.HdrDisplayManager
 import com.gxstar.stargallery.databinding.FragmentPhotoDetailBinding
 import com.gxstar.stargallery.ui.common.DeleteOptionsBottomSheet
 import com.gxstar.stargallery.ui.common.ExitAnimationFlashGuard
+import com.gxstar.stargallery.ui.common.GlassStyler
+import com.gxstar.stargallery.ui.detail.display.DetailColorModeController
 import com.gxstar.stargallery.ui.photos.PhotosFragment
 import com.yalantis.ucrop.UCrop
 import dagger.hilt.android.AndroidEntryPoint
@@ -61,6 +62,10 @@ class PhotoDetailFragment : Fragment() {
     private val viewModel: PhotoDetailViewModel by viewModels()
     private lateinit var pagerAdapter: PhotoPagerAdapter
     private lateinit var filmstripAdapter: DetailFilmstripAdapter
+    private lateinit var dockFilmstripAdapter: DetailFilmstripAdapter
+    private var hasFilmstripItems = false
+    private lateinit var colorModeController: DetailColorModeController
+    private var lastObservedHdrEnabled: Boolean? = null
 
     @Inject
     lateinit var mediaRepository: MediaRepository
@@ -130,6 +135,8 @@ class PhotoDetailFragment : Fragment() {
         val hasMorePhotos = viewModel.removeCurrentPhoto(currentPosition)
         if (!hasMorePhotos) {
             findNavController().navigateUp()
+        } else {
+            syncActivePageForColorMode()
         }
     }
 
@@ -142,11 +149,18 @@ class PhotoDetailFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
         ExitAnimationFlashGuard.attach(view)
         setupBackPressedCallback()
+        // 窗口色彩模式状态机：必须先于 ViewPager/Adapter 初始化，解码回调统一汇总到这里
+        colorModeController = DetailColorModeController(
+            activityProvider = { activity },
+            hdrManager = hdrDisplayManager
+        )
+        lastObservedHdrEnabled = hdrDisplayManager.isHdrDisplayEnabled
         setupGlassOverlays()
         setupWindowInsets()
         setupViewPager()
         setupFilmstrip()
         setupViews()
+        updateBottomVisibility()
         setupSwipeToDismiss()
         applyDetailOverlayWidth()
         observeData()
@@ -176,14 +190,15 @@ class PhotoDetailFragment : Fragment() {
      * `enableDynamicBackground` 没有 XML 属性，只能代码开启；详情页背景是翻页大图，
      * 不开的话玻璃只在首帧采样一次，翻页后仍停在上一张画面上。
      *
-     * 现在上下各是三块独立玻璃（返回圆钮 / 日期胶囊 / 更多圆钮、分享圆钮 / 三键胶囊 / 删除圆钮），
-     * 逐块开启动态采样，任何一块都不能漏，否则拖动时会看到其中一块「卡住」。
+     * 现在顶部三块独立玻璃（返回圆钮 / 日期胶囊 / 更多圆钮）、竖屏底部三块
+     * （分享圆钮 / 三键胶囊 / 删除圆钮）以及横屏专属的单行 Dock，都要逐块开启动态采样；
+     * 任何一块都不能漏，否则拖动时会看到其中一块「卡住」。Dock 竖屏 GONE，不会参与绘制。
      */
     private fun setupGlassOverlays() {
         val density = resources.displayMetrics.density
         listOf(
             binding.glassBack, binding.glassDateCapsule, binding.glassMore,
-            binding.glassShare, binding.glassActions, binding.glassDelete
+            binding.glassShare, binding.glassActions, binding.glassDelete, binding.bottomDock
         ).forEach { glass ->
             glass.enableDynamicBackground = true
             // 关键：库默认捕获「直接父容器」——玻璃块挂在透明的 topOverlay/bottomBar 里，
@@ -214,6 +229,8 @@ class PhotoDetailFragment : Fragment() {
                 }
             }
             glass.elevation = 6f * density
+            // 手写配方未走 GlassStyler.apply，这里显式注册，窗口色彩模式切换后统一重建 lensRenderer
+            GlassStyler.register(glass)
         }
     }
 
@@ -243,6 +260,9 @@ class PhotoDetailFragment : Fragment() {
 
     /**
      * 胶片条：横向 RecyclerView，点击直接跳到对应页；滚动位置由 [centerFilmstripOn] 维护。
+     *
+     * 竖屏用原 filmstrip（44dp），横屏用 Dock 内的 dockFilmstrip（32dp）；
+     * 两个 Adapter 各自持有同一份 Photo 列表，由同一套 submitList / 选中态 / 居中逻辑驱动。
      */
     private fun setupFilmstrip() {
         filmstripAdapter = DetailFilmstripAdapter().apply {
@@ -253,6 +273,83 @@ class PhotoDetailFragment : Fragment() {
         binding.filmstrip.adapter = filmstripAdapter
         // 快速翻页时禁止条目动画，否则胶片条会「追着跑」
         binding.filmstrip.itemAnimator = null
+
+        dockFilmstripAdapter = DetailFilmstripAdapter(DetailFilmstripAdapter.DOCK_ITEM_HEIGHT_DP).apply {
+            onItemClick = { position -> binding.viewPager.setCurrentItem(position, true) }
+        }
+        binding.dockFilmstrip.layoutManager =
+            LinearLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL, false)
+        binding.dockFilmstrip.adapter = dockFilmstripAdapter
+        binding.dockFilmstrip.itemAnimator = null
+
+        // Dock 胶片带两端 18dp 渐隐：按条目到可视边界的距离调 alpha，不改缩略图本身绘制
+        binding.dockFilmstrip.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                applyDockEdgeFade()
+            }
+        })
+        binding.dockFilmstrip.addOnChildAttachStateChangeListener(
+            object : RecyclerView.OnChildAttachStateChangeListener {
+                override fun onChildViewAttachedToWindow(view: View) {
+                    binding.dockFilmstrip.post { applyDockEdgeFade() }
+                }
+
+                override fun onChildViewDetachedFromWindow(view: View) = Unit
+            }
+        )
+
+        // 旋转切换可见性后 RecyclerView 宽度从 0 变正，补一次选中居中（横竖屏都需要）
+        val syncOnWidthChange = View.OnLayoutChangeListener { v, left, _, right, _, oldLeft, _, oldRight, _ ->
+            val width = right - left
+            if (width > 0 && width != oldRight - oldLeft) {
+                v.post {
+                    if (_binding != null) syncFilmstripToPager()
+                }
+            }
+        }
+        binding.filmstrip.addOnLayoutChangeListener(syncOnWidthChange)
+        binding.dockFilmstrip.addOnLayoutChangeListener(syncOnWidthChange)
+    }
+
+    /**
+     * 按当前方向切换底部栏：
+     * - 竖屏：原 filmstrip + bottomBar（与改动前完全一致），Dock 始终 GONE
+     * - 横屏：隐藏 filmstrip + bottomBar，只显示单行玻璃 Dock
+     * 两张图以下不显示胶片带，Dock 自动收窄为仅 5 个操作键。
+     */
+    private fun updateBottomVisibility() {
+        if (_binding == null) return
+        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        binding.filmstrip.visibility = if (!landscape && hasFilmstripItems) View.VISIBLE else View.GONE
+        binding.bottomBar.visibility = if (landscape) View.GONE else View.VISIBLE
+        binding.bottomDock.visibility = if (landscape) View.VISIBLE else View.GONE
+        binding.dockFilmstrip.visibility = if (landscape && hasFilmstripItems) View.VISIBLE else View.GONE
+        binding.dockDivider.visibility = if (landscape && hasFilmstripItems) View.VISIBLE else View.GONE
+
+        binding.bottomOverlay.post { syncFilmstripToPager() }
+    }
+
+    /**
+     * Dock 胶片带两端渐隐：距左右边界 18dp 内线性降到 0，其他条目保持不透明。
+     *
+     * 已滚到最左 / 最右时，该侧不再渐隐——否则贴边显示的第一张（或最后一张）
+     * 因为 leftGap/rightGap 为 0 会被整张 alpha=0 隐藏，连选中环也一起消失。
+     */
+    private fun applyDockEdgeFade() {
+        if (_binding == null) return
+        val recycler = binding.dockFilmstrip
+        if (recycler.width == 0 || recycler.childCount == 0) return
+        val fadePx = DOCK_EDGE_FADE_DP * resources.displayMetrics.density
+        val fadeLeft = recycler.canScrollHorizontally(-1)
+        val fadeRight = recycler.canScrollHorizontally(1)
+        for (i in 0 until recycler.childCount) {
+            val child = recycler.getChildAt(i)
+            val leftGap = (child.left - recycler.paddingLeft).toFloat()
+            val rightGap = (recycler.width - recycler.paddingRight - child.right).toFloat()
+            val leftAlpha = if (fadeLeft) (leftGap / fadePx).coerceIn(0f, 1f) else 1f
+            val rightAlpha = if (fadeRight) (rightGap / fadePx).coerceIn(0f, 1f) else 1f
+            child.alpha = minOf(leftAlpha, rightAlpha)
+        }
     }
 
     /**
@@ -265,10 +362,10 @@ class PhotoDetailFragment : Fragment() {
     private fun setupViewPager() {
         pagerAdapter = PhotoPagerAdapter(
             lifecycleOwner = this,
+            modeController = colorModeController,
             onEdgeSwipe = { canSwipeToSwitch = true },
             viewPagerSwipeController = { canSwipe -> canSwipeToSwitch = canSwipe },
-            onSingleTap = { toggleFullscreen() },
-            hdrDisplayEnabled = { hdrDisplayManager.isHdrDisplayEnabled }
+            onSingleTap = { toggleFullscreen() }
         )
 
         binding.viewPager.adapter = pagerAdapter
@@ -298,47 +395,54 @@ class PhotoDetailFragment : Fragment() {
             findNavController().navigateUp()
         }
 
-        binding.btnFavorite.setOnClickListener {
-            val intentSender = viewModel.prepareToggleFavorite()
-            if (intentSender != null) {
-                try {
-                    favoriteRequestLauncher.launch(IntentSenderRequest.Builder(intentSender).build())
-                } catch (e: Exception) {
-                    Toast.makeText(requireContext(), R.string.add_to_favorite_failed, Toast.LENGTH_SHORT).show()
-                }
-            }
-        }
+        binding.btnFavorite.setOnClickListener { toggleFavorite() }
+        binding.btnDockFavorite.setOnClickListener { toggleFavorite() }
 
-        binding.btnDelete.setOnClickListener {
-            showDeleteOptionsDialog()
-        }
-        
-        binding.btnSend.setOnClickListener {
-            shareMedia()
-        }
+        binding.btnDelete.setOnClickListener { showDeleteOptionsDialog() }
+        binding.btnDockDelete.setOnClickListener { showDeleteOptionsDialog() }
 
-        binding.btnInfo.setOnClickListener {
-            viewModel.currentPhoto.value?.let { photo ->
-                PhotoInfoBottomSheet.newInstance(photo).show(childFragmentManager, PhotoInfoBottomSheet.TAG)
-            }
-        }
+        binding.btnSend.setOnClickListener { shareMedia() }
+        binding.btnDockShare.setOnClickListener { shareMedia() }
 
-        binding.btnEdit.setOnClickListener {
-            val photo = viewModel.currentPhoto.value ?: return@setOnClickListener
-            if (photo.isRaw) {
-                Toast.makeText(requireContext(), R.string.edit_raw_unsupported, Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
-            }
-            if (photo.isVideo) {
-                Toast.makeText(requireContext(), R.string.edit_video_unsupported, Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
-            }
-            startCrop(photo)
-        }
+        binding.btnInfo.setOnClickListener { showPhotoInfo() }
+        binding.btnDockInfo.setOnClickListener { showPhotoInfo() }
+
+        binding.btnEdit.setOnClickListener { startEditCurrentPhoto() }
+        binding.btnDockEdit.setOnClickListener { startEditCurrentPhoto() }
 
         binding.btnMore.setOnClickListener {
             showPopupMenu(it)
         }
+    }
+
+    private fun toggleFavorite() {
+        val intentSender = viewModel.prepareToggleFavorite()
+        if (intentSender != null) {
+            try {
+                favoriteRequestLauncher.launch(IntentSenderRequest.Builder(intentSender).build())
+            } catch (e: Exception) {
+                Toast.makeText(requireContext(), R.string.add_to_favorite_failed, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun showPhotoInfo() {
+        viewModel.currentPhoto.value?.let { photo ->
+            PhotoInfoBottomSheet.newInstance(photo).show(childFragmentManager, PhotoInfoBottomSheet.TAG)
+        }
+    }
+
+    private fun startEditCurrentPhoto() {
+        val photo = viewModel.currentPhoto.value ?: return
+        if (photo.isRaw) {
+            Toast.makeText(requireContext(), R.string.edit_raw_unsupported, Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (photo.isVideo) {
+            Toast.makeText(requireContext(), R.string.edit_video_unsupported, Toast.LENGTH_SHORT).show()
+            return
+        }
+        startCrop(photo)
     }
 
     private fun startCrop(photo: com.gxstar.stargallery.data.model.Photo) {
@@ -515,8 +619,8 @@ class PhotoDetailFragment : Fragment() {
             fadeView(binding.topOverlay, true)
             fadeView(binding.bottomOverlay, true)
 
-            // 全屏期间胶片条是 GONE（宽度 0），居中滚动会被跳过；退出全屏后补一次对齐
-            binding.filmstrip.post { syncFilmstripToPager() }
+            // 全屏期间底部栏是 GONE（宽度 0），居中滚动会被跳过；退出全屏后补一次对齐
+            binding.bottomOverlay.post { syncFilmstripToPager() }
 
             val isLightTheme = resources.configuration.uiMode and
                 android.content.res.Configuration.UI_MODE_NIGHT_MASK !=
@@ -595,14 +699,33 @@ class PhotoDetailFragment : Fragment() {
                                     binding.viewPager.setCurrentItem(initialPosition, false)
                                 }
                                 hasInitialPositionBeenSet = true
+                                syncActivePageForColorMode()
                             }
                         } else if (previousCount == 1 && photos.size > 1) {
                             pagerAdapter.submitList(photos) {
                                 binding.viewPager.setCurrentItem(binding.viewPager.currentItem, false)
+                                syncActivePageForColorMode()
                             }
                         } else {
-                            pagerAdapter.submitList(photos)
+                            pagerAdapter.submitList(photos) {
+                                syncActivePageForColorMode()
+                            }
                         }
+                    }
+                }
+            }
+        }
+
+        // HDR 开关实时生效：值真正变化时清空旧策略结果、立即退出 HDR（若开启中），
+        // 并按新策略重载当前已创建的页面（当前页 + 预加载邻页）
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                hdrDisplayManager.enabled.collect { enabled ->
+                    val previous = lastObservedHdrEnabled
+                    lastObservedHdrEnabled = enabled
+                    if (previous != null && previous != enabled) {
+                        colorModeController.onPolicyChanged()
+                        pagerAdapter.reloadAllLoadedPages()
                     }
                 }
             }
@@ -614,10 +737,14 @@ class PhotoDetailFragment : Fragment() {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.photos.collect { photos ->
                     val list = photos.toList()
-                    // 只有一张（如单张「那年今日」）时不需要胶片条，避免暗示还能左右滑
-                    binding.filmstrip.visibility = if (list.size > 1) View.VISIBLE else View.GONE
-                    filmstripAdapter.submitList(list) {
+                    // 只有一张（如单张「那年今日」）时不显示胶片带，避免暗示还能左右滑；
+                    // 竖屏隐藏 filmstrip，横屏则把 Dock 收窄成纯操作条。
+                    hasFilmstripItems = list.size > 1
+                    updateBottomVisibility()
+                    filmstripAdapter.submitList(list)
+                    dockFilmstripAdapter.submitList(list) {
                         syncFilmstripToPager()
+                        applyDockEdgeFade()
                     }
                 }
             }
@@ -648,28 +775,52 @@ class PhotoDetailFragment : Fragment() {
      * 只在 pager 位置是胶片条有效索引时生效（列表加载中可能短暂错位）。
      */
     private fun syncFilmstripToPager() {
-        if (!::filmstripAdapter.isInitialized) return
+        if (!::filmstripAdapter.isInitialized || !::dockFilmstripAdapter.isInitialized) return
         val position = binding.viewPager.currentItem
-        filmstripAdapter.currentList.getOrNull(position)?.let { filmstripAdapter.setSelected(it.id) }
-        // 列表刚 submit 时还没有子 View，等一拍再量宽度；
+        // 两个 Adapter 同源：用任一列表取出当前照片 id，同时刷新竖屏条与横屏 Dock 的选中环
+        val selectedPhoto = filmstripAdapter.currentList.getOrNull(position)
+            ?: dockFilmstripAdapter.currentList.getOrNull(position)
+        selectedPhoto?.let {
+            filmstripAdapter.setSelected(it.id)
+            dockFilmstripAdapter.setSelected(it.id)
+        }
+        // 列表刚 submit / 旋转后还没量宽度时跳过；宽度变化监听会再补一次；
         // 位置在 post 里重新取，避免快速连翻时按旧下标滚回去
         binding.filmstrip.post {
-            centerFilmstripOn(binding.viewPager.currentItem)
+            if (_binding == null) return@post
+            centerFilmstripOn(
+                binding.filmstrip, filmstripAdapter,
+                DetailFilmstripAdapter.ITEM_HEIGHT_DP, binding.viewPager.currentItem
+            )
+        }
+        val dockRecycler = binding.dockFilmstrip
+        dockRecycler.post {
+            if (_binding == null) return@post
+            centerFilmstripOn(
+                dockRecycler, dockFilmstripAdapter,
+                DetailFilmstripAdapter.DOCK_ITEM_HEIGHT_DP, binding.viewPager.currentItem
+            )
+            // 滚动请求要等下一帧布局才生效，布局后再算一次两端渐隐（含边界侧是否可滚）
+            dockRecycler.post { applyDockEdgeFade() }
         }
     }
 
-    private fun centerFilmstripOn(position: Int) {
-        val recycler = binding.filmstrip
+    private fun centerFilmstripOn(
+        recycler: RecyclerView,
+        adapter: DetailFilmstripAdapter,
+        itemHeightDp: Float,
+        position: Int
+    ) {
         if (recycler.width == 0) return
         val layoutManager = recycler.layoutManager as? LinearLayoutManager ?: return
-        val photo = filmstripAdapter.currentList.getOrNull(position) ?: return
+        val photo = adapter.currentList.getOrNull(position) ?: return
 
-        val heightPx = (DetailFilmstripAdapter.ITEM_HEIGHT_DP * resources.displayMetrics.density).toInt()
+        val heightPx = (itemHeightDp * resources.displayMetrics.density).toInt()
         val itemWidth = layoutManager.findViewByPosition(position)?.width
             ?: DetailFilmstripAdapter.widthFor(photo, heightPx)
 
         // scrollToPositionWithOffset 的 offset 是相对「padding start」的距离，
-        // 所以居中偏移要再减掉 paddingStart，否则整体会偏一个 18dp
+        // 所以居中偏移要再减掉 paddingStart，否则整体会偏一个 18dp（竖屏）
         val offset = (recycler.width - itemWidth) / 2 - recycler.paddingStart
         layoutManager.scrollToPositionWithOffset(position, offset)
     }
@@ -686,7 +837,6 @@ class PhotoDetailFragment : Fragment() {
 
     private fun updateFavoriteIcon(isFavorite: Boolean) {
         val iconRes = if (isFavorite) R.drawable.ic_favorite_filled else R.drawable.ic_favorite
-        binding.ivFavorite.setImageResource(iconRes)
         // 底栏图标在 XML 里统一 tint 成前景色，会覆盖 ic_favorite_filled 自带的红色，
         // 所以收藏态在这一处单独把色调回红心
         // 详情页统一深色底：未收藏状态用白色图标（原 nav_item_active 在浅色主题是黑色，黑底上看不见）
@@ -694,13 +844,26 @@ class PhotoDetailFragment : Fragment() {
             requireContext(),
             if (isFavorite) R.color.heart_red else R.color.nav_item_active
         )
-        binding.ivFavorite.imageTintList = ColorStateList.valueOf(tint)
+        // 竖屏底栏与横屏 Dock 的收藏键保持同一状态
+        listOf(binding.ivFavorite, binding.ivDockFavorite).forEach { icon ->
+            icon.setImageResource(iconRes)
+            icon.imageTintList = ColorStateList.valueOf(tint)
+        }
     }
     
+    /** 把 ViewPager 当前页同步给 Adapter 与色彩模式控制器（初次提交、删除、恢复时兜底） */
+    private fun syncActivePageForColorMode() {
+        if (!::pagerAdapter.isInitialized || !::colorModeController.isInitialized || _binding == null) return
+        val position = binding.viewPager.currentItem
+        pagerAdapter.activePosition = position
+        colorModeController.setActivePage(pagerAdapter.getPhoto(position)?.id)
+    }
+
     override fun onResume() {
         super.onResume()
-        // 恢复当前页的窗口色彩模式（onPause 时统一复位过；查看 HDR 照片返回时需重新切回 HDR/WIDE）
-        pagerAdapter.getCurrentViewHolder()?.reapplyWindowColorMode()
+        // 恢复当前页的窗口色彩模式：控制器会按已缓存的解析结果重新应用（经开关策略过滤）
+        syncActivePageForColorMode()
+        colorModeController.onResumed()
         if (isFullscreen) {
             val controller = WindowCompat.getInsetsController(requireActivity().window, requireActivity().window.decorView)
             controller.hide(WindowInsetsCompat.Type.systemBars())
@@ -714,21 +877,20 @@ class PhotoDetailFragment : Fragment() {
         pagerAdapter.getCurrentViewHolder()?.resetZoom()
         // 旋转后按新屏宽重算 overlay 工具栏限宽
         applyDetailOverlayWidth()
+        // 横竖屏切换底部栏：竖屏 filmstrip + bottomBar / 横屏单行玻璃 Dock
+        updateBottomVisibility()
+        binding.bottomOverlay.post {
+            syncFilmstripToPager()
+            applyDockEdgeFade()
+        }
     }
 
     override fun onPause() {
         super.onPause()
-        // 离开详情页时立刻把窗口色彩模式复位为默认：不能等到退出转场结束的 onDestroyView
-        // （adapter.clear → resetWindowColorMode），否则返回列表时列表玻璃会在 HDR 窗口下
-        // 重建并捕获 backdrop，触发 LiquidGlass 库的白色兜底。回到详情页会在 onResume 重新应用。
-        val window = activity?.window
-        if (window != null) {
-            if (window.colorMode != ActivityInfo.COLOR_MODE_DEFAULT) {
-                // HDR/广色域窗口切回默认会让底部常驻玻璃的 AGSL 渲染器停留在空白结果，
-                // 通知 MainActivity 在回到主页面时重建渲染器
-                (activity as? MainActivity)?.onPhotoDetailWindowColorModeReset()
-            }
-            window.colorMode = ActivityInfo.COLOR_MODE_DEFAULT
+        // 只暂停色彩模式状态机：窗口色彩模式的复位推迟到 onDestroyView（退出转场结束后），
+        // 避免在详情页仍可见时切换色彩模式造成整屏/工具栏闪一帧白
+        if (::colorModeController.isInitialized) {
+            colorModeController.onPaused()
         }
     }
 
@@ -736,18 +898,20 @@ class PhotoDetailFragment : Fragment() {
         // 退出时确保恢复系统栏显示
         val controller = WindowCompat.getInsetsController(requireActivity().window, requireActivity().window.decorView)
         controller.show(WindowInsetsCompat.Type.systemBars())
-        
+
         pagerAdapter.clear()
-        // 兜底：详情页彻底销毁后窗口一定回到默认色彩模式（避免 HDR 模式残留到列表）
-        val win = activity?.window
-        if (win != null) {
-            if (win.colorMode != ActivityInfo.COLOR_MODE_DEFAULT) {
-                (activity as? MainActivity)?.onPhotoDetailWindowColorModeReset()
-            }
-            win.colorMode = ActivityInfo.COLOR_MODE_DEFAULT
+        // 退出转场结束后详情页已不可见，此时才复位窗口色彩模式并重建玻璃渲染器：
+        // 既不会在详情页上闪白，也不会让列表玻璃在 HDR/WIDE 窗口下渲染成白色
+        if (::colorModeController.isInitialized) {
+            colorModeController.release()
         }
         ExoPlayerManager.release()
         _binding = null
         super.onDestroyView()
+    }
+
+    private companion object {
+        /** 横屏 Dock 胶片带两端渐隐宽度（dp） */
+        const val DOCK_EDGE_FADE_DP = 18f
     }
 }

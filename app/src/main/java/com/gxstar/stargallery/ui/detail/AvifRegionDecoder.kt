@@ -26,7 +26,7 @@ import okio.use
  * 说明：
  * - libavif 支持 10/12-bit 与 4:4:4/4:2:2 解码（HeifCoder），覆盖原生能力缺口
  * - tile 解码默认输出 8-bit（libavif RGBA），子采样预览用；
- *   详情页 HDR 由 colorModeForBitmap 按位图实际属性处理
+ *   详情页 HDR 由 DisplayModeResolver 按位图实际属性处理
  * - 大图仍是"整帧解码 + 缩放 + 裁切"（AVIF 无原生 tile 解码，平台边界）
  */
 class AvifRegionDecoder(

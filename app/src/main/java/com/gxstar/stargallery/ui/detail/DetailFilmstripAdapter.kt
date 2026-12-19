@@ -16,11 +16,14 @@ import kotlin.math.roundToInt
 /**
  * 详情页底部胶片条（仿 iOS 相册）。
  *
- * - 单项高度固定 44dp，宽度按图片宽高比自适应（裁剪在 0.62~1.55 之间，避免极端长条）
+ * - 单项高度可配置：竖屏 44dp（默认），横屏 Dock 用 32dp；
+ *   宽度同样按图片宽高比自适应（裁剪在 0.62~1.55 之间，避免极端长条）
  * - 缩略图优先用 ThumbnailManager 生成的缓存文件，没有再退回 content uri
- * - 当前项只用一个 1.5dp 细描边定位，不做缩放/放大（iOS 也是等尺寸滚动）
+ * - 当前项只用一个 2dp 细描边定位，不做缩放/放大（iOS 也是等尺寸滚动）
  */
-class DetailFilmstripAdapter : ListAdapter<Photo, DetailFilmstripAdapter.VH>(DIFF) {
+class DetailFilmstripAdapter(
+    private val itemHeightDp: Float = ITEM_HEIGHT_DP
+) : ListAdapter<Photo, DetailFilmstripAdapter.VH>(DIFF) {
 
     private var selectedId: Long = -1L
 
@@ -66,7 +69,7 @@ class DetailFilmstripAdapter : ListAdapter<Photo, DetailFilmstripAdapter.VH>(DIF
 
         fun bind(photo: Photo, selected: Boolean) {
             val ctx = binding.root.context
-            val heightPx = (ITEM_HEIGHT_DP * ctx.resources.displayMetrics.density).roundToInt()
+            val heightPx = (itemHeightDp * ctx.resources.displayMetrics.density).roundToInt()
             val widthPx = widthFor(photo, heightPx)
 
             val params = binding.root.layoutParams
@@ -94,6 +97,10 @@ class DetailFilmstripAdapter : ListAdapter<Photo, DetailFilmstripAdapter.VH>(DIF
 
     companion object {
         const val ITEM_HEIGHT_DP = 44f
+
+        /** 横屏 Dock 内的缩略图高度（Dock 高 50dp，缩略图垂直居中） */
+        const val DOCK_ITEM_HEIGHT_DP = 32f
+
         private const val MIN_RATIO = 0.62f
         private const val MAX_RATIO = 1.55f
 

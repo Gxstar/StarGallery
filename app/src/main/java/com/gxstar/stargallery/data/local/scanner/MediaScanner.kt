@@ -13,6 +13,7 @@ import com.gxstar.stargallery.data.local.db.PhotoDao
 import com.gxstar.stargallery.data.local.db.PhotoEntity
 import com.gxstar.stargallery.data.local.ThumbnailManager
 import com.gxstar.stargallery.data.local.exif.ExifExtractor
+import com.gxstar.stargallery.data.local.hdr.HdrDetector
 import com.gxstar.stargallery.data.local.preferences.ScanPreferences
 import com.gxstar.stargallery.data.model.Photo
 import com.gxstar.stargallery.util.MediaAccessHelper
@@ -170,7 +171,7 @@ class MediaScanner @Inject constructor(
                                 exposureCompensation = exif?.exposureCompensation,
                                 meteringMode = exif?.meteringMode,
                                 photoStyle = exif?.photoStyle,
-                                isHdr = detectUltraHdr(item.uri)
+                                isHdr = HdrDetector.detectJpegGainmap(context, item.uri)
                             )
                         }
                         photoDao.insertAll(entities)
@@ -394,7 +395,7 @@ class MediaScanner @Inject constructor(
                         exposureCompensation = exif?.exposureCompensation,
                         meteringMode = exif?.meteringMode,
                         photoStyle = exif?.photoStyle,
-                        isHdr = detectUltraHdr(item.uri)
+                        isHdr = HdrDetector.detectJpegGainmap(context, item.uri)
                     )
                 }
                 photoDao.insertAll(entities)
@@ -501,7 +502,7 @@ class MediaScanner @Inject constructor(
                     exposureCompensation = exif?.exposureCompensation,
                     meteringMode = exif?.meteringMode,
                     photoStyle = exif?.photoStyle,
-                    isHdr = detectUltraHdr(item.uri)
+                    isHdr = HdrDetector.detectJpegGainmap(context, item.uri)
                 )
             }
             photoDao.insertAll(entities)
@@ -709,25 +710,6 @@ class MediaScanner @Inject constructor(
     }
 
     /**
-     * 检测 Ultra HDR — 读取 JPEG 文件前 128KB 搜索 gainmap XMP 命名空间
-     * Google Ultra HDR 规范要求 XMP 中包含 "http://ns.adobe.com/hdr-gain-map/1.0/"
-     * 仅对 JPEG 格式做检测，HEIC/AVIF/其他格式直接返回 false
-     */
-    private fun detectUltraHdr(uriString: String): Boolean {
-        return try {
-            val uri = Uri.parse(uriString)
-            context.contentResolver.openInputStream(uri)?.use { stream ->
-                val buffer = ByteArray(128 * 1024)
-                val bytesRead = stream.read(buffer)
-                bytesRead > 0 && String(buffer, 0, bytesRead, Charsets.ISO_8859_1)
-                    .contains("hdr-gain-map")
-            } ?: false
-        } catch (_: Exception) {
-            false
-        }
-    }
-
-    /**
      * 修正旧数据：全量扫描结束后，重新检测所有 isHdr=0 的 JPEG 照片
      * 仅在全量扫描末尾执行，不在增量扫描或启动时执行
      */
@@ -740,7 +722,7 @@ class MediaScanner @Inject constructor(
             val updates = mutableListOf<PhotoEntity>()
             ids.forEach { id ->
                 val photo = photoDao.getPhotoById(id) ?: return@forEach
-                if (detectUltraHdr(photo.uri)) {
+                if (HdrDetector.detectJpegGainmap(context, photo.uri)) {
                     updates.add(photo.copy(isHdr = true))
                 }
             }

@@ -11,6 +11,7 @@ import com.drew.metadata.exif.ExifSubIFDDirectory
 import com.drew.metadata.exif.GpsDirectory
 import com.drew.metadata.exif.makernotes.PanasonicMakernoteDirectory
 import com.gxstar.stargallery.data.local.db.PhotoEntity
+import com.gxstar.stargallery.data.local.hdr.HdrDetector
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -68,7 +69,7 @@ class ExifExtractor @Inject constructor(
             } catch (_: Exception) {}
 
             // 3. 检测 Ultra HDR（读前 128KB 搜索 gainmap XMP 命名空间）
-            isHdr = detectUltraHdr(originalUri)
+            isHdr = HdrDetector.detectJpegGainmap(context, originalUri)
 
             // 4. 解析 EXIF 元数据
             val inputStream = context.contentResolver.openInputStream(originalUri)
@@ -284,23 +285,6 @@ class ExifExtractor @Inject constructor(
             return rational.numerator.toFloat() / rational.denominator.toFloat()
         }
         return null
-    }
-
-    /**
-     * 检测 Ultra HDR — 读取 JPEG 文件前 128KB 搜索 gainmap XMP 命名空间
-     * Google Ultra HDR 规范要求 XMP 中包含 "http://ns.adobe.com/hdr-gain-map/1.0/"
-     */
-    private fun detectUltraHdr(uri: Uri): Boolean {
-        return try {
-            context.contentResolver.openInputStream(uri)?.use { stream ->
-                val buffer = ByteArray(128 * 1024)
-                val bytesRead = stream.read(buffer)
-                bytesRead > 0 && String(buffer, 0, bytesRead, Charsets.ISO_8859_1)
-                    .contains("hdr-gain-map")
-            } ?: false
-        } catch (_: Exception) {
-            false
-        }
     }
 
     /**

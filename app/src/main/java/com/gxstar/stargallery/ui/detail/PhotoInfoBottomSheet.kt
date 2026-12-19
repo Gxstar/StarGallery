@@ -18,6 +18,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
+import android.view.ViewTreeObserver
 import android.view.animation.DecelerateInterpolator
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
@@ -36,6 +37,7 @@ import com.gxstar.stargallery.ui.common.FrostedBackdropDrawable
 import com.gxstar.stargallery.ui.common.constrainBottomSheetWidth
 import com.gxstar.stargallery.ui.util.CoordinateUtils
 import com.gxstar.stargallery.ui.util.DateUtils
+import com.gxstar.stargallery.ui.util.ShutterSpeedFormatter
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -63,6 +65,7 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
 
     private var photo: Photo? = null
     private var sheetCallback: BottomSheetBehavior.BottomSheetCallback? = null
+    private var sheetPreDrawListener: ViewTreeObserver.OnPreDrawListener? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -206,6 +209,19 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
                 }
             }
         }, Handler(Looper.getMainLooper()))
+    }
+
+    /**
+     * 信息卡片限宽：竖屏沿用 640dp（手机竖屏实际由屏宽决定）；
+     * 横屏高度只有 375dp、宽度富余，收到 520dp，避免卡片横贯屏幕、抢走照片注意力。
+     */
+    private fun applySheetWidth(orientation: Int = resources.configuration.orientation) {
+        val maxWidthDp = if (orientation == Configuration.ORIENTATION_LANDSCAPE) {
+            LANDSCAPE_SHEET_MAX_WIDTH_DP
+        } else {
+            PORTRAIT_SHEET_MAX_WIDTH_DP
+        }
+        constrainBottomSheetWidth(maxWidthDp)
     }
 
     /**
@@ -386,7 +402,7 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
         }
 
         if (shutterSpeed != null && shutterSpeed > 0f) {
-            binding.tvShutterValue.text = formatShutterSpeed(shutterSpeed)
+            binding.tvShutterValue.text = ShutterSpeedFormatter.format(shutterSpeed)
         }
 
         // 焦距
@@ -567,7 +583,7 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
         }
 
         if (shutterSpeed != null && shutterSpeed > 0f) {
-            binding.tvShutterValue.text = formatShutterSpeed(shutterSpeed)
+            binding.tvShutterValue.text = ShutterSpeedFormatter.format(shutterSpeed)
             // 从 EXIF 读取精确的描述字符串覆盖浮点换算值
             readExposureTimeFromExif(photo)
         } else {
@@ -803,23 +819,10 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
                     }
                 } catch (_: Exception) { null }
             }
-            if (!desc.isNullOrBlank()) {
-                val cleaned = desc.removeSuffix(" s").removeSuffix("sec").trim()
-                // 只接受干净的分数（如 "1/100"）；"0.01" 这类纯小数丢了单位，保留 formatShutterSpeed 的结果
-                val isFraction = cleaned.matches(Regex("^\\d+\\s*/\\s*\\d+$")) && cleaned.length <= 12
-                if (isFraction) {
-                    binding.tvShutterValue.text = cleaned
-                }
+            // 8333/500000 这类近似有理数统一归一化为「1/60 s」或小数秒，不再直接显示原始分数
+            ShutterSpeedFormatter.normalizeDescription(desc)?.let {
+                binding.tvShutterValue.text = it
             }
-        }
-    }
-
-    private fun formatShutterSpeed(seconds: Float): String {
-        return if (seconds >= 1f) {
-            "${String.format("%.1f", seconds)} s"
-        } else {
-            val denominator = (1.0 / seconds).let { kotlin.math.round(it).toInt() }
-            if (denominator > 0) "1/${denominator} s" else "${String.format("%.3f", seconds)} s"
         }
     }
 
@@ -928,6 +931,23 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
         return DecimalFormat("#,##0.#").format(size / Math.pow(1024.0, digitGroups.toDouble())) + " " + units[digitGroups]
     }
 
+    /**
+     * 在每一帧绘制前检查 design_bottom_sheet 背景，有则清掉。
+     * Material 会在首次 layout 阶段写回白色 MaterialShapeDrawable，而 root.post 要等下一两条消息，
+     * 中间会露出 1~2 帧白底（打开弹窗时"闪一下"）——preDraw 发生在同一帧 draw 之前，能卡住这 1~2 帧。
+     */
+    private fun installSheetPreDrawCleaner(sheet: View?) {
+        if (sheet == null || sheetPreDrawListener != null) return
+        val listener = ViewTreeObserver.OnPreDrawListener {
+            if (sheet.background != null) {
+                sheet.background = null
+            }
+            true
+        }
+        sheetPreDrawListener = listener
+        binding.infoSheetRoot.viewTreeObserver.addOnPreDrawListener(listener)
+    }
+
     /** 清掉 BottomSheetDialog 各层底色（window / container / coordinator / design_bottom_sheet）。 */
     private fun clearSheetBackgrounds() {
         val dlg = dialog ?: return
@@ -943,6 +963,12 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
             ?.background = ColorDrawable(Color.TRANSPARENT)
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // 卡片打开时旋转也要按新方向重新限宽（MainActivity 自行处理 configChanges）
+        applySheetWidth(newConfig.orientation)
+    }
+
     override fun onStart() {
         super.onStart()
         val dlg = dialog ?: return
@@ -952,13 +978,14 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
         dlg.window?.setWindowAnimations(0)
         clearSheetBackgrounds()
 
-        // 平板限宽居中，避免参数卡片被拉伸到全宽
-        constrainBottomSheetWidth()
+        // 平板限宽居中，避免参数卡片被拉伸到全宽；横屏单独收窄
+        applySheetWidth()
 
         val sheet = dlg.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
         // Material 会在 sheet 首次测量/布局时把 MaterialShapeDrawable 写回 design_bottom_sheet，
-        // onStart 里清完不够，等布局完成再清一次
+        // onStart 里清完不够，等布局完成再清一次；post 可能晚一两帧，再挂 preDraw 在首帧绘制前兜底清掉
         binding.root.post { clearSheetBackgrounds() }
+        installSheetPreDrawCleaner(sheet)
 
         if (sheet != null) {
             val behavior = BottomSheetBehavior.from(sheet)
@@ -981,6 +1008,15 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
     }
 
     override fun onDestroyView() {
+        sheetPreDrawListener?.let { listener ->
+            _binding?.infoSheetRoot?.viewTreeObserver?.removeOnPreDrawListener(listener)
+        }
+        sheetPreDrawListener = null
+        sheetCallback?.let { cb ->
+            dialog?.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
+                ?.let { BottomSheetBehavior.from(it).removeBottomSheetCallback(cb) }
+        }
+        sheetCallback = null
         super.onDestroyView()
         _binding = null
     }
@@ -988,6 +1024,10 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
     companion object {
         const val TAG = "PhotoInfoBottomSheet"
         private const val ARG_PHOTO = "arg_photo"
+
+        /** 卡片最大宽度（dp）：竖屏保持原样，横屏收窄以免横贯屏幕 */
+        private const val PORTRAIT_SHEET_MAX_WIDTH_DP = 640
+        private const val LANDSCAPE_SHEET_MAX_WIDTH_DP = 520
 
         fun newInstance(photo: Photo): PhotoInfoBottomSheet {
             return PhotoInfoBottomSheet().apply {
