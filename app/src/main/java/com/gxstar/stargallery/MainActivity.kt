@@ -383,26 +383,30 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * 平板（宽度 >= 600dp）使用左侧 NavigationRail，手机使用底部 BottomNavigationView。
-     * 仅在首页网格与相册列表两个主页面显示导航，其余页面（详情/设置等）一律隐藏。
-     * 同时处理屏幕旋转后的导航形态切换。
+     * 导航形态：
+     * - 竖屏平板（宽度 >= 600dp）用左侧 NavigationRail；
+     * - 手机与所有横屏（含横屏平板）统一用底部居中 dock（tab 胶囊 + 搜索圆）。
+     *   横屏高度本就紧张，左侧 rail 又宽又占地方，改成与竖屏一致的底部形态更和谐。
      *
-     * 显隐作用在玻璃外层：底部导航现在由 bottomNavGlass 承载尺寸与可见性，
-     * 内层 BottomNavigationView 只负责菜单内容。
+     * 仅在首页网格与相册列表两个主页面显示导航，其余页面（详情/设置等）一律隐藏。
+     * 显隐作用在玻璃外层：底部导航由 bottomNavGlass 承载尺寸与可见性。
      */
     private fun applyNavigationVisibility() {
         val isTablet = resources.configuration.screenWidthDp >= 600
+        val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        // 只有竖屏平板才用侧边栏；横屏一律走底部 dock
+        val useRail = isTablet && !isLandscape
         val currentId = navController.currentDestination?.id
         val isMain = currentId == R.id.photosFragment || currentId == R.id.albumsFragment
-        binding.navigationRail.visibility = if (isMain && isTablet) View.VISIBLE else View.GONE
+        binding.navigationRail.visibility = if (isMain && useRail) View.VISIBLE else View.GONE
         binding.bottomDock.visibility = if (isMain) View.VISIBLE else View.GONE
-        // 平板用左侧 rail 时隐藏 tab 胶囊，但底部 dock 的搜索圆仍保留
-        binding.bottomNavGlass.visibility = if (isTablet) View.GONE else View.VISIBLE
+        // 侧边栏模式下隐藏 tab 胶囊（导航功能由 rail 承担），底部只留搜索圆
+        binding.bottomNavGlass.visibility = if (useRail) View.GONE else View.VISIBLE
         updateBottomSearchVisibility()
-        // 平板模式只剩搜索圆：贴右下角而不是孤零零悬在底部正中
+        // 侧边栏模式只剩搜索圆：贴右下角；底部 dock 模式（含横屏）整体居中
         val lp = binding.bottomDock.layoutParams as androidx.constraintlayout.widget.ConstraintLayout.LayoutParams
-        val targetBias = if (isMain && isTablet) 1f else 0.5f
-        val targetEnd = if (isMain && isTablet) (16f * resources.displayMetrics.density).toInt() else 0
+        val targetBias = if (isMain && useRail) 1f else 0.5f
+        val targetEnd = if (isMain && useRail) (16f * resources.displayMetrics.density).toInt() else 0
         val targetStart = 0
         if (lp.horizontalBias != targetBias || lp.marginEnd != targetEnd || lp.marginStart != targetStart) {
             lp.horizontalBias = targetBias
