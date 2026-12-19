@@ -152,7 +152,8 @@ class AlbumDetailFragment : Fragment() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
 
-        val resolvedSpanCount = resolveSpanCountForCurrentOrientation()
+        val isLandscape = newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val resolvedSpanCount = resolveSpanCountForOrientation(isLandscape, newConfig.screenWidthDp)
         if (currentSpanCount != resolvedSpanCount) {
             applySpanCount(resolvedSpanCount, persist = false)
         } else {
@@ -165,22 +166,29 @@ class AlbumDetailFragment : Fragment() {
         resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     /**
-     * 按"用户在该方向设置优先"解析列数，与首页 PhotosFragment 共用同一套规则。
+     * 与首页 PhotosFragment 共用同一套规则：
      * 1) 当前方向存了用户值 → 用
-     * 2) 否则另一方向存了值 → 用另一方向
-     * 3) 否则根据当前屏宽自动计算
+     * 2) 否则按当前方向屏宽自动计算（不复用另一方向的值）
      */
-    private fun resolveSpanCountForCurrentOrientation(): Int {
+    private fun resolveSpanCountForOrientation(
+        isLandscape: Boolean,
+        screenWidthDp: Int = resources.configuration.screenWidthDp
+    ): Int {
+        val fallback = if (screenWidthDp > 0) {
+            GridSpanCalculator.calculateOptimalSpanCount(screenWidthDp.toFloat())
+        } else {
+            GridSpanCalculator.calculateOptimalSpanCount(resources.displayMetrics)
+        }
         return GridSpanPreferences.resolveForOrientation(
             prefs = sharedPreferences,
             prefix = SPAN_COUNT_PREFIX,
-            isLandscape = isCurrentLandscape(),
-            fallback = GridSpanCalculator.calculateOptimalSpanCount(resources.displayMetrics)
+            isLandscape = isLandscape,
+            fallback = fallback
         )
     }
 
     private fun loadSpanCount() {
-        currentSpanCount = resolveSpanCountForCurrentOrientation()
+        currentSpanCount = resolveSpanCountForOrientation(isCurrentLandscape())
     }
 
     private fun calculateItemSize() {

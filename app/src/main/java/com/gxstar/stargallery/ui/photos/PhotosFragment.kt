@@ -365,22 +365,25 @@ class PhotosFragment : Fragment() {
         viewModel.setGroupType(groupType)
     }
 
-    private fun calculateOptimalSpanCount(): Int {
-        return GridSpanCalculator.calculateOptimalSpanCount(resources.displayMetrics)
-    }
-
     /**
-     * 按"用户在该方向设置优先"解析列数：
+     * 按"当前方向用户设置优先，否则按当前方向屏宽自动计算"解析列数：
      * 1) 当前方向存了用户值 → 用
-     * 2) 否则另一方向存了值 → 用另一方向（用户没在当前方向设过，暂复用）
-     * 3) 否则根据当前屏宽自动计算
+     * 2) 否则按 [screenWidthDp] 算出的默认列数（不复用另一方向的值，避免竖屏 5 列带到横屏）
      */
-    private fun resolveSpanCountForOrientation(isLandscape: Boolean): Int {
+    private fun resolveSpanCountForOrientation(
+        isLandscape: Boolean,
+        screenWidthDp: Int = resources.configuration.screenWidthDp
+    ): Int {
+        val fallback = if (screenWidthDp > 0) {
+            GridSpanCalculator.calculateOptimalSpanCount(screenWidthDp.toFloat())
+        } else {
+            GridSpanCalculator.calculateOptimalSpanCount(resources.displayMetrics)
+        }
         return GridSpanPreferences.resolveForOrientation(
             prefs = sharedPreferences,
             prefix = SPAN_COUNT_PREFIX,
             isLandscape = isLandscape,
-            fallback = calculateOptimalSpanCount()
+            fallback = fallback
         )
     }
 
@@ -1412,7 +1415,7 @@ class PhotosFragment : Fragment() {
         // 保证拿到旋转后的最新方向（resources 在某些场景下可能未及时更新）。
         // 旋转时不写 SharedPreferences（不属于用户设置），仅在内存中应用。
         val isLandscape = newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE
-        val resolvedSpanCount = resolveSpanCountForOrientation(isLandscape)
+        val resolvedSpanCount = resolveSpanCountForOrientation(isLandscape, newConfig.screenWidthDp)
         if (currentSpanCount != resolvedSpanCount) {
             applySpanCount(resolvedSpanCount, persist = false)
         } else {
