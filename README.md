@@ -150,7 +150,11 @@ MediaStore → 扫描 → Room DB → Flow → ViewModel 过滤/排序/分组 �
 
 - **版本号自动推导（git 标签驱动）**：在目标提交上打 `v1.2` / `v1.2.3` 标签并推送 → `versionName` 取标签去掉 `v`；未打标签的提交为 `<最近标签>-dev.<距标签提交数>`（如 `1.0-dev.61`）；`versionCode` 恒取仓库提交总数，每次提交自动 +1。无需再手改 `app/build.gradle.kts`
 - 推送 `main`：自动跑单测 + 构建 APK，并更新 `latest-debug` 预发布（手机可直接下载安装）
-- 推送 `v*` 标签（如 `git tag v1.2 && git push origin v1.2`）：创建正式 GitHub Release，附带 APK 与 `SHA256SUMS.txt`
+- 推送 `v*` 标签（如 `git tag v1.1 && git push origin v1.1`）：创建正式 GitHub Release，附带 APK 与 `SHA256SUMS.txt`
+- **更新日志**：发布说明按以下优先级生成，发布后也可在 GitHub Release 页面点 Edit 随时修改
+  1. 仓库里的 `docs/release-notes/<tag>.md`（如 `docs/release-notes/v1.1.md`），支持 Markdown
+  2. 附注标签的说明：`git tag -a v1.1 --cleanup=verbatim -m "更新日志..."`（不加 `--cleanup=verbatim` 时，以 `#` 开头的 Markdown 标题会被 git 当注释吃掉）
+  3. 都没写 → GitHub 自动生成的提交 / PR 列表
 - 本地 release 构建：在仓库根目录放 `keystore.properties`（已忽略，不入库），四行：
   `storeFile=/abs/path/release.jks`、`storePassword=...`、`keyAlias=...`、`keyPassword=...`
 - CI 签名：在仓库 `Settings → Secrets and variables → Actions` 添加 4 个 Secret：

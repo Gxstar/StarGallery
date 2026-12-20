@@ -125,12 +125,40 @@ jobs:
           path: dist/
           retention-days: 30
 
+      # 发布说明（更新日志）来源优先级：
+      # 1) docs/release-notes/<tag>.md（如 docs/release-notes/v1.1.md）
+      # 2) 附注标签的说明（git tag -a v1.1 -m "更新日志..."）
+      # 3) 都没有 → 调用 GitHub generate-notes 自动生成提交/PR 列表
+      - name: 生成发布说明（v* 标签）
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          BODY="$RUNNER_TEMP/release-body.md"
+          if [ -f "docs/release-notes/${TAG}.md" ]; then
+            cp "docs/release-notes/${TAG}.md" "$BODY"
+            echo "发布说明来源: docs/release-notes/${TAG}.md"
+          elif [ "$(git cat-file -t "$TAG" 2>/dev/null || true)" = "tag" ] && [ -n "$(git tag -l --format='%(contents:subject)' "$TAG")" ]; then
+            git tag -l --format='%(contents)' "$TAG" > "$BODY"
+            echo "发布说明来源: 附注标签说明"
+          else
+            if ! gh api --method POST "repos/${GITHUB_REPOSITORY}/releases/generate-notes" \
+                 -f tag_name="$TAG" -q .body > "$BODY" 2>/dev/null || [ ! -s "$BODY" ]; then
+              printf '自动构建自标签 `%s`，更新说明可在 GitHub Release 页面点击 Edit 补充。\n' "$TAG" > "$BODY"
+            fi
+            echo "发布说明来源: GitHub 自动生成"
+          fi
+          echo "----- 发布说明预览 -----"
+          cat "$BODY"
+
       # 推送 v* 标签 → 正式 GitHub Release（附件带 APK 与 SHA256SUMS）
       - name: 发布 GitHub Release（v* 标签）
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          generate_release_notes: true
+          body_path: ${{ runner.temp }}/release-body.md
           files: dist/*
 
       # 预发布附件按当前产物名覆盖；自动版本号后文件名随版本变化，先清掉旧名字的附件免得下载到过期包
