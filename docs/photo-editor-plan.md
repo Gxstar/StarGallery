@@ -522,3 +522,37 @@ uniform float uHasLut, uLutStrength, uLutSize, uLutCols;
 - 新副本落在 `Pictures/` 根目录（沿用 `MediaRepository.createImageCopyPlaceholder` 原行为，未设 `RELATIVE_PATH`，与旧裁剪一致，避免相册目录写权限问题）。
 - 保存中「取消」分支、CPU 兜底路径（>4096 或 >16MP / 无 GPU 导出）、TIFF/RAW 错误态、JXL 解码未在模拟器实测（逻辑/单测覆盖）。
 - 保存后不自动切到新图（Q2 默认 A）。
+
+---
+
+## 13. 按设计稿对齐（2026-12-20 第二轮）
+
+对照 `design/photo_editor_mockup.png` 逐项修正，重拍 `design/verify_editor_*.png` 并更新 `design/editor_design_vs_actual.png` 对照图。
+
+**布局与交互改动**
+- **工具页签移入面板底部**：`toolTabs` 由 `mainColumn` 移到 `bottomPanel` 末尾（前加 `panelSpacer` weight=1），竖屏位于面板底部、横屏位于右侧面板底部；裁剪模式隐藏页签。
+- **预览留边**：非裁剪态 `canvasContainer` 左右 padding 24dp（`PREVIEW_SIDE_MARGIN_DP`），不再贴满屏宽；裁剪态仍用 `gestureInset + 6dp` 避免边缘手势冲突。
+- **调整面板高度**：`updatePanelHeights()` 按当前分段行数（明度 6 行 / 色彩 4 行，`SLIDER_ROW_HEIGHT_DP = 50`）计算 `slidersScroll` 高度 = `min(行数×50dp+6dp, 上限)`，上限竖屏 40% 屏高、横屏 `max(112dp, 屏高-192dp)`；4 行色彩面板不再留大片空白。
+- **裁剪与旋转页顶栏**：左上改为「取消」文字玻璃胶囊（`tvCancelCrop`，`btnClose` 隐藏）；居中改为纯文字标题（`tvCropTitle`，中间玻璃胶囊隐藏）；裁剪框外为 55% 黑遮罩（原图仍可见）。
+- **LUT 面板**：缩略图改用当前照片实时套 LUT 生成（`LutRepository.setThumbnailSource()` + ViewModel `lutThumbVersion` 通知重建，切照片自动刷新，无照片时回退程序化小样）；选中角标移右下角并溢出卡片（`clipChildren=false`，`marginEnd/Bottom=-5dp`）；新增选中名称行（名称 + 内置/自定义标签 + 右侧「强度 72%」）；强度行仅留「强度」+ 滑杆（`paddingEnd=40dp` 避开边缘返回手势），新增底部提示行；「＋ 导入 .cube」带加号。
+- **顶栏**：新增半圆对比图标 `ic_editor_compare`（`◐ 按住对比`）；顶栏玻璃与图标/文字取固定深底白字色（`editor_glass_tint` `#401C1C1E`、`editor_top_fg` 白色），不随日夜主题翻转；曝光等数值去掉 EV 后缀（`+0.4` / `0.0`），与设计稿一致。
+- **页签 LUT 图标**：`ic_editor_lut` 由半圆改为设计稿同款三层叠片（描边矢量）。
+
+**实现中修掉的问题**
+- 顶栏关闭图标在浅色主题下为黑色（`nav_item_active` 日间为 `#000000`）→ 固定白色前景。
+- 强度滑杆 100% 时滑块落在屏幕右侧边缘返回手势区，拖动误触系统返回 → 行尾 `paddingEnd=40dp`。
+- LUT 缩略图首次生成早于预览图加载 → `lutThumbVersion` 驱动二次重建，确保使用当前照片。
+
+**回归验证（模拟器 API 36，重装后重测）**
+- 单测 `./gradlew :app:testDebugUnitTest` 全绿，`:app:assembleDebug` 通过。
+- 四组截图按设计稿状态（+0.4/+12/-35/+20/+5/-8；+18/+24/+12/-6；秋日暖阳 72%；4:3）重拍并与设计稿对照。
+- 撤销/重做按步生效；按住对比期间预览切原图、松手恢复；自定义 LUT 导入（`candy.cube`）→ 缩略图用当前照片 → 长按删除二次确认 → 文件与偏好清空；切换到另一张照片后 LUT 缩略图跟随重建。
+- 保存回归：调色 + 旋转 90° 保存 → `EDIT_<ts>.jpg` 尺寸交换（1024×1536）、EXIF Orientation=1、ColorSpace=1、Software="StarGallery Edit"、原 AIGC UserComment 保留，MediaStore 入库，返回详情页。
+- 横屏（调色/ LUT / 裁剪三态）：右侧面板 + 底部页签、滑杆区可滚动、无裁切错位。
+- 深色模式：顶栏保持深底白字，面板 `#1C1C1E` 可读。
+- GIF：点击编辑 Toast「GIF 动图暂不支持编辑」。
+
+**仍存差异（可接受）**
+- 调整页签图标沿用详情页同款横向滑杆（设计稿为竖向推子），保持详情页入口与编辑页一致。
+- 裁剪默认选中「自由」（原图全幅），设计稿默认 4:3。
+- 新副本仍落在 `Pictures/` 根目录（既有行为）。

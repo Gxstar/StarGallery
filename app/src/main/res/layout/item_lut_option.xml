@@ -11,6 +11,8 @@
         android:layout_width="68dp"
         android:layout_height="68dp"
         android:background="@drawable/bg_editor_lut_select"
+        android:clipChildren="false"
+        android:clipToPadding="false"
         android:padding="3dp">
 
         <ImageView
@@ -23,12 +25,14 @@
 
         <ImageView
             android:id="@+id/ivLutSelected"
-            android:layout_width="18dp"
-            android:layout_height="18dp"
-            android:layout_gravity="end|top"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:layout_gravity="end|bottom"
+            android:layout_marginEnd="-5dp"
+            android:layout_marginBottom="-5dp"
             android:background="@drawable/bg_editor_check_badge"
             android:contentDescription="@null"
-            android:padding="3dp"
+            android:padding="4dp"
             android:src="@drawable/ic_check_white"
             android:visibility="gone" />
     </FrameLayout>

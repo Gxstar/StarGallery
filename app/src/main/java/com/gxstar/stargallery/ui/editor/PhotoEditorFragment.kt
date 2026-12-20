@@ -168,7 +168,9 @@ class PhotoEditorFragment : Fragment() {
             val extra = dp(6)
             binding.canvasContainer.setPadding(gestureInsetLeft + extra, 0, gestureInsetRight + extra, 0)
         } else {
-            binding.canvasContainer.setPadding(0, 0, 0, 0)
+            // 常规态：预览图左右留 24dp 画布边距（设计稿），竖直方向在剩余空间居中
+            val side = dp(PREVIEW_SIDE_MARGIN_DP)
+            binding.canvasContainer.setPadding(side, 0, side, 0)
         }
     }
 
@@ -257,6 +259,7 @@ class PhotoEditorFragment : Fragment() {
 
     private fun setupViews() {
         binding.btnClose.setOnClickListener { onCloseRequested() }
+        binding.tvCancelCrop.setOnClickListener { onCloseRequested() }
         binding.btnDone.setOnClickListener {
             if (isCropMode) {
                 viewModel.confirmCrop()
@@ -319,6 +322,7 @@ class PhotoEditorFragment : Fragment() {
                     viewModel.loading.collect { loading ->
                         binding.progressLoading.visibility = if (loading) View.VISIBLE else View.GONE
                         updateDoneEnabled()
+                        if (!loading) refreshLutTiles(viewModel.lutEntries.value)
                     }
                 }
                 launch {
@@ -378,6 +382,13 @@ class PhotoEditorFragment : Fragment() {
                     viewModel.lutEntries.collect { refreshLutTiles(it) }
                 }
                 launch {
+                    viewModel.lutThumbVersion.collect {
+                        lutThumbs.clear()
+                        lastLoadedThumbKey = null
+                        refreshLutTiles(viewModel.lutEntries.value)
+                    }
+                }
+                launch {
                     viewModel.saving.collect { saving -> onSavingChanged(saving) }
                 }
                 launch {
@@ -416,14 +427,22 @@ class PhotoEditorFragment : Fragment() {
     private fun updateLutState(state: EditState) {
         val selection = state.lut
         lutAdapter.updateSelection(selection?.id)
-        binding.lutStrengthRow.visibility = if (selection != null) View.VISIBLE else View.GONE
+        val visibility = if (selection != null) View.VISIBLE else View.GONE
+        binding.lutStrengthRow.visibility = visibility
+        binding.lutSelectedRow.visibility = visibility
         if (selection != null) {
+            val entry = viewModel.lutEntries.value.firstOrNull { it.id == selection.id }
+            val builtin = entry?.builtin ?: selection.id.startsWith("builtin:")
+            binding.tvLutSelectedName.text = entry?.name ?: selection.name
+            binding.tvLutSelectedTag.setText(
+                if (builtin) R.string.editor_lut_builtin_tag else R.string.editor_lut_custom_tag
+            )
             val percent = selection.strength * 100f
+            val rounded = percent.roundToInt()
             binding.sliderLutStrength.setValueSilently(percent)
-            val text = getString(R.string.editor_lut_strength_value, percent.roundToInt())
-            binding.tvLutStrengthValue.text = text
+            binding.tvLutStrengthSummary.text = getString(R.string.editor_lut_strength_summary, rounded)
             binding.sliderLutStrength.contentDescription =
-                "${getString(R.string.editor_lut_strength)}，$text"
+                "${getString(R.string.editor_lut_strength)}，$rounded%"
         }
     }
 
@@ -445,6 +464,8 @@ class PhotoEditorFragment : Fragment() {
             row.root.visibility = if (param.category == category) View.VISIBLE else View.GONE
         }
         binding.slidersScroll.scrollTo(0, 0)
+        // 面板高度随分类内容收缩（明度 6 行 / 色彩 4 行）
+        updatePanelHeights()
     }
 
     private fun applyRowVisibility(category: AdjustCategory) {
@@ -459,7 +480,13 @@ class PhotoEditorFragment : Fragment() {
         isCropMode = mode
         binding.normalPanel.visibility = if (mode) View.GONE else View.VISIBLE
         binding.cropPanel.visibility = if (mode) View.VISIBLE else View.GONE
+        binding.toolTabs.visibility = if (mode) View.GONE else View.VISIBLE
         binding.cropOverlay.visibility = if (mode) View.VISIBLE else View.GONE
+        // 裁剪态顶栏：左侧「取消」文字胶囊（藏 × 圆钮），中间纯文字标题（藏玻璃胶囊）
+        binding.btnClose.visibility = if (mode) View.GONE else View.VISIBLE
+        binding.tvCancelCrop.visibility = if (mode) View.VISIBLE else View.GONE
+        binding.glassTitleCapsule.visibility = if (mode) View.GONE else View.VISIBLE
+        binding.tvCropTitle.visibility = if (mode) View.VISIBLE else View.GONE
         binding.tvCenterTitle.setText(if (mode) R.string.editor_crop_title else R.string.editor_compare_hold)
         binding.btnDone.setText(if (mode) R.string.editor_done_crop else R.string.editor_done)
         binding.btnResetPanel.visibility = View.VISIBLE
@@ -614,11 +641,14 @@ class PhotoEditorFragment : Fragment() {
 
     private fun refreshLutTiles(entries: List<LutEntry>) {
         if (_binding == null) return
+        // 照片尚未解码完成时先不生成缩略图，loading 结束与 thumbVersion 变化会再次触发
+        if (viewModel.loading.value) return
         val selectedId = viewModel.editState.value.lut?.id
         lutAdapter.submit(entries, selectedId, HashMap(lutThumbs))
         val builtinCount = entries.count { it.builtin }
         val customCount = entries.size - builtinCount
         binding.tvLutCount.text = getString(R.string.editor_lut_count, builtinCount, customCount)
+        updateLutState(viewModel.editState.value)
 
         val missing = entries.filter { !lutThumbs.containsKey(it.id) }
         if (missing.isNotEmpty()) {
@@ -714,11 +744,7 @@ class PhotoEditorFragment : Fragment() {
     }
 
     private fun displayValueOf(param: AdjustParam, value: Float): String {
-        return if (param.isEv) {
-            getString(R.string.editor_exposure_value, formatSignedDecimal(value))
-        } else {
-            formatSignedInt(value)
-        }
+        return if (param.isEv) formatSignedDecimal(value) else formatSignedInt(value)
     }
 
     private fun formatSignedDecimal(v: Float): String =
@@ -768,16 +794,17 @@ class PhotoEditorFragment : Fragment() {
         if (_binding == null) return
         val dm = resources.displayMetrics
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-        val content = dp(56) * 6 + dp(6)
-        val adjustHeight = if (landscape) {
-            // 右侧面板占满整屏高度，扣掉页签/标题/分段/系统栏后的剩余给滑杆列表
-            val available = dm.heightPixels - dp(192)
-            min(content, max(dp(112), available))
+        // 面板高度随当前分类内容收缩：明度 6 行 / 色彩 4 行
+        val rows = if (currentCategory == AdjustCategory.TONE) TONE_ROW_COUNT else COLOR_ROW_COUNT
+        val content = dp(SLIDER_ROW_HEIGHT_DP) * rows + dp(6)
+        val cap = if (landscape) {
+            // 横屏右侧面板占满整屏高度，扣掉页签/标题/分段/系统栏后的剩余给滑杆列表
+            max(dp(112), dm.heightPixels - dp(192))
         } else {
-            min(content, (dm.heightPixels * 0.36f).toInt())
+            (dm.heightPixels * 0.40f).toInt()
         }
         binding.slidersScroll.layoutParams = binding.slidersScroll.layoutParams.apply {
-            height = adjustHeight
+            height = min(content, cap)
         }
         binding.lutRecycler.layoutParams = binding.lutRecycler.layoutParams.apply {
             height = if (landscape) dp(88) else dp(104)
@@ -828,5 +855,9 @@ class PhotoEditorFragment : Fragment() {
         const val RESULT_KEY_PHOTO_EDITED = "photo_edited"
         private const val KEY_FREE = "free"
         private const val KEY_ORIGINAL = "original"
+        private const val PREVIEW_SIDE_MARGIN_DP = 24
+        private const val SLIDER_ROW_HEIGHT_DP = 50
+        private const val TONE_ROW_COUNT = 6
+        private const val COLOR_ROW_COUNT = 4
     }
 }

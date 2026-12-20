@@ -102,6 +102,10 @@ class PhotoEditorViewModel @Inject constructor(
     private val _lutAtlas = MutableStateFlow<LutAtlasData?>(null)
     val lutAtlas: StateFlow<LutAtlasData?> = _lutAtlas.asStateFlow()
 
+    /** 缩略图小样切换（照片解码完成）时自增，驱动 LUT 缩略图重建 */
+    private val _lutThumbVersion = MutableStateFlow(0)
+    val lutThumbVersion: StateFlow<Int> = _lutThumbVersion.asStateFlow()
+
     private val _events = MutableSharedFlow<EditorEvent>(extraBufferCapacity = 8)
     val events: SharedFlow<EditorEvent> = _events.asSharedFlow()
 
@@ -139,6 +143,9 @@ class PhotoEditorViewModel @Inject constructor(
             return
         }
         baseBitmap = decoded
+        // LUT 缩略图使用当前照片的中心方图小样（与设计稿一致），生成前先清掉旧缓存
+        withContext(Dispatchers.Default) { lutRepository.setThumbnailSource(decoded) }
+        _lutThumbVersion.value = _lutThumbVersion.value + 1
         _previewBitmap.value = decoded
         lastRenderedGeometry = EditGeometry()
         _loading.value = false

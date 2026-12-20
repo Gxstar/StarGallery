@@ -58,6 +58,10 @@ class LutRepository @Inject constructor(
     @Volatile
     private var sampleBitmap: Bitmap? = null
 
+    /** 当前照片的中心方图小样（96px）；存在时 LUT 缩略图用它而不是程序化小样 */
+    @Volatile
+    private var thumbSource: Bitmap? = null
+
     private val builtins: List<Pair<String, Int>> = listOf(
         "autumn_warm.cube" to R.string.editor_lut_autumn_warm,
         "teal_orange.cube" to R.string.editor_lut_teal_orange,
@@ -126,7 +130,16 @@ class LutRepository @Inject constructor(
         atlas
     }
 
-    /** 生成/获取缩略图（固定小样 + 该 LUT） */
+    /**
+     * 用当前照片生成缩略图小样（居中裁方 → 96px），并清空旧缩略图缓存。
+     * 需在后台线程调用；传 null 可清空改回程序化小样。
+     */
+    fun setThumbnailSource(source: Bitmap?) {
+        thumbSource = source?.let { makeSquareSample(it) }
+        thumbCache.evictAll()
+    }
+
+    /** 生成/获取缩略图（当前照片小样 + 该 LUT；无照片时退回程序化小样） */
     suspend fun thumbnailFor(entry: LutEntry): Bitmap? = withContext(Dispatchers.Default) {
         thumbCache.get(entry.id)?.let { return@withContext it }
         val lut = loadLut(entry) ?: return@withContext null
@@ -140,8 +153,20 @@ class LutRepository @Inject constructor(
     fun originalThumbnail(): Bitmap = sampleBitmapCopy() ?: createSampleBitmap()
 
     private fun sampleBitmapCopy(): Bitmap? {
-        val base = sampleBitmap ?: createSampleBitmap().also { sampleBitmap = it }
+        val base = thumbSource ?: sampleBitmap ?: createSampleBitmap().also { sampleBitmap = it }
         return base.copy(Bitmap.Config.ARGB_8888, true)
+    }
+
+    /** 居中裁成正方形并缩到 SAMPLE_SIZE；不修改源图 */
+    private fun makeSquareSample(src: Bitmap): Bitmap {
+        val side = minOf(src.width, src.height).coerceAtLeast(1)
+        val x = (src.width - side) / 2
+        val y = (src.height - side) / 2
+        val square = Bitmap.createBitmap(src, x, y, side, side)
+        if (side == SAMPLE_SIZE && square.width == SAMPLE_SIZE) return square
+        val scaled = Bitmap.createScaledBitmap(square, SAMPLE_SIZE, SAMPLE_SIZE, true)
+        if (square !== src && square !== scaled) square.recycle()
+        return scaled
     }
 
     /**

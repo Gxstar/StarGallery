@@ -40,14 +40,17 @@
     <string name="editor_param_vibrance">Vibrance</string>
     <string name="editor_param_temperature">Warmth</string>
     <string name="editor_param_tint">Tint</string>
-    <string name="editor_exposure_value">%1$s EV</string>
 
     <string name="editor_lut_none">None</string>
-    <string name="editor_lut_import">Import .cube</string>
+    <string name="editor_lut_import">+ Import .cube</string>
     <string name="editor_lut_import_short">Import</string>
     <string name="editor_lut_count">%1$d built-in · %2$d mine</string>
     <string name="editor_lut_strength">Strength</string>
     <string name="editor_lut_strength_value">%1$d%%</string>
+    <string name="editor_lut_strength_summary">Strength %1$d%%</string>
+    <string name="editor_lut_builtin_tag">Built-in</string>
+    <string name="editor_lut_custom_tag">Custom</string>
+    <string name="editor_lut_hint">Long-press a custom LUT to delete · .cube files are saved locally and persist after restart</string>
     <string name="editor_lut_imported">Imported “%1$s”</string>
     <string name="editor_lut_import_failed">Import failed: not a valid .cube file</string>
     <string name="editor_lut_deleted">Deleted “%1$s”</string>

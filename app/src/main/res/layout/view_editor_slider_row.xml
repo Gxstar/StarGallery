@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="56dp"
+    android:layout_height="50dp"
     android:gravity="center_vertical"
     android:orientation="horizontal"
     android:paddingStart="18dp"
@@ -19,7 +19,7 @@
     <com.gxstar.stargallery.ui.editor.ui.EditorSliderView
         android:id="@+id/slider"
         android:layout_width="0dp"
-        android:layout_height="56dp"
+        android:layout_height="match_parent"
         android:layout_weight="1" />
 
     <TextView
