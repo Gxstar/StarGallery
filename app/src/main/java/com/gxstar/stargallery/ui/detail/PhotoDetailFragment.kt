@@ -344,6 +344,9 @@ class PhotoDetailFragment : Fragment() {
     }
 
     private fun setupViewPager() {
+        // 每次视图重建（例如从编辑页返回）都会新建 PagerAdapter 且当前项归零，
+        // 必须重新走一次「定位到当前照片」，不能沿用上一个视图的标记
+        hasInitialPositionBeenSet = false
         pagerAdapter = PhotoPagerAdapter(
             lifecycleOwner = this,
             modeController = colorModeController,
@@ -366,8 +369,12 @@ class PhotoDetailFragment : Fragment() {
                 }
                 lastPosition = position
                 pagerAdapter.activePosition = position
-                viewModel.setPosition(position)
                 canSwipeToSwitch = true
+                // 视图重建后、定位到当前照片之前，pager 会先回调一次默认的 0 号位；
+                // 此时不能写回 ViewModel，否则当前照片会被改成列表第一张
+                if (hasInitialPositionBeenSet) {
+                    viewModel.setPosition(position)
+                }
                 // 胶片条跟着翻页：换描边 + 把当前项滚到屏幕中央
                 syncFilmstripToPager()
             }

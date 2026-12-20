@@ -556,3 +556,21 @@ uniform float uHasLut, uLutStrength, uLutSize, uLutCols;
 - 调整页签图标沿用详情页同款横向滑杆（设计稿为竖向推子），保持详情页入口与编辑页一致。
 - 裁剪默认选中「自由」（原图全幅），设计稿默认 4:3。
 - 新副本仍落在 `Pictures/` 根目录（既有行为）。
+
+---
+
+## 14. 修复记录：从编辑页返回详情页变回列表第一张
+
+**现象**：在详情页打开任意非首张照片 → 编辑 → 返回（取消/放弃/保存皆会触发），详情页变成列表第一张照片，胶片条高亮也回到第一项。
+
+**根因**：详情页 → 编辑页是导航替换，详情 Fragment 的视图被销毁、返回时重建（Fragment 实例与 ViewModel 保留）：
+1. `setupViewPager()` 每次重建都会新建空的 `PhotoPagerAdapter`，ViewPager2 当前项归零；
+2. Fragment 字段 `hasInitialPositionBeenSet` 仍是 `true`，`observeData()` 跳过「定位初始位置」分支，直接 `submitList`；
+3. pager 停在 0 号位触发 `onPageSelected(0)` → `viewModel.setPosition(0)`，把当前照片/位置改成列表第一张（后续收藏/编辑/刷新都作用到错照片上）。
+4. 另外 `getInitialPosition()` 只认导航参数 `initialPhotoId`，即使用户在详情页滑到别的照片，重建后也会跳回最初打开的那张。
+
+**修复**
+- `PhotoDetailFragment.setupViewPager()`：进入即 `hasInitialPositionBeenSet = false`，重建视图后重新走一次初始定位；`onPageSelected` 在定位完成前不写回 `viewModel.setPosition()`（只更新 `activePosition`/胶片条），防止默认 0 号位覆盖当前照片。
+- `PhotoDetailViewModel.getInitialPosition()`：优先按 `_currentPhotoId` 在当前列表定位（保留离开时那张），找不到再退回 `initialPhotoId`，最后 0。
+
+**验证（模拟器 API 36）**：从详情页第 3 张进入编辑返回 → 仍为第 3 张；滑到第 4、5 张后进编辑返回 → 仍在第 4、5 张（含胶片条高亮）；调色保存返回 → 仍在被编辑的源照片（新副本另存并入库）；编辑后返回弹「放弃编辑？」点「放弃」→ 仍在原照片；返回后再次翻页正常。单测 + `assembleDebug` 通过。

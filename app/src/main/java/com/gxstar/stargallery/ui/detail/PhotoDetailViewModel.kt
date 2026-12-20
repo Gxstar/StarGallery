@@ -359,10 +359,14 @@ class PhotoDetailViewModel @Inject constructor(
     }
 
     /**
-     * 获取初始位置
+     * 获取初始位置：优先定位当前浏览的照片（从编辑页返回等视图重建场景需回到离开时那张），
+     * 找不到再退回导航传入的初始照片，最后 0。
      */
     fun getInitialPosition(): Int {
-        return _photos.value.indexOfFirst { it.id == initialPhotoId }.takeIf { it >= 0 } ?: 0
+        val photos = _photos.value
+        val currentId = _currentPhotoId.value
+        photos.indexOfFirst { it.id == currentId }.takeIf { it >= 0 }?.let { return it }
+        return photos.indexOfFirst { it.id == initialPhotoId }.takeIf { it >= 0 } ?: 0
     }
 
 }
