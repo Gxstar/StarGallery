@@ -30,11 +30,32 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: 配置 Android SDK
-        uses: android-actions/setup-android@v3
+      - name: 准备 Android SDK
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "Android SDK 目录: $SDK_ROOT"
+          # GitHub 托管 runner 自带 Android SDK（含 cmdline-tools）；万一没有则下载最新的
+          if [ ! -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
+            echo "未找到 sdkmanager，下载 Android Command-line Tools..."
+            mkdir -p "$SDK_ROOT/cmdline-tools"
+            ZIP_NAME=$(curl -fsSL https://dl.google.com/android/repository/repository2-3.xml \
+              | grep -oE 'commandlinetools-linux-[0-9]+_latest\.zip' | sort -u | sort -t- -k3 -n | tail -1)
+            echo "下载: $ZIP_NAME"
+            curl -fsSL -o /tmp/cmdline-tools.zip "https://dl.google.com/android/repository/${ZIP_NAME}"
+            rm -rf /tmp/cmdline-tools-unzip && mkdir -p /tmp/cmdline-tools-unzip
+            unzip -q /tmp/cmdline-tools.zip -d /tmp/cmdline-tools-unzip
+            rm -rf "$SDK_ROOT/cmdline-tools/latest"
+            mv /tmp/cmdline-tools-unzip/cmdline-tools "$SDK_ROOT/cmdline-tools/latest"
+          fi
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
 
       - name: 安装 SDK Platform 37.0 与 Build-Tools 36.0.0
         run: |
+          set -euo pipefail
           yes | sdkmanager --licenses >/dev/null 2>&1 || true
           sdkmanager "platform-tools" "platforms;android-37.0" "build-tools;36.0.0"
 
