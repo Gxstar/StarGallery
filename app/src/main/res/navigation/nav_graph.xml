@@ -107,6 +107,22 @@
             android:name="memoryEndMs"
             app:argType="long"
             android:defaultValue="-1L" />
+        <action
+            android:id="@+id/action_photoDetailFragment_to_photoEditorFragment"
+            app:destination="@id/photoEditorFragment"
+            app:enterAnim="@anim/slide_in_right"
+            app:exitAnim="@anim/slide_out_left"
+            app:popEnterAnim="@anim/slide_in_left"
+            app:popExitAnim="@anim/slide_out_right" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/photoEditorFragment"
+        android:name="com.gxstar.stargallery.ui.editor.PhotoEditorFragment"
+        android:label="Photo Editor">
+        <argument
+            android:name="photo"
+            app:argType="com.gxstar.stargallery.data.model.Photo" />
     </fragment>
 
     <fragment

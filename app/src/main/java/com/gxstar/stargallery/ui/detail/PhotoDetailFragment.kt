@@ -5,7 +5,6 @@ import android.app.Activity
 import android.content.Intent
 import android.content.IntentSender
 import android.content.res.ColorStateList
-import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Outline
 import android.os.Bundle
@@ -46,11 +45,8 @@ import com.gxstar.stargallery.ui.common.ExitAnimationFlashGuard
 import com.gxstar.stargallery.ui.common.GlassStyler
 import com.gxstar.stargallery.ui.detail.display.DetailColorModeController
 import com.gxstar.stargallery.ui.photos.PhotosFragment
-import com.yalantis.ucrop.UCrop
 import dagger.hilt.android.AndroidEntryPoint
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -114,18 +110,6 @@ class PhotoDetailFragment : Fragment() {
     private val favoriteRequestLauncher = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
             viewModel.onFavoriteConfirmed()
-        }
-    }
-
-    private var cropTempFile: java.io.File? = null
-
-    private val cropLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val tempFile = cropTempFile
-        cropTempFile = null
-        if (result.resultCode == Activity.RESULT_OK && tempFile?.exists() == true) {
-            showCropConfirmDialog(tempFile)
-        } else {
-            tempFile?.delete()
         }
     }
 
@@ -442,77 +426,13 @@ class PhotoDetailFragment : Fragment() {
             Toast.makeText(requireContext(), R.string.edit_video_unsupported, Toast.LENGTH_SHORT).show()
             return
         }
-        startCrop(photo)
-    }
-
-    private fun startCrop(photo: com.gxstar.stargallery.data.model.Photo) {
-        val tempFile = java.io.File(requireContext().cacheDir, "crop_${System.currentTimeMillis()}.jpg")
-        cropTempFile = tempFile
-        val options = UCrop.Options().apply {
-            setCompressionFormat(Bitmap.CompressFormat.JPEG)
-            setCompressionQuality(95)
-            setToolbarColor(Color.WHITE)
-            setToolbarWidgetColor(Color.BLACK)
-            setHideBottomControls(false)
-            setFreeStyleCropEnabled(true)
+        if (photo.isGif) {
+            Toast.makeText(requireContext(), R.string.editor_gif_unsupported, Toast.LENGTH_SHORT).show()
+            return
         }
-        UCrop.of(photo.uri, android.net.Uri.fromFile(tempFile))
-            .withOptions(options)
-            .start(requireContext(), cropLauncher)
-    }
-
-    private fun showCropConfirmDialog(tempFile: java.io.File) {
-        com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
-            .setTitle(R.string.edit)
-            .setMessage(R.string.save_crop_confirm)
-            .setPositiveButton(R.string.save) { _, _ ->
-                lifecycleScope.launch(Dispatchers.IO) {
-                    val photo = viewModel.currentPhoto.value
-                    if (photo == null) {
-                        tempFile.delete()
-                        return@launch
-                    }
-                    val opts = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                    android.graphics.BitmapFactory.decodeFile(tempFile.absolutePath, opts)
-                    mediaRepository.copyAllExif(
-                        photo.uri,
-                        android.net.Uri.fromFile(tempFile),
-                        opts.outWidth,
-                        opts.outHeight
-                    )
-                    var destUri: android.net.Uri? = null
-                    var saved = false
-                    try {
-                        destUri = mediaRepository.createImageCopyPlaceholder(photo)
-                        if (destUri != null) {
-                            requireContext().contentResolver.openOutputStream(destUri)?.use { output ->
-                                tempFile.inputStream().use { input -> input.copyTo(output) }
-                            } ?: throw java.io.IOException("openOutputStream returned null")
-                            // finalize 失败会留下 IS_PENDING=1 的幽灵图：本 App 能查到，系统相册看不到
-                            saved = mediaRepository.finalizeImageCopy(destUri)
-                        }
-                    } catch (e: Exception) {
-                        android.util.Log.w("PhotoDetailFragment", "Save cropped image failed", e)
-                    } finally {
-                        if (!saved && destUri != null) {
-                            mediaRepository.deletePlaceholder(destUri)
-                        }
-                        tempFile.delete()
-                    }
-                    withContext(Dispatchers.Main) {
-                        if (saved) {
-                            Toast.makeText(requireContext(), R.string.saved, Toast.LENGTH_SHORT).show()
-                            viewModel.refreshCurrentPhoto()
-                        } else {
-                            Toast.makeText(requireContext(), R.string.save_failed, Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                }
-            }
-            .setNegativeButton(R.string.cancel) { _, _ ->
-                tempFile.delete()
-            }
-            .show()
+        findNavController().navigate(
+            PhotoDetailFragmentDirections.actionPhotoDetailFragmentToPhotoEditorFragment(photo)
+        )
     }
 
     private fun showPopupMenu(view: View) {

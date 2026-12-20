@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>图片编辑页 · 视觉稿 v1</title>
+<style>
+  :root{
+    --ink:#0A0A0C; --ink2:#57575E; --label:#8A8A92;
+    --accent:#007AFF; --accent-deep:#0066CC;
+    --page:#F2F2F5;
+    --canvas:#131316;
+    --panel:#FFFFFF; --panel-sub:#F0F0F3; --line:#E6E6EA;
+    --slider-track:#E6E6EA; --slider-val:#6B6B70;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--page);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Noto Sans CJK SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;}
+  .page{max-width:1040px;margin:0 auto;padding:46px 40px 52px;}
+  .eyebrow{font-size:11.5px;letter-spacing:.16em;color:var(--label);margin:0 0 10px;font-weight:600;}
+  h1{font-size:27px;font-weight:650;letter-spacing:-.5px;margin:0 0 10px;line-height:1.25;}
+  .lede{font-size:13.5px;line-height:1.7;color:var(--ink2);margin:0;max-width:780px;}
+  .tags{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;}
+  .tag{font-size:11.5px;color:#3C3C42;background:#fff;border:1px solid var(--line);border-radius:999px;padding:5px 12px;box-shadow:0 1px 2px rgba(0,0,0,.03);}
+  .tag b{color:var(--accent-deep);font-weight:600;}
+
+  .stage{display:grid;grid-template-columns:repeat(2, 408px);justify-content:center;column-gap:56px;row-gap:40px;margin-top:38px;}
+  .phone-col{display:flex;flex-direction:column;align-items:center;}
+  .phone{width:408px;padding:8px;border-radius:54px;background:#121214;
+    box-shadow:0 28px 60px rgba(0,0,0,.2), inset 0 0 0 1px rgba(255,255,255,.09);}
+  .screen{position:relative;width:392px;height:852px;border-radius:46px;overflow:hidden;background:var(--canvas);isolation:isolate;}
+  .screen::before{content:"";position:absolute;inset:0;background:
+      radial-gradient(120% 70% at 50% 0%, rgba(255,255,255,.055), rgba(255,255,255,0) 60%),
+      radial-gradient(100% 80% at 50% 100%, rgba(0,0,0,.35), rgba(0,0,0,0) 62%);pointer-events:none;z-index:1;}
+
+  /* ---------- 状态栏 ---------- */
+  .statusbar{position:absolute;top:14px;left:26px;right:22px;display:flex;justify-content:space-between;align-items:center;
+    color:#fff;font-size:12.5px;font-weight:600;letter-spacing:.02em;z-index:40;opacity:.94;font-variant-numeric:tabular-nums;}
+  .statusbar .icons{display:flex;align-items:center;gap:5px;}
+  .statusbar svg{display:block;}
+
+  /* ---------- 玻璃控件（对齐详情页配方） ---------- */
+  .glass{position:relative;display:grid;place-items:center;color:#fff;
+    background:rgba(255,255,255,.15);
+    -webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.22), inset 0 1px 0 rgba(255,255,255,.28), 0 6px 18px rgba(0,0,0,.36);}
+  .g-btn{width:46px;height:46px;border-radius:50%;}
+  .g-cap{height:40px;border-radius:20px;padding:0 16px;display:flex;align-items:center;gap:6px;
+    font-size:12.5px;font-weight:500;color:rgba(255,255,255,.94);letter-spacing:.01em;white-space:nowrap;}
+  .g-cap svg{width:16px;height:16px;}
+  .done{height:40px;padding:0 19px;border-radius:20px;background:var(--accent);color:#fff;
+    display:flex;align-items:center;font-size:14.5px;font-weight:600;letter-spacing:.02em;
+    box-shadow:0 6px 16px rgba(10,132,255,.36), inset 0 1px 0 rgba(255,255,255,.22);}
+  .done.disabled{background:rgba(255,255,255,.14);color:rgba(255,255,255,.42);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);}
+  .icon{width:22px;height:22px;display:block;}
+  .icon.sm{width:19px;height:19px;}
+  .icon.xs{width:16px;height:16px;}
+
+  .topbar{position:absolute;top:50px;left:16px;right:16px;display:flex;align-items:center;justify-content:space-between;z-index:30;}
+  .topbar .center-wrap{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);}
+  .topbar .title{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:rgba(255,255,255,.9);
+    font-size:14px;font-weight:600;letter-spacing:.02em;white-space:nowrap;}
+
+  /* ---------- 画布照片 ---------- */
+  .canvas-area{position:absolute;left:0;right:0;top:100px;bottom:var(--panel-h, 380px);display:flex;align-items:center;justify-content:center;padding:0 12px;z-index:5;}
+  .photo{width:100%;max-width:356px;height:auto;display:block;border-radius:2px;box-shadow:0 18px 44px rgba(0,0,0,.55);}
+  .photo.f1{filter:brightness(1.055) contrast(1.06) saturate(1.03);}
+  .photo.f2{filter:brightness(1.045) contrast(1.05) saturate(1.18) sepia(.06) hue-rotate(-4deg);}
+  .photo.f3{filter:brightness(1.06) contrast(1.09) saturate(1.22) sepia(.14) hue-rotate(-8deg);}
+
+  /* ---------- 底部面板 ---------- */
+  .panel{position:absolute;left:0;right:0;bottom:0;z-index:20;background:var(--panel);
+    border-radius:28px 28px 0 0;box-shadow:0 -14px 44px rgba(0,0,0,.34), 0 -1px 0 rgba(255,255,255,.7) inset;
+    display:flex;flex-direction:column;overflow:hidden;}
+  .grabber{width:36px;height:4px;border-radius:2px;background:rgba(0,0,0,.15);margin:8px auto 2px;flex:none;}
+  .p-head{display:flex;align-items:center;justify-content:space-between;padding:4px 14px 2px 20px;flex:none;min-height:40px;}
+  .p-title{font-size:17px;font-weight:650;letter-spacing:-.2px;color:var(--ink);}
+  .p-head .right{display:flex;align-items:center;gap:2px;}
+  .p-head .reset-txt{font-size:12.5px;font-weight:500;color:var(--accent);padding:8px 10px;letter-spacing:.01em;}
+  .p-head .reset-txt.muted{color:#B8B8BE;}
+  .icon-btn{width:34px;height:34px;display:grid;place-items:center;color:#1C1C1E;border-radius:50%;}
+  .icon-btn.dim{color:#C2C2C8;}
+  .icon-btn svg{width:19px;height:19px;display:block;}
+
+  /* 分段控件 */
+  .seg{display:flex;margin:4px 20px 6px;background:var(--panel-sub);border-radius:12px;padding:3px;flex:none;}
+  .seg-item{flex:1;height:31px;border-radius:9px;display:grid;place-items:center;font-size:13px;font-weight:600;color:#6B6B70;letter-spacing:.02em;}
+  .seg-item.on{background:#fff;color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.13), 0 0 0 .5px rgba(0,0,0,.04);}
+
+  /* 调整列表 + 滑杆 */
+  .rows{display:flex;flex-direction:column;padding:0 0 2px;flex:none;}
+  .row{display:flex;align-items:center;height:44px;padding:0 20px;gap:10px;}
+  .row .lbl{width:60px;font-size:12.5px;font-weight:500;color:#1C1C1E;letter-spacing:.01em;white-space:nowrap;}
+  .row .val{width:48px;text-align:right;font-size:12.5px;color:var(--slider-val);font-variant-numeric:tabular-nums;white-space:nowrap;}
+  .row .val.on{color:var(--ink);font-weight:600;}
+  .slider{position:relative;flex:1;height:32px;display:flex;align-items:center;}
+  .track{position:absolute;left:0;right:0;height:3px;border-radius:2px;background:var(--slider-track);}
+  .fill{position:absolute;height:3px;border-radius:2px;background:var(--accent);}
+  .slider.pos .fill{left:10px;width:calc((100% - 20px) * var(--p));}
+  .slider.zero .fill{left:calc(10px + (100% - 20px) * .5);width:calc((100% - 20px) * (var(--p) - .5));}
+  .slider.zero.neg .fill{left:calc(10px + (100% - 20px) * var(--p));width:calc((100% - 20px) * (.5 - var(--p)));}
+  .tick{position:absolute;left:calc(10px + (100% - 20px) * .5);top:50%;transform:translate(-50%,-50%);width:1px;height:9px;background:#C7C7CC;border-radius:1px;}
+  .thumb{position:absolute;top:50%;left:calc(10px + (100% - 20px) * var(--p));width:20px;height:20px;border-radius:50%;background:#fff;
+    transform:translate(-50%,-50%);box-shadow:0 1px 5px rgba(0,0,0,.28), 0 0 0 .5px rgba(0,0,0,.07);}
+  .slider.active .thumb{box-shadow:0 2px 9px rgba(0,0,0,.32), 0 0 0 .5px rgba(0,0,0,.07);}
+  .bubble{position:absolute;bottom:28px;left:calc(10px + (100% - 20px) * var(--p));transform:translateX(-50%);
+    background:#1C1C1E;color:#fff;font-size:11px;font-weight:600;padding:3px 8px;border-radius:8px;white-space:nowrap;
+    box-shadow:0 4px 10px rgba(0,0,0,.22);font-variant-numeric:tabular-nums;}
+  .bubble::after{content:"";position:absolute;left:50%;bottom:-3px;width:7px;height:7px;background:#1C1C1E;transform:translateX(-50%) rotate(45deg);border-radius:1px;}
+
+  /* 底部工具 tab */
+  .tools{display:flex;align-items:flex-start;justify-content:space-around;padding:6px 18px 26px;margin-top:auto;flex:none;background:linear-gradient(180deg, rgba(255,255,255,0) 0%, #fff 26%);}
+  .tool{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;padding-top:6px;color:#8E8E93;font-size:10.5px;font-weight:500;letter-spacing:.02em;}
+  .tool svg{width:23px;height:23px;display:block;}
+  .tool.on{color:var(--accent);font-weight:600;}
+
+  /* ---------- LUT 面板 ---------- */
+  .subrow{display:flex;align-items:center;justify-content:space-between;padding:0 20px 4px;flex:none;}
+  .subrow .count{font-size:11.5px;color:var(--label);letter-spacing:.02em;}
+  .subrow .import{font-size:12.5px;font-weight:600;color:var(--accent);display:flex;align-items:center;gap:3px;}
+  .subrow .import svg{width:14px;height:14px;}
+  .lut-strip{display:flex;gap:10px;padding:8px 20px 6px;overflow:hidden;flex:none;}
+  .lut{width:68px;flex:none;display:flex;flex-direction:column;align-items:center;gap:6px;}
+  .lut .thumb-sq{position:relative;width:68px;height:68px;border-radius:15px;overflow:hidden;background:#ddd;
+    box-shadow:0 1px 3px rgba(0,0,0,.12), 0 0 0 .5px rgba(0,0,0,.06);}
+  .lut .thumb-sq img{width:100%;height:100%;object-fit:cover;display:block;}
+  .lut .thumb-sq .ov{position:absolute;inset:0;mix-blend-mode:soft-light;pointer-events:none;}
+  .lut .name{font-size:11px;color:#6B6B70;white-space:nowrap;letter-spacing:.01em;}
+  .lut.on .name{color:var(--ink);font-weight:600;}
+  .lut.on .thumb-sq{box-shadow:0 0 0 2px var(--accent), 0 0 0 4px #fff inset, 0 4px 10px rgba(0,122,255,.25);}
+  .lut.on .thumb-sq::after{content:"";position:absolute;right:4px;bottom:4px;width:18px;height:18px;border-radius:50%;
+    background:var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/11px 11px no-repeat;
+    box-shadow:0 0 0 2px #fff;}
+  .lut-sel{display:flex;align-items:baseline;justify-content:space-between;padding:4px 20px 0;flex:none;}
+  .lut-sel .nm{font-size:13.5px;font-weight:600;color:var(--ink);}
+  .lut-sel .nm small{font-size:11px;font-weight:500;color:var(--label);margin-left:6px;letter-spacing:.01em;}
+  .lut-sel .pct{font-size:12.5px;color:var(--slider-val);font-variant-numeric:tabular-nums;}
+  .lut-hint{padding:2px 20px 4px;font-size:10.5px;color:#A6A6AD;letter-spacing:.01em;flex:none;}
+
+  /* ---------- 裁剪模式 ---------- */
+  .crop-area{position:absolute;left:0;right:0;top:100px;bottom:var(--panel-h, 188px);display:flex;align-items:center;justify-content:center;z-index:5;}
+  .crop-frame{position:relative;width:366px;height:244px;flex:none;}
+  .crop-frame>img{width:100%;height:100%;object-fit:cover;display:block;border-radius:2px;filter:brightness(1.03) contrast(1.04) saturate(1.05);}
+  .crop-box{position:absolute;left:33px;top:9.5px;width:300px;height:225px;border:1.5px solid rgba(255,255,255,.95);
+    box-shadow:0 0 0 1400px rgba(9,9,11,.66), 0 2px 10px rgba(0,0,0,.3);}
+  .crop-box .gl{position:absolute;background:rgba(255,255,255,.36);}
+  .crop-box .v1{left:33.33%;top:0;bottom:0;width:1px;}
+  .crop-box .v2{left:66.66%;top:0;bottom:0;width:1px;}
+  .crop-box .h1{top:33.33%;left:0;right:0;height:1px;}
+  .crop-box .h2{top:66.66%;left:0;right:0;height:1px;}
+  .corner{position:absolute;width:22px;height:22px;border:0 solid #fff;filter:drop-shadow(0 1px 3px rgba(0,0,0,.45));}
+  .corner.tl{left:-2px;top:-2px;border-left-width:4px;border-top-width:4px;border-top-left-radius:3px;}
+  .corner.tr{right:-2px;top:-2px;border-right-width:4px;border-top-width:4px;border-top-right-radius:3px;}
+  .corner.bl{left:-2px;bottom:-2px;border-left-width:4px;border-bottom-width:4px;border-bottom-left-radius:3px;}
+  .corner.br{right:-2px;bottom:-2px;border-right-width:4px;border-bottom-width:4px;border-bottom-right-radius:3px;}
+  .edge{position:absolute;background:#fff;border-radius:3px;box-shadow:0 1px 3px rgba(0,0,0,.4);}
+  .edge.top{top:-3px;left:50%;width:24px;height:5px;transform:translateX(-50%);}
+  .edge.bottom{bottom:-3px;left:50%;width:24px;height:5px;transform:translateX(-50%);}
+  .edge.left{left:-3px;top:50%;height:24px;width:5px;transform:translateY(-50%);}
+  .edge.right{right:-3px;top:50%;height:24px;width:5px;transform:translateY(-50%);}
+
+  .chips{display:flex;gap:8px;padding:8px 20px 4px;overflow:hidden;flex:none;margin-top:2px;}
+  .chip{flex:none;height:32px;padding:0 14px;border-radius:16px;background:var(--panel-sub);color:#3C3C42;
+    display:grid;place-items:center;font-size:12.5px;font-weight:500;letter-spacing:.01em;white-space:nowrap;}
+  .chip.on{background:var(--accent);color:#fff;font-weight:600;box-shadow:0 3px 10px rgba(0,122,255,.3);}
+  .crop-tools{display:flex;align-items:flex-start;justify-content:space-around;padding:8px 14px 24px;flex:none;}
+  .ctool{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;color:#3C3C42;font-size:10.5px;font-weight:500;letter-spacing:.01em;padding-top:4px;}
+  .ctool svg{width:22px;height:22px;display:block;}
+  .ctool .sub{font-size:9px;color:#A6A6AD;letter-spacing:.02em;margin-top:-2px;}
+
+  .home-ind{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:124px;height:4.5px;border-radius:3px;background:rgba(0,0,0,.28);z-index:45;}
+
+  /* ---------- 说明 ---------- */
+  .cap{width:408px;display:flex;gap:12px;margin-top:14px;padding:0 8px;}
+  .cap .no{font-size:11px;font-weight:650;color:var(--accent);letter-spacing:.06em;margin-top:3px;font-variant-numeric:tabular-nums;}
+  .cap b{display:block;font-size:14px;font-weight:650;letter-spacing:-.1px;color:var(--ink);margin-bottom:3px;}
+  .cap p{margin:0;font-size:11.5px;line-height:1.6;color:#6B6B70;}
+  .foot{margin-top:42px;padding-top:18px;border-top:1px solid #E4E4EA;display:flex;flex-wrap:wrap;gap:8px 22px;
+    font-size:11.5px;line-height:1.6;color:#7A7A82;}
+  .foot b{color:#3C3C42;font-weight:600;}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-compare" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 9h10a6 6 0 0 1 0 12h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 9H10a6 6 0 0 0 0 12h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.8-6.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M3 4.5v5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-crop" viewBox="0 0 24 24"><path d="M6.5 2.5v13a2 2 0 0 0 2 2h13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M17.5 21.5v-13a2 2 0 0 0-2-2h-13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M5 21v-6M5 11V3M12 21v-9M12 8V3M19 21v-4M19 13V3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M2.5 13.5h5M9.5 10.5h5M16.5 15.5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-lut" viewBox="0 0 24 24"><path d="M12 2.8L3 7.4l9 4.6 9-4.6-9-4.6z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M3 12.2l9 4.6 9-4.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 16.8l9 4.6 9-4.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M20.5 12a8.5 8.5 0 1 1-8.5-8.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M16.5 1.6l4.4 2.2-2.3 4.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-fliph" viewBox="0 0 24 24"><path d="M12 3v18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-dasharray="2 3"/><path d="M8 6H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 6h2a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-flipv" viewBox="0 0 24 24"><path d="M3 12h18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-dasharray="2 3"/><path d="M6 8V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 16v2a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+  </defs>
+</svg>
+
+<div class="page">
+  <p class="eyebrow">STARGALLERY · PHOTO EDITOR · 视觉稿 v1</p>
+  <h1>一个页面，三件事：裁切旋转、明度色彩、套 LUT</h1>
+  <p class="lede">深色中性画布让照片成为唯一主角；顶栏沿用详情页的液态玻璃圆钮与胶囊；底部面板跟随应用主题（日间白面 / 夜间深面）。所有滑杆以中心零点为基准向两侧填充，取消 UCrop 的借用皮肤，编辑页不再是"借来的另一个 App"。</p>
+  <div class="tags">
+    <span class="tag"><b>画布</b> 中性深灰 #131316</span>
+    <span class="tag"><b>顶栏</b> 玻璃圆钮 46dp + 胶囊</span>
+    <span class="tag"><b>面板</b> 28dp 圆角 · 跟随主题</span>
+    <span class="tag"><b>强调色</b> @color/accent #007AFF</span>
+    <span class="tag"><b>预览</b> AGSL 实时 · 所见即所得</span>
+  </div>
+
+  <div class="stage">
+
+    <!-- ================= 01 调整 · 明度 ================= -->
+    <div class="phone-col">
+      <div class="phone">
+        <div class="screen" style="--panel-h:430px">
+          <div class="statusbar">
+            <span>9:41</span>
+            <span class="icons">
+              <svg width="17" height="12" viewBox="0 0 17 12" fill="currentColor"><rect x="0" y="7.5" width="3" height="4.5" rx="1"/><rect x="4.6" y="5" width="3" height="7" rx="1"/><rect x="9.2" y="2.5" width="3" height="9.5" rx="1"/><rect x="13.8" y="0" width="3" height="12" rx="1"/></svg>
+              <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 4.2a9.2 9.2 0 0 1 13 0"/><path d="M4 6.7a5.8 5.8 0 0 1 8 0"/><circle cx="8" cy="10" r="1.1" fill="currentColor" stroke="none"/></svg>
+              <svg width="25" height="12" viewBox="0 0 25 12" fill="none"><rect x=".8" y="1" width="21" height="10" rx="3" stroke="currentColor" stroke-opacity=".45" stroke-width="1.2"/><rect x="2.4" y="2.6" width="15" height="6.8" rx="1.6" fill="currentColor"/><path d="M23.2 4v4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-opacity=".55"/></svg>
+            </span>
+          </div>
+
+          <div class="topbar">
+            <div class="glass g-btn"><svg class="icon"><use href="#i-close"/></svg></div>
+            <div class="center-wrap"><div class="glass g-cap"><svg><use href="#i-compare"/></svg>按住对比</div></div>
+            <div class="done">完成</div>
+          </div>
+
+          <div class="canvas-area">
+            <img class="photo f1" src="assets/sample_photo.png" alt="">
+          </div>
+
+          <div class="panel">
+            <div class="grabber"></div>
+            <div class="p-head">
+              <div class="p-title">调整</div>
+              <div class="right">
+                <span class="reset-txt">重置</span>
+                <div class="icon-btn"><svg><use href="#i-undo"/></svg></div>
+                <div class="icon-btn dim"><svg><use href="#i-redo"/></svg></div>
+              </div>
+            </div>
+            <div class="seg">
+              <div class="seg-item on">明度</div>
+              <div class="seg-item">色彩</div>
+            </div>
+            <div class="rows">
+              <div class="row"><span class="lbl">曝光</span>
+                <div class="slider zero" style="--p:.60"><span class="track"></span><span class="fill"></span><span class="tick"></span><span class="thumb"></span></div>
+                <span class="val on">+0.4</span></div>
+              <div class="row"><span class="lbl">对比度</span>
+                <div class="slider zero" style="--p:.56"><span class="track"></span><span class="fill"></span><span class="tick"></span><span class="thumb"></span></div>
+                <span class="val">+12</span></div>
+              <div class="row"><span class="lbl">高光</span>
+                <div class="slider zero neg active" style="--p:.325"><span class="track"></span><span class="fill"></span><span class="tick"></span><span class="bubble">-35</span><span class="thumb"></span></div>
+                <span class="val on">-35</span></div>
+              <div class="row"><span class="lbl">阴影</span>
+                <div class="slider zero" style="--p:.60"><span class="track"></span><span class="fill"></span><span class="tick"></span><span class="thumb"></span></div>
+                <span class="val">+20</span></div>
+              <div class="row"><span class="lbl">白色</span>
+                <div class="slider zero" style="--p:.525"><span class="track"></span><span class="fill"></span><span class="tick"></span><span class="thumb"></span></div>
+                <span class="val">+5</span></div>
+              <div class="row"><span class="lbl">黑色</span>
+                <div class="slider zero neg" style="--p:.46"><span class="track"></span><span class="fill"></span><span class="tick"></span><span class="thumb"></span></div>
+                <span class="val">-8</span></div>
+            </div>
+            <div class="tools">
+              <div class="tool"><svg><use href="#i-crop"/></svg><span>裁剪</span></div>
+              <div class="tool on"><svg><use href="#i-sliders"/></svg><span>调整</span></div>
+              <div class="tool"><svg><use href="#i-lut"/></svg><span>LUT</span></div>
+            </div>
+          </div>
+          <div class="home-ind"></div>
+        </div>
+      </div>
+      <div class="cap">
+        <span class="no">01</span>
+        <div><b>调整 · 明度</b><p>曝光（EV）/ 对比度 / 高光 / 阴影 / 白色 / 黑色。滑杆以中心零点向当前方向填充，拖动时显示数值气泡，双击归零；面板高度不遮画布。</p></div>
+      </div>
+    </div>
+
+    <!-- ================= 02 调整 · 色彩 ================= -->
+    <div class="phone-col">
+      <div class="phone">
+        <div class="screen" style="--panel-h:348px">
+          <div class="statusbar">
+            <span>9:41</span>
+            <span class="icons">
+              <svg width="17" height="12" viewBox="0 0 17 12" fill="currentColor"><rect x="0" y="7.5" width="3" height="4.5" rx="1"/><rect x="4.6" y="5" width="3" height="7" rx="1"/><rect x="9.2" y="2.5" width="3" height="9.5" rx="1"/><rect x="13.8" y="0" width="3" height="12" rx="1"/></svg>
+              <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 4.2a9.2 9.2 0 0 1 13 0"/><path d="M4 6.7a5.8 5.8 0 0 1 8 0"/><circle cx="8" cy="10" r="1.1" fill="currentColor" stroke="none"/></svg>
+              <svg width="25" height="12" viewBox="0 0 25 12" fill="none"><rect x=".8" y="1" width="21" height="10" rx="3" stroke="currentColor" stroke-opacity=".45" stroke-width="1.2"/><rect x="2.4" y="2.6" width="15" height="6.8" rx="1.6" fill="currentColor"/><path d="M23.2 4v4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-opacity=".55"/></svg>
+            </span>
+          </div>
+
+          <div class="topbar">
+            <div class="glass g-btn"><svg class="icon"><use href="#i-close"/></svg></div>
+            <div class="center-wrap"><div class="glass g-cap"><svg><use href="#i-compare"/></svg>按住对比</div></div>
+            <div class="done">完成</div>
+          </div>
+
+          <div class="canvas-area">
+            <img class="photo f2" src="assets/sample_photo.png" alt="">
+          </div>
+
+          <div class="panel">
+            <div class="grabber"></div>
+            <div class="p-head">
+              <div class="p-title">调整</div>
+              <div class="right">
+                <span class="reset-txt">重置</span>
+                <div class="icon-btn"><svg><use href="#i-undo"/></svg></div>
+                <div class="icon-btn"><svg><use href="#i-redo"/></svg></div>
+              </div>
+            </div>
+            <div class="seg">
+              <div class="seg-item">明度</div>
+              <div class="seg-item on">色彩</div>
+            </div>
+            <div class="rows">
+              <div class="row"><span class="lbl">饱和度</span>
+                <div class="slider zero" style="--p:.59"><span class="track"></span><span class="fill"></span><span class="tick"></span><span class="thumb"></span></div>
+                <span class="val on">+18</span></div>
+              <div class="row"><span class="lbl">自然饱和度</span>
+                <div class="slider zero" style="--p:.62"><span class="track"></span><span class="fill"></span><span class="tick"></span><span class="thumb"></span></div>
+                <span class="val">+24</span></div>
+              <div class="row"><span class="lbl">色温</span>
+                <div class="slider zero" style="--p:.56"><span class="track"></span><span class="fill"></span><span class="tick"></span><span class="thumb"></span></div>
+                <span class="val">+12</span></div>
+              <div class="row"><span class="lbl">色调</span>
+                <div class="slider zero neg" style="--p:.47"><span class="track"></span><span class="fill"></span><span class="tick"></span><span class="thumb"></span></div>
+                <span class="val">-6</span></div>
+            </div>
+            <div class="tools">
+              <div class="tool"><svg><use href="#i-crop"/></svg><span>裁剪</span></div>
+              <div class="tool on"><svg><use href="#i-sliders"/></svg><span>调整</span></div>
+              <div class="tool"><svg><use href="#i-lut"/></svg><span>LUT</span></div>
+            </div>
+          </div>
+          <div class="home-ind"></div>
+        </div>
+      </div>
+      <div class="cap">
+        <span class="no">02</span>
+        <div><b>调整 · 色彩</b><p>饱和度 / 自然饱和度 / 色温 / 色调。色温与白平衡在线性域计算，自然饱和度只对低饱和像素加权，肤色不易过饱和。</p></div>
+      </div>
+    </div>
+
+    <!-- ================= 03 LUT ================= -->
+    <div class="phone-col">
+      <div class="phone">
+        <div class="screen" style="--panel-h:346px">
+          <div class="statusbar">
+            <span>9:41</span>
+            <span class="icons">
+              <svg width="17" height="12" viewBox="0 0 17 12" fill="currentColor"><rect x="0" y="7.5" width="3" height="4.5" rx="1"/><rect x="4.6" y="5" width="3" height="7" rx="1"/><rect x="9.2" y="2.5" width="3" height="9.5" rx="1"/><rect x="13.8" y="0" width="3" height="12" rx="1"/></svg>
+              <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 4.2a9.2 9.2 0 0 1 13 0"/><path d="M4 6.7a5.8 5.8 0 0 1 8 0"/><circle cx="8" cy="10" r="1.1" fill="currentColor" stroke="none"/></svg>
+              <svg width="25" height="12" viewBox="0 0 25 12" fill="none"><rect x=".8" y="1" width="21" height="10" rx="3" stroke="currentColor" stroke-opacity=".45" stroke-width="1.2"/><rect x="2.4" y="2.6" width="15" height="6.8" rx="1.6" fill="currentColor"/><path d="M23.2 4v4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-opacity=".55"/></svg>
+            </span>
+          </div>
+
+          <div class="topbar">
+            <div class="glass g-btn"><svg class="icon"><use href="#i-close"/></svg></div>
+            <div class="center-wrap"><div class="glass g-cap"><svg><use href="#i-compare"/></svg>按住对比</div></div>
+            <div class="done">完成</div>
+          </div>
+
+          <div class="canvas-area">
+            <img class="photo f3" src="assets/sample_photo.png" alt="">
+          </div>
+
+          <div class="panel">
+            <div class="grabber"></div>
+            <div class="p-head">
+              <div class="p-title">LUT</div>
+              <div class="right">
+                <span class="reset-txt">重置</span>
+                <div class="icon-btn"><svg><use href="#i-undo"/></svg></div>
+                <div class="icon-btn dim"><svg><use href="#i-redo"/></svg></div>
+              </div>
+            </div>
+            <div class="subrow">
+              <span class="count">内置 7 款 · 我的 0</span>
+              <span class="import"><svg><use href="#i-plus"/></svg>导入 .cube</span>
+            </div>
+            <div class="lut-strip">
+              <div class="lut">
+                <div class="thumb-sq"><img src="assets/sample_photo.png" alt=""></div>
+                <span class="name">无</span>
+              </div>
+              <div class="lut on">
+                <div class="thumb-sq">
+                  <img style="filter:brightness(1.05) contrast(1.08) saturate(1.25) sepia(.16) hue-rotate(-8deg)" src="assets/sample_photo.png" alt="">
+                </div>
+                <span class="name">秋日暖阳</span>
+              </div>
+              <div class="lut">
+                <div class="thumb-sq">
+                  <img style="filter:brightness(1.0) contrast(1.16) saturate(1.18) hue-rotate(-14deg)" src="assets/sample_photo.png" alt="">
+                  <span class="ov" style="background:linear-gradient(155deg, rgba(0,96,150,.55), rgba(255,142,48,.45));"></span>
+                </div>
+                <span class="name">青橙</span>
+              </div>
+              <div class="lut">
+                <div class="thumb-sq"><img style="filter:sepia(.34) saturate(.86) contrast(.94) brightness(1.05)" src="assets/sample_photo.png" alt=""></div>
+                <span class="name">复古胶片</span>
+              </div>
+              <div class="lut">
+                <div class="thumb-sq">
+                  <img style="filter:brightness(1.05) contrast(1.05) saturate(.84) hue-rotate(8deg)" src="assets/sample_photo.png" alt="">
+                  <span class="ov" style="background:linear-gradient(160deg, rgba(60,120,180,.4), rgba(140,180,220,.28));"></span>
+                </div>
+                <span class="name">清冷</span>
+              </div>
+              <div class="lut">
+                <div class="thumb-sq"><img style="filter:grayscale(1) contrast(1.16) brightness(1.02)" src="assets/sample_photo.png" alt=""></div>
+                <span class="name">黑白</span>
+              </div>
+            </div>
+            <div class="lut-sel">
+              <span class="nm">秋日暖阳<small>内置</small></span>
+              <span class="pct">强度 72%</span>
+            </div>
+            <div class="row" style="height:42px;padding-top:2px"><span class="lbl" style="width:34px">强度</span>
+              <div class="slider pos" style="--p:.72"><span class="track"></span><span class="fill"></span><span class="thumb"></span></div>
+              <span class="val" style="width:0"></span></div>
+            <div class="lut-hint">长按自定义 LUT 可删除 · .cube 解析后存本地，重启仍在</div>
+            <div class="tools">
+              <div class="tool"><svg><use href="#i-crop"/></svg><span>裁剪</span></div>
+              <div class="tool"><svg><use href="#i-sliders"/></svg><span>调整</span></div>
+              <div class="tool on"><svg><use href="#i-lut"/></svg><span>LUT</span></div>
+            </div>
+          </div>
+          <div class="home-ind"></div>
+        </div>
+      </div>
+      <div class="cap">
+        <span class="no">03</span>
+        <div><b>LUT</b><p>横向缩略图条：无 / 内置 7 款 / 我的导入。选中显示名称与强度滑杆；右上「导入 .cube」（SAF，不挑 MIME），自定义 LUT 长按删除。</p></div>
+      </div>
+    </div>
+
+    <!-- ================= 04 裁剪 ================= -->
+    <div class="phone-col">
+      <div class="phone">
+        <div class="screen" style="--panel-h:190px">
+          <div class="statusbar">
+            <span>9:41</span>
+            <span class="icons">
+              <svg width="17" height="12" viewBox="0 0 17 12" fill="currentColor"><rect x="0" y="7.5" width="3" height="4.5" rx="1"/><rect x="4.6" y="5" width="3" height="7" rx="1"/><rect x="9.2" y="2.5" width="3" height="9.5" rx="1"/><rect x="13.8" y="0" width="3" height="12" rx="1"/></svg>
+              <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 4.2a9.2 9.2 0 0 1 13 0"/><path d="M4 6.7a5.8 5.8 0 0 1 8 0"/><circle cx="8" cy="10" r="1.1" fill="currentColor" stroke="none"/></svg>
+              <svg width="25" height="12" viewBox="0 0 25 12" fill="none"><rect x=".8" y="1" width="21" height="10" rx="3" stroke="currentColor" stroke-opacity=".45" stroke-width="1.2"/><rect x="2.4" y="2.6" width="15" height="6.8" rx="1.6" fill="currentColor"/><path d="M23.2 4v4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-opacity=".55"/></svg>
+            </span>
+          </div>
+
+          <div class="topbar">
+            <div class="glass g-cap" style="padding:0 18px">取消</div>
+            <div class="title">裁剪与旋转</div>
+            <div class="done" style="height:40px;padding:0 16px;font-size:13.5px">完成裁剪</div>
+          </div>
+
+          <div class="crop-area">
+            <div class="crop-frame">
+              <img src="assets/sample_photo.png" alt="">
+              <div class="crop-box">
+                <span class="gl v1"></span><span class="gl v2"></span><span class="gl h1"></span><span class="gl h2"></span>
+                <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+                <span class="edge top"></span><span class="edge bottom"></span><span class="edge left"></span><span class="edge right"></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="grabber"></div>
+            <div class="chips">
+              <span class="chip">自由</span>
+              <span class="chip">原始</span>
+              <span class="chip">1:1</span>
+              <span class="chip on">4:3</span>
+              <span class="chip">3:4</span>
+              <span class="chip">16:9</span>
+              <span class="chip">9:16</span>
+            </div>
+            <div class="crop-tools">
+              <div class="ctool"><svg><use href="#i-rotate"/></svg><span>旋转</span><span class="sub">90°</span></div>
+              <div class="ctool"><svg><use href="#i-fliph"/></svg><span>水平翻转</span></div>
+              <div class="ctool"><svg><use href="#i-flipv"/></svg><span>垂直翻转</span></div>
+              <div class="ctool"><svg><use href="#i-reset"/></svg><span>重置</span></div>
+            </div>
+          </div>
+          <div class="home-ind"></div>
+        </div>
+      </div>
+      <div class="cap">
+        <span class="no">04</span>
+        <div><b>裁剪与旋转</b><p>框外压暗 + 3×3 九宫格 + 四角/四边手柄；比例条在底部面板，旋转 90° 步进与水平/垂直翻转同排；「取消」回到进入前，「完成裁剪」提交几何变换。</p></div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="foot">
+    <span><b>顶栏玻璃</b> 沿用详情页配方：46dp 圆钮 / 25% 白 tint / 6dp elevation / 水波纹 ripple_circle</span>
+    <span><b>面板</b> 顶部 28dp 圆角；日间 #FFFFFF，夜间自动切深色 surface</span>
+    <span><b>滑杆</b> 轨道 3dp · 滑块 20dp · 行高 44dp（满足触控目标）· 数值等宽数字</span>
+    <span><b>无障碍</b> 滑杆暴露 RangeInfo + 名称/数值朗读，按钮 44dp 以上</span>
+    <span><b>样式说明</b> 照片滤镜为 CSS 近似示意，实际由 AGSL 线性域管线实时渲染</span>
+  </div>
+</div>
+
+<script>
+  // 让画布区的底边精确贴齐面板顶边（按实际内容高度，避免手填尺寸偏差）
+  document.querySelectorAll('.screen').forEach(function (screen) {
+    var panel = screen.querySelector('.panel');
+    if (!panel) return;
+    var set = function () {
+      screen.style.setProperty('--panel-h', panel.offsetHeight + 'px');
+    };
+    set();
+    window.addEventListener('load', set);
+  });
+</script>
+</body>
+</html>

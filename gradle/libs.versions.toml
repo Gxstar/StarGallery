@@ -75,8 +75,6 @@ biometric = "1.1.0"
 # 快速滚动
 fastscroll = "1.3.0"
 
-# 图片编辑
-ucrop = "2.2.11"
 
 # JXL / AVIF 解码
 # jxl-coder-glide 2.6.1：运行时依赖 Glide 5.0.7，已随 glide 一并升级。
@@ -151,8 +149,6 @@ jxl-coder-glide = { group = "io.github.awxkee", name = "jxl-coder-glide", versio
 avif-coder = { group = "io.github.awxkee", name = "avif-coder", version.ref = "avifCoder" }
 avif-coder-glide = { group = "io.github.awxkee", name = "avif-coder-glide", version.ref = "avifCoder" }
 
-# 图片编辑
-ucrop = { group = "com.github.yalantis", name = "ucrop", version.ref = "ucrop" }
 
 # Liquid Glass（真实 SDF 折射 / 色散 / 重力高光；LiquidGlassView 为 FrameLayout 子类）
 liquidglass = { group = "com.github.QWEA0", name = "liquidglass", version.ref = "liquidGlass" }

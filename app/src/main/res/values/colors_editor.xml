@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 编辑页：画布恒为深色中性灰，面板/胶囊跟随主题 -->
+    <color name="editor_canvas">#FF131316</color>
+    <color name="editor_panel_bg">#FFFFFFFF</color>
+    <color name="editor_track_inactive">#FFE5E5EA</color>
+    <color name="editor_slider_tick">#FFC7C7CC</color>
+    <color name="editor_segment_bg">#FFF2F2F7</color>
+    <color name="editor_segment_selected">#FFFFFFFF</color>
+    <color name="editor_chip_bg">#FFF2F2F7</color>
+    <color name="editor_text_secondary">#FF8E8E93</color>
+    <color name="editor_divider">#FFE5E5EA</color>
+    <color name="editor_lut_tile_bg">#FFF2F2F7</color>
+    <color name="editor_lut_dash">#FFC7C7CC</color>
+    <color name="editor_error_text">#FFEBEBF0</color>
+    <color name="editor_panel_grabber">#FFD1D1D6</color>
+    <color name="editor_progress_bg">#66000000</color>
+</resources>

@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="editor_title">Edit</string>
+    <string name="editor_done">Done</string>
+    <string name="editor_done_crop">Done</string>
+    <string name="editor_cancel_crop">Cancel</string>
+    <string name="editor_compare_hold">Hold to compare</string>
+    <string name="editor_compare_cd">Hold to view original</string>
+    <string name="editor_preview_cd">Photo preview</string>
+    <string name="editor_crop_title">Crop &amp; Rotate</string>
+
+    <string name="editor_tool_crop">Crop</string>
+    <string name="editor_tool_adjust">Adjust</string>
+    <string name="editor_tool_lut">LUT</string>
+    <string name="editor_tab_tone">Light</string>
+    <string name="editor_tab_color">Color</string>
+
+    <string name="editor_reset">Reset</string>
+    <string name="editor_undo">Undo</string>
+    <string name="editor_redo">Redo</string>
+    <string name="editor_loading">Loading…</string>
+    <string name="editor_load_failed">Can\'t open this photo</string>
+    <string name="editor_saving">Saving…</string>
+    <string name="editor_save_progress">Saving %1$d%%</string>
+    <string name="editor_save_cancelled">Save cancelled</string>
+
+    <string name="editor_exit_confirm_title">Discard changes?</string>
+    <string name="editor_exit_confirm_message">Your edits won\'t be saved.</string>
+    <string name="editor_exit_confirm_positive">Discard</string>
+    <string name="editor_keep_editing">Keep editing</string>
+    <string name="editor_gif_unsupported">GIF editing is not supported</string>
+
+    <string name="editor_param_exposure">Exposure</string>
+    <string name="editor_param_contrast">Contrast</string>
+    <string name="editor_param_highlights">Highlights</string>
+    <string name="editor_param_shadows">Shadows</string>
+    <string name="editor_param_whites">Whites</string>
+    <string name="editor_param_blacks">Blacks</string>
+    <string name="editor_param_saturation">Saturation</string>
+    <string name="editor_param_vibrance">Vibrance</string>
+    <string name="editor_param_temperature">Warmth</string>
+    <string name="editor_param_tint">Tint</string>
+    <string name="editor_exposure_value">%1$s EV</string>
+
+    <string name="editor_lut_none">None</string>
+    <string name="editor_lut_import">Import .cube</string>
+    <string name="editor_lut_import_short">Import</string>
+    <string name="editor_lut_count">%1$d built-in · %2$d mine</string>
+    <string name="editor_lut_strength">Strength</string>
+    <string name="editor_lut_strength_value">%1$d%%</string>
+    <string name="editor_lut_imported">Imported “%1$s”</string>
+    <string name="editor_lut_import_failed">Import failed: not a valid .cube file</string>
+    <string name="editor_lut_deleted">Deleted “%1$s”</string>
+    <string name="editor_lut_delete_title">Delete this LUT?</string>
+    <string name="editor_lut_delete_message">Only the custom LUT is removed. Photos are untouched.</string>
+    <string name="editor_lut_delete_positive">Delete</string>
+    <string name="editor_lut_autumn_warm">Autumn Glow</string>
+    <string name="editor_lut_teal_orange">Teal Orange</string>
+    <string name="editor_lut_vintage_film">Vintage Film</string>
+    <string name="editor_lut_cool_clear">Cool Clear</string>
+    <string name="editor_lut_mono">Mono</string>
+    <string name="editor_lut_cream">Cream</string>
+    <string name="editor_lut_morandi">Morandi</string>
+
+    <string name="editor_crop_free">Free</string>
+    <string name="editor_crop_original">Original</string>
+    <string name="editor_crop_ratio_1_1">1:1</string>
+    <string name="editor_crop_ratio_4_3">4:3</string>
+    <string name="editor_crop_ratio_3_4">3:4</string>
+    <string name="editor_crop_ratio_16_9">16:9</string>
+    <string name="editor_crop_ratio_9_16">9:16</string>
+    <string name="editor_crop_rotate">Rotate 90°</string>
+    <string name="editor_crop_flip_h">Flip H</string>
+    <string name="editor_crop_flip_v">Flip V</string>
+    <string name="editor_crop_reset">Reset</string>
+
+    <string name="editor_crop_cd">Crop frame</string>
+</resources>

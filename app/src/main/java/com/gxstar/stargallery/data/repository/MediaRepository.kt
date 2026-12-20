@@ -549,7 +549,7 @@ class MediaRepository @Inject constructor(
 
     /**
      * 创建空的 MediaStore 条目（IS_PENDING=1），返回 Uri 供外部写入。
-     * 用于 uCrop 直接输出裁剪结果到 MediaStore，避免临时文件。
+     * 供图片编辑结果直接写入 MediaStore（IS_PENDING 占位），避免临时文件。
      */
     suspend fun createImageCopyPlaceholder(photo: Photo): Uri? = withContext(Dispatchers.IO) {
         try {
