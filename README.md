@@ -148,6 +148,7 @@ MediaStore → 扫描 → Room DB → Flow → ViewModel 过滤/排序/分组 �
 
 ### 签名与自动发布（GitHub Actions）
 
+- **版本号自动推导（git 标签驱动）**：在目标提交上打 `v1.2` / `v1.2.3` 标签并推送 → `versionName` 取标签去掉 `v`；未打标签的提交为 `<最近标签>-dev.<距标签提交数>`（如 `1.0-dev.61`）；`versionCode` 恒取仓库提交总数，每次提交自动 +1。无需再手改 `app/build.gradle.kts`
 - 推送 `main`：自动跑单测 + 构建 APK，并更新 `latest-debug` 预发布（手机可直接下载安装）
 - 推送 `v*` 标签（如 `git tag v1.2 && git push origin v1.2`）：创建正式 GitHub Release，附带 APK 与 `SHA256SUMS.txt`
 - 本地 release 构建：在仓库根目录放 `keystore.properties`（已忽略，不入库），四行：

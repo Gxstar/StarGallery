@@ -10,6 +10,45 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
+// ---------- 版本号自动推导（git 标签驱动） ----------
+// 发布：在目标提交上打 `v1.2` / `v1.2.3` 标签并推送 → versionName 取标签去掉 v，正式 Release 以此命名。
+// 开发构建（未打标签）：versionName = "<最近 v 标签>-dev.<距该标签的提交数>"，如 1.0-dev.61。
+// versionCode 统一取仓库提交总数（rev-list --count HEAD），每次提交单调 +1，本地与 CI 一致。
+// 无 git 环境（例如导出源码压缩包）时回退到 1.0 / 1。
+val gitCommitCount: Int = try {
+    val process = ProcessBuilder("git", "rev-list", "--count", "HEAD")
+        .directory(rootProject.projectDir)
+        .redirectErrorStream(true)
+        .start()
+    val output = process.inputStream.bufferedReader().use { it.readText() }.trim()
+    if (process.waitFor() == 0) output.toIntOrNull() ?: 1 else 1
+} catch (_: Exception) {
+    1
+}
+
+val autoVersionName: String = try {
+    val process = ProcessBuilder("git", "describe", "--tags", "--long", "--match", "v[0-9]*")
+        .directory(rootProject.projectDir)
+        .redirectErrorStream(true)
+        .start()
+    val output = process.inputStream.bufferedReader().use { it.readText() }.trim()
+    if (process.waitFor() != 0) {
+        "1.0"
+    } else {
+        // 形如 v1.2-0-g1a2b3c4（标签本身）或 v1.0-61-g1a2b3c4（标签后 61 个提交）
+        val match = Regex("^(v\\d+(?:\\.\\d+)*)-(\\d+)-g[0-9a-f]+$").matchEntire(output)
+        if (match == null) {
+            "1.0"
+        } else {
+            val name = match.groupValues[1].removePrefix("v")
+            val distance = match.groupValues[2].toInt()
+            if (distance == 0) name else "$name-dev.$distance"
+        }
+    }
+} catch (_: Exception) {
+    "1.0"
+}
+
 android {
     namespace = "com.gxstar.stargallery"
     compileSdk = 37
@@ -18,8 +57,8 @@ android {
         applicationId = "com.gxstar.stargallery"
         minSdk = 35
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = gitCommitCount
+        versionName = autoVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
