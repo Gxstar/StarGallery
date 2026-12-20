@@ -146,6 +146,16 @@ MediaStore → 扫描 → Room DB → Flow → ViewModel 过滤/排序/分组 �
 
 （Windows 下把 `./gradlew` 换成 `.\gradlew.bat`）
 
+### 签名与自动发布（GitHub Actions）
+
+- 推送 `main`：自动跑单测 + 构建 APK，并更新 `latest-debug` 预发布（手机可直接下载安装）
+- 推送 `v*` 标签（如 `git tag v1.2 && git push origin v1.2`）：创建正式 GitHub Release，附带 APK 与 `SHA256SUMS.txt`
+- 本地 release 构建：在仓库根目录放 `keystore.properties`（已忽略，不入库），四行：
+  `storeFile=/abs/path/release.jks`、`storePassword=...`、`keyAlias=...`、`keyPassword=...`
+- CI 签名：在仓库 `Settings → Secrets and variables → Actions` 添加 4 个 Secret：
+  `KEYSTORE_BASE64`（`base64 -w0 release.jks`）、`KEYSTORE_PASSWORD`、`KEY_ALIAS`、`KEY_PASSWORD`；
+  未配置时自动跳过 release 构建，只发布 debug 包
+
 ## 开发说明
 
 - **ViewBinding** 替代 findViewById

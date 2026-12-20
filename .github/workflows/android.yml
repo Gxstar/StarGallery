@@ -130,7 +130,7 @@ jobs:
 
       # 推送到 main → 持续更新「latest-debug」预发布，方便手机直接下载最新开发包
       - name: 更新 latest-debug 预发布（main 分支）
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest-debug
