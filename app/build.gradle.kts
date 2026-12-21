@@ -83,6 +83,11 @@ android {
 
     buildTypes {
         release {
+            // 正式包只保留 arm64-v8a：avif-coder / jxl-coder 的 .so 四个 ABI 全打会多出约 58 MiB，
+            // 且 Android 15+ 真机基本都是 64 位；debug 不设过滤，保留 x86_64 供模拟器调试
+            ndk {
+                abiFilters += "arm64-v8a"
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             isDebuggable = false

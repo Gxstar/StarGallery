@@ -146,6 +146,8 @@ MediaStore → 扫描 → Room DB → Flow → ViewModel 过滤/排序/分组 �
 
 （Windows 下把 `./gradlew` 换成 `.\gradlew.bat`）
 
+- **ABI 策略**：release 包仅包含 `arm64-v8a`（约 25 MB），适用于 Android 15+ 的 64 位真机；debug 包保留全部四种 ABI，方便在 x86_64 模拟器上调试
+
 ### 签名与自动发布（GitHub Actions）
 
 - **版本号自动推导（git 标签驱动）**：在目标提交上打 `v1.2` / `v1.2.3` 标签并推送 → `versionName` 取标签去掉 `v`；未打标签的提交为 `<最近标签>-dev.<距标签提交数>`（如 `1.0-dev.61`）；`versionCode` 恒取仓库提交总数，每次提交自动 +1。无需再手改 `app/build.gradle.kts`
