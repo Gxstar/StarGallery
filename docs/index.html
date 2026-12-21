@@ -1,236 +1,763 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>StarGallery — 简洁的 Android 相册</title>
-  <meta name="description" content="StarGallery 是一个现代、注重隐私的 Android 相册应用：液态玻璃界面、EXIF 多维筛选、HDR 检测、7 大品牌照片风格解析、回收站、生物识别隐藏照片，本地优先。">
-  <meta name="theme-color" content="#1B2A3A">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StarGallery — 一款懂摄影师的相册</title>
+<meta name="description" content="StarGallery 是一款为摄影爱好者打造的 Android 本地相册：液态玻璃界面、EXIF 品牌/型号/镜头多维筛选、内置明暗色彩调整与 LUT 滤镜、裁剪旋转、HDR 与 RAW 识别。全部在本地完成，不联网、不上传。">
+<meta name="theme-color" content="#FF8A3D">
+<meta property="og:type" content="website">
+<meta property="og:title" content="StarGallery — 一款懂摄影师的相册">
+<meta property="og:description" content="液态玻璃界面 · EXIF 多维筛选 · 内置专业修图与 LUT · HDR 与 RAW 识别。本地优先，不联网不上传。">
+<meta property="og:image" content="og-cover.png">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth;scroll-padding-top:84px}
+  :root{
+    --ink:#101A2B;
+    --ink-2:#1B2A3A;
+    --muted:#5D6B7E;
+    --line:#E6EBF2;
+    --bg:#FBFCFE;
+    --card:#FFFFFF;
+    --accent:#F2711C;
+    --accent-2:#FF9A3D;
+    --accent-soft:#FFF1E6;
+    --blue:#2F6BFF;
+    --blue-soft:#EAF2FF;
+    --shadow:0 18px 50px -24px rgba(16,26,43,.28);
+  }
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","HarmonyOS Sans SC","MiSans","Microsoft YaHei",sans-serif;
+    color:var(--ink);background:var(--bg);line-height:1.65;
+    -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
+    overflow-x:hidden;
+  }
+  img{max-width:100%;display:block}
+  a{color:inherit;text-decoration:none}
+  .container{max-width:1140px;margin:0 auto;padding:0 24px}
 
-  <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    :root {
-      --ink: #0F1A26;
-      --ink-2: #1B2A3A;
-      --muted: #5A6878;
-      --line: #E5E9EE;
-      --bg: #FFFFFF;
-      --bg-2: #F7F8FA;
-      --accent: #F39237;
-      --accent-soft: #FEF3E2;
-    }
-    html { scroll-behavior: smooth; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Helvetica Neue", sans-serif;
-      color: var(--ink);
-      background: var(--bg);
-      line-height: 1.6;
-      -webkit-font-smoothing: antialiased;
-      -moz-osx-font-smoothing: grayscale;
-    }
-    a { color: inherit; text-decoration: none; }
-    .container { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
-    kbd {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 0.92em;
-      padding: 2px 8px;
-      border: 1px solid var(--line);
-      border-bottom-width: 2px;
-      border-radius: 6px;
-      background: var(--bg-2);
-      color: var(--ink-2);
-      user-select: all;
-    }
+  /* ---------- Header ---------- */
+  .site-header{
+    position:sticky;top:0;z-index:50;
+    background:rgba(251,252,254,.78);
+    backdrop-filter:saturate(180%) blur(18px);
+    -webkit-backdrop-filter:saturate(180%) blur(18px);
+    border-bottom:1px solid rgba(230,235,242,.8);
+  }
+  .site-header .container{display:flex;align-items:center;justify-content:space-between;height:64px;gap:16px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;letter-spacing:-.01em}
+  .brand img{width:32px;height:32px;border-radius:9px;box-shadow:0 4px 10px -4px rgba(255,120,60,.5)}
+  .nav{display:flex;align-items:center;gap:2px}
+  .nav a{color:var(--muted);font-size:14px;font-weight:500;padding:8px 12px;border-radius:10px;transition:color .15s,background .15s}
+  .nav a:hover{color:var(--ink);background:rgba(16,26,43,.05)}
+  .nav .nav-cta{
+    margin-left:8px;color:#fff;background:linear-gradient(135deg,#FF8A3D,#FF5F2E);
+    padding:8px 16px;border-radius:999px;box-shadow:0 8px 18px -8px rgba(255,95,46,.6);
+  }
+  .nav .nav-cta:hover{color:#fff;background:linear-gradient(135deg,#FF9348,#FF6636)}
 
-    /* Header */
-    header {
-      position: sticky; top: 0; z-index: 100;
-      background: rgba(255, 255, 255, 0.85);
-      backdrop-filter: saturate(180%) blur(20px);
-      -webkit-backdrop-filter: saturate(180%) blur(20px);
-      border-bottom: 1px solid var(--line);
-    }
-    header .container { display: flex; align-items: center; justify-content: space-between; height: 64px; }
-    .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 16px; }
-    .brand img { width: 30px; height: 30px; display: block; }
-    nav { display: flex; }
-    nav a { color: var(--muted); font-size: 14px; padding: 6px 12px; border-radius: 6px; transition: color 0.15s; }
-    nav a:hover { color: var(--ink); }
+  /* ---------- Buttons ---------- */
+  .btn{
+    display:inline-flex;align-items:center;gap:8px;padding:13px 22px;border-radius:14px;
+    font-weight:600;font-size:15px;border:1px solid transparent;cursor:pointer;
+    transition:transform .18s ease,box-shadow .18s ease,background .18s ease,border-color .18s;
+    white-space:nowrap;
+  }
+  .btn svg{width:18px;height:18px;flex:none}
+  .btn-primary{
+    color:#fff;background:linear-gradient(135deg,#FF8A3D,#FF5F2E);
+    box-shadow:0 12px 26px -10px rgba(255,95,46,.65);
+  }
+  .btn-primary:hover{transform:translateY(-2px);box-shadow:0 16px 32px -10px rgba(255,95,46,.7)}
+  .btn-ghost{background:#fff;color:var(--ink);border-color:#DDE4ED}
+  .btn-ghost:hover{transform:translateY(-2px);border-color:#AEBACB}
+  .btn-dark-ghost{background:rgba(255,255,255,.06);color:#fff;border-color:rgba(255,255,255,.28)}
+  .btn-dark-ghost:hover{background:rgba(255,255,255,.12)}
 
-    /* Hero */
-    .hero { padding: 112px 0 80px; text-align: center; }
-    .hero .logo { width: 128px; height: 128px; margin: 0 auto 32px; display: block; }
-    .hero h1 { font-size: 52px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.1; margin-bottom: 16px; }
-    .hero .tagline { font-size: 19px; color: var(--muted); max-width: 580px; margin: 0 auto 40px; }
-    .cta-group { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
-    .btn {
-      display: inline-flex; align-items: center; gap: 8px;
-      padding: 12px 22px; border-radius: 10px; font-weight: 500;
-      font-size: 15px; transition: all 0.15s ease;
-      border: 1px solid transparent;
-    }
-    .btn-primary { background: var(--ink-2); color: white; }
-    .btn-primary:hover { background: var(--ink); transform: translateY(-1px); }
-    .btn-ghost { background: transparent; color: var(--ink-2); border-color: var(--line); }
-    .btn-ghost:hover { border-color: var(--ink-2); transform: translateY(-1px); }
-    .btn svg { width: 16px; height: 16px; }
-    .meta { margin-top: 24px; font-size: 13px; color: var(--muted); }
-    .meta span { margin: 0 4px; }
-    .meta span + span::before { content: "·"; margin-right: 12px; }
-    .download-hint {
-      margin-top: 14px; font-size: 13px; color: var(--muted);
-      display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: center;
-    }
-    .download-hint .label { color: var(--muted); }
-    .download-hint .code { color: var(--ink-2); }
+  /* ---------- Hero ---------- */
+  .hero{position:relative;overflow:hidden;padding:76px 0 74px;
+    background:
+      radial-gradient(720px 420px at 88% -8%,rgba(255,154,61,.22),transparent 65%),
+      radial-gradient(620px 420px at -6% 30%,rgba(47,107,255,.10),transparent 62%),
+      linear-gradient(180deg,#FFF9F3 0%,#FBFCFE 78%);
+  }
+  .hero .container{display:grid;grid-template-columns:1.04fr .96fr;gap:36px;align-items:center}
+  .eyebrow{
+    display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;
+    background:#FFF3E9;border:1px solid #FFDDC4;color:#C75F16;font-size:13px;font-weight:600;
+  }
+  .eyebrow .dot{width:7px;height:7px;border-radius:50%;background:#FF6B2E;box-shadow:0 0 0 4px rgba(255,107,46,.18)}
+  .hero h1{font-size:clamp(38px,5vw,58px);line-height:1.1;letter-spacing:-.03em;margin:20px 0 16px;font-weight:800}
+  .hero h1 .grad{
+    background:linear-gradient(115deg,#FF9A3D 0%,#FF5F2E 55%,#FF6B8B 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .hero .lead{font-size:16.5px;color:var(--muted);line-height:1.8;max-width:540px}
+  .hero .lead strong{color:var(--ink);font-weight:600}
+  .cta-row{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+  .hero-meta{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:22px;font-size:13px;color:var(--muted)}
+  .hero-meta span{display:inline-flex;align-items:center;gap:6px}
+  .hero-meta svg{width:14px;height:14px;color:#F2711C}
 
-    /* Features */
-    .features { padding: 88px 0 96px; background: var(--bg-2); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-    .section-head { text-align: center; margin-bottom: 56px; }
-    .section-head h2 { font-size: 32px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 8px; }
-    .section-head p { color: var(--muted); font-size: 16px; }
-    .feature-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
-    .feature {
-      background: white; border: 1px solid var(--line); border-radius: 14px;
-      padding: 28px 24px; transition: all 0.2s ease;
-    }
-    .feature:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(15, 26, 38, 0.06); border-color: #D7DEE6; }
-    .feature-icon {
-      width: 40px; height: 40px; border-radius: 10px;
-      display: inline-flex; align-items: center; justify-content: center;
-      margin-bottom: 18px; font-size: 18px;
-    }
-    .feature h3 { font-size: 17px; font-weight: 600; margin-bottom: 6px; letter-spacing: -0.01em; }
-    .feature p { font-size: 14px; color: var(--muted); line-height: 1.55; }
+  /* hero visual */
+  .hero-visual{position:relative;height:560px}
+  .phone{
+    border-radius:34px;background:#0B0E13;padding:9px;
+    box-shadow:0 30px 60px -24px rgba(16,26,43,.5),0 10px 22px -12px rgba(16,26,43,.28);
+  }
+  .phone img{border-radius:26px;width:100%;height:auto}
+  .hero-visual .phone{position:absolute;transition:transform .45s cubic-bezier(.2,.8,.2,1)}
+  .hero-visual .phone-main{width:44%;left:50%;top:0;transform:translateX(-50%);z-index:3}
+  .hero-visual .phone-left{width:35%;left:0;top:58px;transform:rotate(-7deg);z-index:2}
+  .hero-visual .phone-right{width:35%;right:0;top:58px;transform:rotate(7deg);z-index:1}
+  .hero-visual:hover .phone-main{transform:translateX(-50%) translateY(-6px)}
+  .hero-visual:hover .phone-left{transform:rotate(-9deg) translateY(-4px)}
+  .hero-visual:hover .phone-right{transform:rotate(9deg) translateY(-4px)}
+  .chip{
+    position:absolute;z-index:4;display:flex;align-items:center;gap:8px;
+    background:rgba(255,255,255,.86);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    border:1px solid rgba(255,255,255,.95);border-radius:14px;padding:9px 14px;
+    font-size:13px;font-weight:600;box-shadow:0 14px 30px -14px rgba(16,26,43,.35);
+    animation:float 6s ease-in-out infinite;
+  }
+  .chip i{width:8px;height:8px;border-radius:50%;flex:none}
+  .chip.c1{top:26px;left:-8px}
+  .chip.c1 i{background:#F2711C}
+  .chip.c2{bottom:58px;left:-12px;animation-delay:-2s}
+  .chip.c2 i{background:#2F6BFF}
+  .chip.c3{top:126px;right:-10px;animation-delay:-4s}
+  .chip.c3 i{background:#22A06B}
+  @keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
 
-    /* Footer */
-    footer { padding: 40px 0; text-align: center; font-size: 14px; color: var(--muted); }
-    footer a { color: var(--ink-2); }
-    footer a:hover { color: var(--accent); }
-    footer .sep { margin: 0 8px; opacity: 0.5; }
+  /* ---------- Strip ---------- */
+  .strip{border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:#fff}
+  .strip .container{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 12px;padding:18px 24px}
+  .strip span{
+    display:inline-flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;color:#3C4A5E;
+    background:#F5F8FC;border:1px solid #E8EEF6;padding:8px 14px;border-radius:999px;
+  }
+  .strip span::before{content:"";width:6px;height:6px;border-radius:50%;background:linear-gradient(135deg,#FF9A3D,#FF5F2E)}
 
-    @media (max-width: 640px) {
-      .hero { padding: 72px 0 56px; }
-      .hero h1 { font-size: 38px; }
-      .hero .tagline { font-size: 16px; }
-      .hero .logo { width: 96px; height: 96px; }
-      .features { padding: 64px 0 72px; }
-      .section-head h2 { font-size: 26px; }
-      nav a { padding: 6px 8px; font-size: 13px; }
-      .meta { font-size: 12px; }
-    }
-  </style>
+  /* ---------- Sections ---------- */
+  .section{padding:88px 0}
+  .section.alt{background:#F5F8FC;border-top:1px solid #ECF1F7;border-bottom:1px solid #ECF1F7}
+  .section-head{text-align:center;max-width:700px;margin:0 auto 46px}
+  .kicker{font-size:13px;font-weight:700;letter-spacing:.14em;color:#F2711C;text-transform:uppercase}
+  .section-head h2{font-size:clamp(26px,3.4vw,38px);letter-spacing:-.02em;line-height:1.22;margin:10px 0 12px;font-weight:800}
+  .section-head p{color:var(--muted);font-size:15.5px;line-height:1.8}
+
+  /* feature cards */
+  .feature-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+  .feature{
+    background:var(--card);border:1px solid #E8EDF4;border-radius:22px;padding:26px 24px;
+    transition:transform .2s ease,box-shadow .2s ease,border-color .2s;
+  }
+  .feature:hover{transform:translateY(-4px);box-shadow:var(--shadow);border-color:#DCE4EF}
+  .ficon{
+    width:44px;height:44px;border-radius:14px;display:grid;place-items:center;
+    background:var(--accent-soft);color:var(--accent);margin-bottom:16px;
+  }
+  .ficon.blue{background:var(--blue-soft);color:var(--blue)}
+  .ficon svg{width:22px;height:22px}
+  .feature h3{font-size:17.5px;font-weight:700;letter-spacing:-.01em;margin-bottom:8px}
+  .feature p{font-size:14.5px;color:var(--muted);line-height:1.75}
+
+  /* highlight cards */
+  .hl-list{display:flex;flex-direction:column;gap:24px}
+  .hl-card{
+    display:grid;grid-template-columns:1fr 1fr;gap:44px;align-items:center;
+    background:var(--card);border:1px solid #E8EDF4;border-radius:30px;padding:46px 48px;
+    box-shadow:0 24px 60px -42px rgba(16,26,43,.35);
+  }
+  .hl-card.flip .hl-copy{order:2}
+  .hl-card.flip .hl-visual{order:1}
+  .hl-tag{
+    display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:#C75F16;
+    background:var(--accent-soft);border:1px solid #FFE0C8;padding:5px 12px;border-radius:999px;margin-bottom:14px;
+  }
+  .hl-tag.blue{color:#1F55D6;background:var(--blue-soft);border-color:#D5E4FF}
+  .hl-copy h3{font-size:clamp(22px,2.6vw,28px);letter-spacing:-.02em;line-height:1.28;margin-bottom:12px;font-weight:800}
+  .hl-copy p{color:var(--muted);font-size:15.5px;line-height:1.8;margin-bottom:18px}
+  .hl-copy p strong{color:var(--ink);font-weight:600}
+  .ticks{list-style:none;display:flex;flex-direction:column;gap:9px}
+  .ticks li{display:flex;gap:10px;font-size:14.5px;color:#3C4A5E;line-height:1.65}
+  .ticks li svg{width:18px;height:18px;flex:none;color:#22A06B;margin-top:2px}
+  .hl-visual{display:flex;justify-content:center;align-items:center;min-height:400px}
+  .hl-visual .phone{position:relative;width:min(236px,80%)}
+  .phone-pair{position:relative;display:flex;justify-content:center;align-items:center;width:100%;min-height:480px}
+  .phone-pair .phone{position:absolute;width:min(205px,56%)}
+  .phone-pair .phone:first-child{transform:rotate(-6deg) translate(-70px,18px)}
+  .phone-pair .phone:last-child{transform:rotate(6deg) translate(70px,-14px);z-index:2}
+
+  /* editor tools */
+  .tool-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;align-items:start}
+  .tool{
+    background:var(--card);border:1px solid #E8EDF4;border-radius:24px;padding:22px 20px 24px;
+    display:flex;flex-direction:column;align-items:center;text-align:center;
+    transition:transform .2s ease,box-shadow .2s ease;
+  }
+  .tool:hover{transform:translateY(-4px);box-shadow:var(--shadow)}
+  .tool .phone{width:100%;max-width:214px;border-radius:28px;padding:7px}
+  .tool .phone img{border-radius:21px;cursor:zoom-in}
+  .tool h3{font-size:17px;font-weight:700;margin:18px 0 8px}
+  .tool p{font-size:13.8px;color:var(--muted);line-height:1.75;text-align:left}
+  .editor-note{
+    margin-top:26px;display:flex;gap:14px;align-items:flex-start;
+    background:#fff;border:1px solid #E8EDF4;border-radius:18px;padding:18px 20px;
+    font-size:14px;color:var(--muted);line-height:1.75;
+  }
+  .editor-note svg{width:20px;height:20px;flex:none;color:#22A06B;margin-top:2px}
+  .editor-note strong{color:var(--ink)}
+
+  /* gallery */
+  .gallery{display:grid;grid-template-columns:repeat(4,1fr);gap:24px 20px}
+  .shot{margin:0;text-align:center}
+  .shot .phone{display:inline-block;width:100%;max-width:230px;border-radius:28px;padding:7px;cursor:zoom-in}
+  .shot .phone img{border-radius:21px;transition:transform .3s ease}
+  .shot .phone:hover img{transform:scale(1.015)}
+  .shot figcaption{margin-top:13px;font-size:14px;color:var(--muted);font-weight:500}
+
+  /* download */
+  .download-card{
+    position:relative;overflow:hidden;border-radius:34px;padding:52px 50px;color:#fff;
+    background:linear-gradient(135deg,#101A2B 0%,#1B2A3A 52%,#33221A 100%);
+    display:grid;grid-template-columns:1.05fr .95fr;gap:44px;align-items:center;
+    box-shadow:0 40px 80px -40px rgba(16,26,43,.55);
+  }
+  .download-card::before{
+    content:"";position:absolute;width:520px;height:520px;border-radius:50%;right:-160px;top:-220px;
+    background:radial-gradient(circle,rgba(255,138,61,.42),transparent 68%);pointer-events:none;
+  }
+  .download-card::after{
+    content:"";position:absolute;width:420px;height:420px;border-radius:50%;left:-180px;bottom:-240px;
+    background:radial-gradient(circle,rgba(47,107,255,.28),transparent 68%);pointer-events:none;
+  }
+  .download-card > *{position:relative;z-index:1}
+  .dl-kicker{font-size:13px;font-weight:700;letter-spacing:.14em;color:#FFB07A;text-transform:uppercase}
+  .download-card h2{font-size:clamp(28px,3.4vw,40px);line-height:1.2;letter-spacing:-.02em;margin:10px 0 14px;font-weight:800}
+  .download-card .dl-desc{color:rgba(255,255,255,.74);font-size:15.5px;line-height:1.8;max-width:470px}
+  .dl-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px;align-items:center}
+  .dl-links{margin-top:18px;display:flex;flex-wrap:wrap;gap:6px 20px;font-size:13.5px}
+  .dl-links a{color:rgba(255,255,255,.72);text-decoration:underline;text-decoration-color:rgba(255,255,255,.28);text-underline-offset:3px}
+  .dl-links a:hover{color:#fff}
+  .dl-info{
+    background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:22px;
+    padding:8px 22px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  }
+  .dl-info dl{display:flex;justify-content:space-between;gap:18px;padding:13px 0;border-bottom:1px solid rgba(255,255,255,.08);margin:0}
+  .dl-info dl:last-child{border-bottom:none}
+  .dl-info dt{color:rgba(255,255,255,.55);font-size:13.5px;flex:none}
+  .dl-info dd{margin:0;font-size:14px;font-weight:600;text-align:right}
+  .dl-info dd small{font-weight:400;color:rgba(255,255,255,.55)}
+  .dl-steps{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:26px}
+  .step{background:#fff;border:1px solid #E8EDF4;border-radius:20px;padding:22px 22px 20px}
+  .step-no{
+    display:inline-flex;width:30px;height:30px;border-radius:10px;align-items:center;justify-content:center;
+    background:var(--accent-soft);color:var(--accent);font-weight:800;font-size:14px;
+  }
+  .step h4{font-size:15.5px;margin:12px 0 6px;font-weight:700}
+  .step p{font-size:13.8px;color:var(--muted);line-height:1.72}
+  .step code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;background:#F3F6FA;padding:1px 6px;border-radius:6px;color:#33445C;word-break:break-all}
+  .notice{
+    margin-top:16px;background:#FFF8EF;border:1px solid #FFE3C7;border-radius:14px;padding:13px 18px;
+    font-size:13.5px;color:#94581F;line-height:1.7;
+  }
+
+  /* privacy */
+  .privacy-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+  .privacy-card{background:#fff;border:1px solid #E8EDF4;border-radius:22px;padding:26px 24px}
+  .privacy-card .ficon{background:#EAF8F1;color:#1E9C68}
+  .privacy-card h3{font-size:17px;font-weight:700;margin-bottom:8px}
+  .privacy-card p{font-size:14.3px;color:var(--muted);line-height:1.75}
+  .privacy-foot{text-align:center;margin-top:24px;font-size:14px;color:var(--muted)}
+  .privacy-foot a{color:#2F6BFF;font-weight:600}
+
+  /* footer */
+  footer{border-top:1px solid var(--line);background:#fff;padding:34px 0}
+  footer .container{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center;justify-content:space-between;font-size:13.5px;color:var(--muted)}
+  .foot-brand{display:flex;align-items:center;gap:10px;font-weight:700;color:var(--ink);font-size:15px}
+  .foot-brand img{width:26px;height:26px;border-radius:8px}
+  .foot-links{display:flex;flex-wrap:wrap;gap:18px}
+  .foot-links a:hover{color:var(--ink)}
+
+  /* lightbox */
+  .lightbox{
+    position:fixed;inset:0;z-index:100;display:none;align-items:center;justify-content:center;padding:24px;
+    background:rgba(8,12,20,.88);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  }
+  .lightbox.open{display:flex;animation:fadeIn .18s ease}
+  .lightbox img{max-width:min(92vw,520px);max-height:92vh;border-radius:22px;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+  .lightbox button{
+    position:absolute;top:18px;right:20px;width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.3);
+    background:rgba(255,255,255,.12);color:#fff;font-size:22px;line-height:1;cursor:pointer;display:grid;place-items:center;
+  }
+  .lightbox button:hover{background:rgba(255,255,255,.22)}
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+
+  /* ---------- Responsive ---------- */
+  @media (max-width:1000px){
+    .tool-grid{grid-template-columns:repeat(2,1fr)}
+    .gallery{grid-template-columns:repeat(3,1fr)}
+    .hl-card{padding:38px 34px;gap:32px}
+  }
+  @media (max-width:900px){
+    .hero{padding:54px 0 60px}
+    .hero .container{grid-template-columns:1fr;gap:46px}
+    .hero .lead{max-width:none}
+    .hero-visual{height:520px;max-width:560px;margin:0 auto;width:100%}
+    .hl-card{grid-template-columns:1fr;padding:34px 28px}
+    .hl-card.flip .hl-copy{order:1}
+    .hl-card.flip .hl-visual{order:2}
+    .hl-visual{min-height:0;margin-top:10px}
+    .download-card{grid-template-columns:1fr;padding:38px 30px;gap:30px}
+    .feature-grid{grid-template-columns:repeat(2,1fr)}
+    .privacy-grid{grid-template-columns:1fr}
+    .dl-steps{grid-template-columns:1fr}
+    .gallery{grid-template-columns:repeat(2,1fr)}
+  }
+  @media (max-width:640px){
+    .nav a:not(.nav-cta){display:none}
+    .section{padding:62px 0}
+    .hero-visual{height:430px}
+    .hero-visual .phone-main{width:52%}
+    .hero-visual .phone-left,.hero-visual .phone-right{width:40%;top:36px}
+    .chip{font-size:12px;padding:8px 11px}
+    .chip.c1{top:8px;left:-2px}
+    .chip.c2{bottom:20px;left:-4px}
+    .chip.c3{top:70px;right:-2px}
+    .feature-grid{grid-template-columns:1fr}
+    .phone-pair{min-height:430px}
+    .phone-pair .phone{width:min(170px,52%)}
+    .phone-pair .phone:first-child{transform:rotate(-6deg) translate(-46px,16px)}
+    .phone-pair .phone:last-child{transform:rotate(6deg) translate(46px,-10px)}
+    .download-card{padding:32px 22px}
+    .tool-grid{grid-template-columns:1fr}
+    .tool .phone{max-width:200px}
+    .gallery{grid-template-columns:repeat(2,1fr);gap:20px 14px}
+    .shot .phone{max-width:100%}
+  }
+</style>
 </head>
 <body>
-  <header>
-    <div class="container">
-      <a class="brand" href="#">
-        <img src="icon.png" alt="">
-        StarGallery
-      </a>
-      <nav>
-        <a href="#features">功能</a>
-        <a href="https://wwbpa.lanzoub.com/iKZdq3rmji9e" target="_blank" rel="noopener">下载</a>
-        <a href="https://github.com/Gxstar/StarGallery" target="_blank" rel="noopener">源码</a>
-      </nav>
-    </div>
-  </header>
 
-  <main>
-    <section class="hero">
-      <div class="container">
-        <img class="logo" src="icon.png" alt="StarGallery">
-        <h1>StarGallery</h1>
-        <p class="tagline">一个现代、注重隐私的 Android 相册，让你的照片以最自然的方式被看见。</p>
-        <div class="cta-group">
-          <a class="btn btn-primary" href="https://wwbpa.lanzoub.com/iwYWv3s5erud" target="_blank" rel="noopener">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
-            </svg>
-            立即下载
+<header class="site-header">
+  <div class="container">
+    <a class="brand" href="#top"><img src="icon.png" alt="StarGallery 图标">StarGallery</a>
+    <nav class="nav">
+      <a href="#features">基础功能</a>
+      <a href="#highlights">特色亮点</a>
+      <a href="#editor">修图工具</a>
+      <a href="#screenshots">截图</a>
+      <a href="#download">下载</a>
+      <a class="nav-cta" href="https://github.com/Gxstar/StarGallery/releases/latest" target="_blank" rel="noopener">下载 APK</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- ================= Hero ================= -->
+  <section class="hero">
+    <div class="container">
+      <div class="hero-copy">
+        <span class="eyebrow"><span class="dot"></span>v0.1.0 首个正式版已发布 · Android 15+</span>
+        <h1>一款<span class="grad">懂摄影师</span>的相册</h1>
+        <p class="lead">
+          StarGallery 把浏览、整理和修图收进一个轻盈的 App：<strong>液态玻璃界面</strong>、可级联的 <strong>EXIF 多维筛选</strong>、<strong>内置明暗 / 色彩调整与 LUT 滤镜</strong>、裁剪旋转、HDR 与 RAW 识别——全部在本地完成，<strong>不联网、不上传</strong>。
+        </p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="https://github.com/Gxstar/StarGallery/releases/latest" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            前往 GitHub 下载
           </a>
           <a class="btn btn-ghost" href="https://github.com/Gxstar/StarGallery" target="_blank" rel="noopener">
-            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d="M12 0C5.37 0 0 5.37 0 12c0 5.3 3.44 9.8 8.21 11.39.6.11.82-.26.82-.58 0-.29-.01-1.04-.02-2.05-3.34.73-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.09-.74.08-.73.08-.73 1.2.08 1.84 1.24 1.84 1.24 1.07 1.84 2.81 1.3 3.5 1 .11-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.13-.3-.54-1.52.11-3.18 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.29-1.55 3.3-1.23 3.3-1.23.65 1.66.24 2.88.12 3.18.77.84 1.23 1.91 1.23 3.22 0 4.61-2.81 5.62-5.48 5.92.43.37.81 1.1.81 2.22 0 1.6-.01 2.89-.01 3.29 0 .32.22.7.83.58A12 12 0 0 0 24 12c0-6.63-5.37-12-12-12z"/>
-            </svg>
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.1.79-.25.79-.55 0-.27-.01-1-.02-1.96-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.56-.29-5.25-1.28-5.25-5.69 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.62 1.58.23 2.75.11 3.04.74.81 1.18 1.83 1.18 3.09 0 4.42-2.7 5.39-5.27 5.68.41.36.78 1.06.78 2.14 0 1.55-.01 2.79-.01 3.17 0 .31.21.66.8.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>
             查看源码
           </a>
         </div>
-        <p class="meta">
-          <span>v1.0</span><span>Android 15+</span><span>液态玻璃界面</span><span>本地优先</span><span>开源 MIT</span>
-        </p>
-        <p class="download-hint">
-          <span class="label">网盘：lanzoub</span>
-          <span class="label">·</span>
-          <span class="label">提取码</span>
-          <kbd>cjhs</kbd>
-        </p>
-      </div>
-    </section>
-
-    <section id="features" class="features">
-      <div class="container">
-        <div class="section-head">
-          <h2>核心功能</h2>
-          <p>聚焦浏览与整理，简洁不喧哗。</p>
-        </div>
-        <div class="feature-grid">
-          <div class="feature">
-            <div class="feature-icon" style="background: var(--accent-soft); color: var(--accent);">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
-            </div>
-            <h3>智能浏览</h3>
-            <p>3–8 列可调网格、日期分组、快速滚动条、动态预加载与拖动多选，流畅自然。</p>
-          </div>
-
-          <div class="feature">
-            <div class="feature-icon" style="background: #E8F0F6; color: #345B7A;">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
-            </div>
-            <h3>EXIF 多维筛选</h3>
-            <p>相机品牌、型号、镜头型号三维多选，维度内 OR、维度间 AND，级联智能推导。</p>
-          </div>
-
-          <div class="feature">
-            <div class="feature-icon" style="background: var(--accent-soft); color: var(--accent);">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
-            </div>
-            <h3>大图详情与 HDR</h3>
-            <p>ViewPager2 + 大图缩放，三重 HDR 检测（Ultra HDR / RGBA_F16 / BT.2020）真实还原。</p>
-          </div>
-
-          <div class="feature">
-            <div class="feature-icon" style="background: #E8F0F6; color: #345B7A;">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
-            </div>
-            <h3>隐私优先</h3>
-            <p>隐藏照片由 Biometric 守护，本地优先——不联网、不上传、零数据收集。</p>
-          </div>
-
-          <div class="feature">
-            <div class="feature-icon" style="background: var(--accent-soft); color: var(--accent);">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
-            </div>
-            <h3>回收站</h3>
-            <p>删除软化处理，30 天可恢复；过期自动清理，告别误删焦虑。</p>
-          </div>
-
-          <div class="feature">
-            <div class="feature-icon" style="background: #E8F0F6; color: #345B7A;">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><circle cx="12" cy="14" r="2"/></svg>
-            </div>
-            <h3>RAW & 照片风格</h3>
-            <p>识别 DNG / ARW / CR3 / NEF 等 RAW 格式；松下、索尼、佳能、尼康、富士、奥林巴斯、宾得 7 大品牌照片风格解析。</p>
-          </div>
+        <div class="hero-meta">
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>免费下载</span>
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>无广告 · 无统计</span>
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>无网络权限</span>
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>源码公开</span>
         </div>
       </div>
-    </section>
-  </main>
 
-  <footer>
-    <div class="container">
-      <p>开源 · MIT License <span class="sep">·</span> <a href="https://github.com/Gxstar/StarGallery" target="_blank" rel="noopener">Gxstar/StarGallery</a></p>
+      <div class="hero-visual" aria-hidden="true">
+        <div class="phone phone-left"><img src="screenshots/editor-lut.jpg" alt=""></div>
+        <div class="phone phone-main"><img src="screenshots/home.jpg" alt=""></div>
+        <div class="phone phone-right"><img src="screenshots/filter.jpg" alt=""></div>
+        <div class="chip c1"><i></i>EXIF 品牌 / 型号 / 镜头</div>
+        <div class="chip c2"><i></i>7 款内置 LUT + 导入 .cube</div>
+        <div class="chip c3"><i></i>液态玻璃界面</div>
+      </div>
     </div>
-  </footer>
+  </section>
+
+  <!-- ================= Strip ================= -->
+  <div class="strip">
+    <div class="container">
+      <span>液态玻璃界面</span>
+      <span>内置专业修图</span>
+      <span>EXIF 多维筛选</span>
+      <span>HDR 检测显示</span>
+      <span>RAW 识别配对</span>
+      <span>回收站 30 天</span>
+      <span>生物识别隐藏</span>
+      <span>深色模式 · 双语</span>
+    </div>
+  </div>
+
+  <!-- ================= Features ================= -->
+  <section class="section" id="features">
+    <div class="container">
+      <div class="section-head">
+        <div class="kicker">基础功能</div>
+        <h2>日常用得到的，一个都不少</h2>
+        <p>从翻开相册的第一眼，到整理、筛选、删除，每个环节都做了打磨。</p>
+      </div>
+      <div class="feature-grid">
+        <div class="feature">
+          <div class="ficon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          </div>
+          <h3>清爽浏览</h3>
+          <p>3–8 列网格随屏宽自适应，横竖屏各自记住你的列数偏好；按日 / 月 / 年分组，快速滚动条随手定位日期，实时搜索文件名与文件夹。</p>
+        </div>
+        <div class="feature">
+          <div class="ficon blue">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 15.5l-5-5L5 20"/></svg>
+          </div>
+          <h3>顺滑大图</h3>
+          <p>左右翻页的排序与网格完全一致；子采样缩放看清每处细节，视频内嵌播放，底部胶片条一点即达；单击全屏、下滑收起。</p>
+        </div>
+        <div class="feature">
+          <div class="ficon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+          </div>
+          <h3>相册与批量整理</h3>
+          <p>自动按文件夹归相册，封面 + 张数一目了然；长按进入多选，手指一拖连续选中，收藏 / 隐藏 / 删除 / 移入回收站批量搞定。</p>
+        </div>
+        <div class="feature">
+          <div class="ficon blue">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+          </div>
+          <h3>回收站兜底</h3>
+          <p>删错也不慌：照片进回收站保留 30 天，可随时恢复或立即彻底删除，过期自动清理，不占额外空间。</p>
+        </div>
+        <div class="feature">
+          <div class="ficon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.4" fill="currentColor" stroke="none"/></svg>
+          </div>
+          <h3>隐藏照片</h3>
+          <p>隐藏的照片不会出现在首页，查看前需通过指纹或设备密码验证，认证失败自动退出；适合存放证件、票据等私密内容。</p>
+        </div>
+        <div class="feature">
+          <div class="ficon blue">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.6L18.5 9l-4.6 1.9L12 15.5l-1.9-4.6L5.5 9l4.6-1.4z"/><path d="M18.5 15l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"/></svg>
+          </div>
+          <h3>贴心细节</h3>
+          <p>深色模式、中英文即时切换、横屏与平板布局；完整 EXIF 信息面板（可跳地图）、一键设为壁纸、按拍摄 / 添加时间排序。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= Highlights ================= -->
+  <section class="section alt" id="highlights">
+    <div class="container">
+      <div class="section-head">
+        <div class="kicker">特色亮点</div>
+        <h2>为什么是 StarGallery</h2>
+        <p>不只是能看图的相册：界面、筛选、修图、格式支持，都按摄影师每天的真实用法来做。</p>
+      </div>
+
+      <div class="hl-list">
+        <!-- Liquid glass -->
+        <div class="hl-card">
+          <div class="hl-copy">
+            <span class="hl-tag">视觉 · 液态玻璃</span>
+            <h3>通透的液态玻璃界面，不只是好看</h3>
+            <p>底部导航与详情页的每一颗按钮，都是独立渲染的液态玻璃：带折射、边缘色散和跟随重力晃动的高光，内容在玻璃后方自然流动。</p>
+            <ul class="ticks">
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>底部液态玻璃胶囊导航，浅色 / 深色主题自适应</li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>详情页六块独立玻璃控件：返回、日期、更多、分享、三键胶囊、删除</li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>玻璃随背景大图实时重采样，翻页时不会「卡住」</li>
+            </ul>
+          </div>
+          <div class="hl-visual">
+            <div class="phone"><img src="screenshots/detail.jpg" alt="照片详情页，六块液态玻璃控件" loading="lazy"></div>
+          </div>
+        </div>
+
+        <!-- EXIF filter -->
+        <div class="hl-card flip">
+          <div class="hl-copy">
+            <span class="hl-tag blue">筛选 · EXIF 多维</span>
+            <h3>相机品牌 × 型号 × 镜头，三级联动筛选</h3>
+            <p>选一个镜头，自动勾上它对应的机身和品牌；每个选项旁边实时显示命中张数，越选越精准。没有 EXIF 的照片也会归入「未知设备」，不会漏掉。</p>
+            <ul class="ticks">
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>维度内 OR、维度间 AND，多选自由组合</li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>筛选条件以 chip 形式常驻顶栏，一点即查看、一键移除</li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>解析索尼 / 佳能 / 尼康 / 富士 / 松下 / 奥林巴斯 / 宾得 7 大品牌照片风格与胶片模拟</li>
+            </ul>
+          </div>
+          <div class="hl-visual">
+            <div class="phone"><img src="screenshots/filter.jpg" alt="EXIF 相机品牌筛选面板" loading="lazy"></div>
+          </div>
+        </div>
+
+        <!-- Editor -->
+        <div class="hl-card">
+          <div class="hl-copy">
+            <span class="hl-tag">新功能 · 内置修图</span>
+            <h3>明暗、色彩、LUT、裁剪，一个页面全搞定</h3>
+            <p>不用跳去别的 App：在相册里点开编辑，从参数微调到风格滤镜一气呵成。渲染走 GPU 着色器，拖动滑杆实时响应；结果另存为新照片，<strong>原图一个字节都不会动</strong>。</p>
+            <ul class="ticks">
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>明暗六项（曝光 / 对比度 / 高光 / 阴影 / 白色 / 黑色）+ 色彩四项（饱和度 / 自然饱和度 / 色温 / 色调）</li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>7 款内置 LUT，支持导入标准 .cube 文件并调节强度</li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>裁剪比例 / 旋转 90° / 水平·垂直翻转；撤销重做与「按住对比」原图</li>
+            </ul>
+            <div class="cta-row" style="margin-top:22px">
+              <a class="btn btn-ghost" href="#editor">看看修图工具 ↓</a>
+            </div>
+          </div>
+          <div class="hl-visual">
+            <div class="phone-pair">
+              <div class="phone"><img src="screenshots/editor-tone.jpg" alt="编辑页：明暗调整" loading="lazy"></div>
+              <div class="phone"><img src="screenshots/editor-lut.jpg" alt="编辑页：LUT 滤镜" loading="lazy"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Formats & HDR -->
+        <div class="hl-card flip">
+          <div class="hl-copy">
+            <span class="hl-tag blue">格式 · HDR · RAW</span>
+            <h3>新格式、宽色域、RAW，都能看</h3>
+            <p>从手机拍的 Ultra HDR 到相机导出的 RAW，StarGallery 都尽力还原：自动识别 HDR 与广色域照片并触发增强显示，10-bit 色彩过渡不出现断层。</p>
+            <ul class="ticks">
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>HDR 检测：Ultra HDR / RGBA_F16 / BT.2020 三重判定，并在支持的屏幕上真实显示</li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>原生支持 JPEG / PNG / WebP / HEIC / AVIF，内置 JXL 解码，GIF 与视频直接播放</li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>识别 DNG / ARW / CR2·CR3 / NEF / ORF / RAF / RW2 / PEF 等 RAW，同名 JPG 自动配对</li>
+            </ul>
+          </div>
+          <div class="hl-visual">
+            <div class="phone"><img src="screenshots/home.jpg" alt="首页网格：按日期分组的照片墙" loading="lazy"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= Editor tools ================= -->
+  <section class="section" id="editor">
+    <div class="container">
+      <div class="section-head">
+        <div class="kicker">修图工具</div>
+        <h2>不跳 App，把照片调成你想要的样子</h2>
+        <p>四个页签、一套一致的交互：滑杆从中心零点向两侧填充，拖动时顶部气泡显示精确数值，双击归零，随时撤销 / 重做。</p>
+      </div>
+      <div class="tool-grid">
+        <div class="tool">
+          <div class="phone"><img src="screenshots/editor-tone.jpg" alt="明暗调整界面" loading="lazy" data-zoom="screenshots/editor-tone.jpg"></div>
+          <h3>明暗调整</h3>
+          <p>曝光、对比度、高光、阴影、白色、黑色六项。按住顶部「对比」可随时回看原图，松手即恢复。</p>
+        </div>
+        <div class="tool">
+          <div class="phone"><img src="screenshots/editor-color.jpg" alt="色彩调整界面" loading="lazy" data-zoom="screenshots/editor-color.jpg"></div>
+          <h3>色彩调整</h3>
+          <p>饱和度、自然饱和度、色温、色调四项。室内偏黄、阴天发灰、肤色不自然，几步就能救回来。</p>
+        </div>
+        <div class="tool">
+          <div class="phone"><img src="screenshots/editor-lut.jpg" alt="LUT 滤镜界面" loading="lazy" data-zoom="screenshots/editor-lut.jpg"></div>
+          <h3>LUT 滤镜</h3>
+          <p>内置 7 款风格：秋日暖阳、青橙、复古胶片、清冷、黑白、奶油、莫兰迪。缩略图就是你的当前照片，所见即所得；强度 0–100% 可调，还能导入自己的 .cube 文件。</p>
+        </div>
+        <div class="tool">
+          <div class="phone"><img src="screenshots/editor-crop.jpg" alt="裁剪与旋转界面" loading="lazy" data-zoom="screenshots/editor-crop.jpg"></div>
+          <h3>裁剪与旋转</h3>
+          <p>自由 / 原始 / 1:1 / 4:3 / 3:4 / 16:9 / 9:16 七种比例，90° 旋转、水平 / 垂直翻转；九宫格参考线 + 四角手柄，框外画面压暗预览。</p>
+        </div>
+      </div>
+      <div class="editor-note">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+        <div><strong>原图零改动 · 全程本地。</strong>编辑结果另存为新照片（sRGB JPEG，保留原 EXIF 信息），原图保持原样；所有渲染在本机 GPU 上完成，不需要也不申请网络权限。</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= Gallery ================= -->
+  <section class="section alt" id="screenshots">
+    <div class="container">
+      <div class="section-head">
+        <div class="kicker">界面一览</div>
+        <h2>每一页都干净利落</h2>
+        <p>点击任意截图可放大查看。</p>
+      </div>
+      <div class="gallery">
+        <figure class="shot">
+          <div class="phone"><img src="screenshots/home.jpg" alt="首页照片网格" loading="lazy" data-zoom="screenshots/home.jpg"></div>
+          <figcaption>首页 · 按日期分组的照片墙</figcaption>
+        </figure>
+        <figure class="shot">
+          <div class="phone"><img src="screenshots/detail.jpg" alt="照片详情页" loading="lazy" data-zoom="screenshots/detail.jpg"></div>
+          <figcaption>详情 · 沉浸大图与胶片条</figcaption>
+        </figure>
+        <figure class="shot">
+          <div class="phone"><img src="screenshots/albums.jpg" alt="相册列表" loading="lazy" data-zoom="screenshots/albums.jpg"></div>
+          <figcaption>相册 · 自动按文件夹归类</figcaption>
+        </figure>
+        <figure class="shot">
+          <div class="phone"><img src="screenshots/filter.jpg" alt="EXIF 品牌筛选" loading="lazy" data-zoom="screenshots/filter.jpg"></div>
+          <figcaption>筛选 · EXIF 品牌 / 型号 / 镜头</figcaption>
+        </figure>
+        <figure class="shot">
+          <div class="phone"><img src="screenshots/search.jpg" alt="实时搜索" loading="lazy" data-zoom="screenshots/search.jpg"></div>
+          <figcaption>搜索 · 文件名与文件夹实时过滤</figcaption>
+        </figure>
+        <figure class="shot">
+          <div class="phone"><img src="screenshots/trash.jpg" alt="回收站" loading="lazy" data-zoom="screenshots/trash.jpg"></div>
+          <figcaption>回收站 · 30 天内可恢复</figcaption>
+        </figure>
+        <figure class="shot">
+          <div class="phone"><img src="screenshots/dark.jpg" alt="深色模式" loading="lazy" data-zoom="screenshots/dark.jpg"></div>
+          <figcaption>深色模式 · 夜间同样通透</figcaption>
+        </figure>
+        <figure class="shot">
+          <div class="phone"><img src="screenshots/about.jpg" alt="关于与开源许可" loading="lazy" data-zoom="screenshots/about.jpg"></div>
+          <figcaption>关于 · 隐私政策、权限与开源许可</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= Download ================= -->
+  <section class="section" id="download">
+    <div class="container">
+      <div class="download-card">
+        <div>
+          <div class="dl-kicker">立即体验</div>
+          <h2>下载 StarGallery 0.1.0</h2>
+          <p class="dl-desc">首个正式版已经发布在 GitHub Releases。点击前往下载页面，选择最新的 APK 安装包即可开始使用。</p>
+          <div class="dl-actions">
+            <a class="btn btn-primary" href="https://github.com/Gxstar/StarGallery/releases/latest" target="_blank" rel="noopener">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              前往 GitHub Releases 下载
+            </a>
+            <a class="btn btn-dark-ghost" href="https://github.com/Gxstar/StarGallery/releases/tag/latest-debug" target="_blank" rel="noopener">尝鲜最新开发版</a>
+          </div>
+          <div class="dl-links">
+            <a href="https://github.com/Gxstar/StarGallery/releases" target="_blank" rel="noopener">所有版本 →</a>
+            <a href="https://github.com/Gxstar/StarGallery" target="_blank" rel="noopener">GitHub 源码 →</a>
+            <a href="privacy.html">隐私政策 →</a>
+          </div>
+        </div>
+        <div class="dl-info">
+          <dl><dt>当前版本</dt><dd>v0.1.0 <small>· 首次发布</small></dd></dl>
+          <dl><dt>系统要求</dt><dd>Android 15 及以上</dd></dl>
+          <dl><dt>安装包</dt><dd>APK · 约 87 MB</dd></dl>
+          <dl><dt>语言</dt><dd>简体中文 / English</dd></dl>
+          <dl><dt>应用权限</dt><dd>仅媒体读取与设置壁纸<small>（无网络权限）</small></dd></dl>
+        </div>
+      </div>
+
+      <div class="dl-steps">
+        <div class="step">
+          <span class="step-no">1</span>
+          <h4>下载 APK</h4>
+          <p>打开 GitHub Release 页面，在 Assets 里下载最新版本的 <strong>release APK</strong>（文件名形如 <code>StarGallery-v0.1.0-release.apk</code>）。</p>
+        </div>
+        <div class="step">
+          <span class="step-no">2</span>
+          <h4>允许安装</h4>
+          <p>首次安装时，在系统弹窗中允许浏览器或文件管理器「安装未知来源应用」。安装包使用发布签名，之后的新版本可直接覆盖升级。</p>
+        </div>
+        <div class="step">
+          <span class="step-no">3</span>
+          <h4>打开并授权</h4>
+          <p>打开 StarGallery，授予照片和视频访问权限即可开始浏览；也可以只授权部分照片，后续随时在系统设置里调整。</p>
+        </div>
+      </div>
+      <div class="notice">
+        <strong>提示：</strong>如果此前安装过开发版（Debug 签名），由于签名不同无法直接覆盖，请先卸载旧版再安装正式版（App 内数据会清空，相册照片不受影响）。开发版可以继续从「最新开发版」页面获取。
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= Privacy ================= -->
+  <section class="section alt" id="privacy">
+    <div class="container">
+      <div class="section-head">
+        <div class="kicker">隐私承诺</div>
+        <h2>你的照片，只属于你</h2>
+        <p>相册是最私人的 App 之一。StarGallery 从权限到代码都按「本地优先」设计。</p>
+      </div>
+      <div class="privacy-grid">
+        <div class="privacy-card">
+          <div class="ficon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="4.9" y1="4.9" x2="19.1" y2="19.1"/></svg>
+          </div>
+          <h3>没有网络权限</h3>
+          <p>App 安装包没有申请 INTERNET 权限——不是「承诺不上传」，而是从系统层面就做不到。所有照片、缩略图和编辑结果都在本机处理。</p>
+        </div>
+        <div class="privacy-card">
+          <div class="ficon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+          </div>
+          <h3>无广告 · 无统计 · 无账号</h3>
+          <p>没有开屏广告，不集成任何分析或追踪 SDK，也不需要注册登录。权限只用于读取你选择的媒体，以及可选的设置壁纸。</p>
+        </div>
+        <div class="privacy-card">
+          <div class="ficon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+          </div>
+          <h3>源码公开可审查</h3>
+          <p>所有实现都在 GitHub 上公开，欢迎审查代码、提 Issue 或参与改进。完整的隐私说明见 <a href="privacy.html" style="color:#2F6BFF;font-weight:600">隐私政策</a>。</p>
+        </div>
+      </div>
+      <p class="privacy-foot">想了解更多实现细节？前往 <a href="https://github.com/Gxstar/StarGallery" target="_blank" rel="noopener">GitHub 仓库</a> 查看源码与更新日志。</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="container">
+    <div class="foot-brand"><img src="icon.png" alt="">StarGallery <span style="font-weight:400;color:var(--muted);font-size:13px">· 一款懂摄影师的相册</span></div>
+    <div class="foot-links">
+      <a href="https://github.com/Gxstar/StarGallery/releases/latest" target="_blank" rel="noopener">下载</a>
+      <a href="https://github.com/Gxstar/StarGallery" target="_blank" rel="noopener">GitHub</a>
+      <a href="privacy.html">隐私政策</a>
+      <span>© 2026 StarGallery</span>
+    </div>
+  </div>
+</footer>
+
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="截图预览">
+  <button type="button" aria-label="关闭" id="lightboxClose">×</button>
+  <img src="" alt="">
+</div>
+
+<script>
+  (function () {
+    var box = document.getElementById('lightbox');
+    var img = box.querySelector('img');
+    function close() { box.classList.remove('open'); img.src = ''; }
+    document.querySelectorAll('[data-zoom]').forEach(function (el) {
+      el.style.cursor = 'zoom-in';
+      el.addEventListener('click', function () {
+        img.src = el.getAttribute('data-zoom');
+        img.alt = el.getAttribute('alt') || '';
+        box.classList.add('open');
+      });
+    });
+    box.addEventListener('click', function (e) { if (e.target !== img) close(); });
+    document.getElementById('lightboxClose').addEventListener('click', close);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+  })();
+</script>
 </body>
 </html>
