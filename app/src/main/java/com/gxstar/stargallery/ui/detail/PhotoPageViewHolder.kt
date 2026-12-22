@@ -52,7 +52,8 @@ class PhotoPageViewHolder(
     private val onEdgeSwipe: ((isSwipeRight: Boolean) -> Unit)? = null,
     private val viewPagerSwipeController: ((enabled: Boolean) -> Unit)? = null,
     private val onSingleTap: (() -> Unit)? = null,
-    private val modeController: DetailColorModeController
+    private val modeController: DetailColorModeController,
+    private val onVideoStarted: (() -> Unit)? = null
 ) {
     private var exoPlayer: ExoPlayer? = null
     private var currentPhoto: Photo? = null
@@ -103,7 +104,13 @@ class PhotoPageViewHolder(
         }
 
         binding.ivGif.setOnClickListener { onSingleTap?.invoke() }
-        binding.videoView.setOnClickListener { onSingleTap?.invoke() }
+        binding.videoView.setOnClickListener {
+            onSingleTap?.invoke()
+            // PlayerView 内部 GestureDetector 会在单击时 toggle 控制器显隐，
+            // 与我们的 chrome 切换叠加后会把进度条一起藏掉。这里在内部 toggle
+            // 之后再显示一次，保证进度条常驻（进度条是视频页的核心操作，不该被藏）。
+            binding.videoView.post { binding.videoView.showController() }
+        }
         binding.mediaContainer.setOnClickListener { onSingleTap?.invoke() }
     }
 
@@ -198,8 +205,10 @@ class PhotoPageViewHolder(
         viewPagerSwipeController?.invoke(true)
         exoPlayer = ExoPlayerManager.getPlayer(binding.root.context)
         binding.videoView.player = exoPlayer
+        applyVideoControllerInsets()
         binding.videoView.showController()
         binding.progressBar.visibility = View.GONE
+        onVideoStarted?.invoke()
     }
 
     @OptIn(UnstableApi::class)
@@ -225,13 +234,45 @@ class PhotoPageViewHolder(
         setMediaVisibility(video = true)
         exoPlayer = ExoPlayerManager.getPlayer(binding.root.context)
         binding.videoView.player = exoPlayer
+        applyVideoControllerInsets()
         binding.videoView.showController()
 
         if (ExoPlayerManager.getCurrentVideoId() != photo.id) {
             ExoPlayerManager.clear()
             ExoPlayerManager.play(photo.id, photo.uri, autoPlay = true)
         }
+        onVideoStarted?.invoke()
     }
+
+    /**
+     * 让视频控制器底部边距跟随详情页底部栏的实际高度，避免进度条被胶片条/Dock 遮挡。
+     *
+     * 控制器布局（exo_player_controller_view.xml）是 PlayerView 内部 inflate 的，
+     * 根容器是 match_parent 的 FrameLayout，底部控制栏靠 layout_marginBottom 定位。
+     * 这里把 marginBottom 交给 Fragment 按当前 bottomOverlay 实测高度设置：
+     * - 普通模式：= bottomOverlay 高度（含胶片条+底栏+系统手势条 inset）
+     * - 沉浸模式：= 仅系统手势条 inset（chrome 已隐藏，进度条贴底）
+     *
+     * 用 density 换算后的 px，且只在值变化时更新，避免重复触发 layout。
+     */
+    private var appliedControllerBottomPx = -1
+    fun applyVideoControllerInsets(bottomPx: Int? = null) {
+        val px = bottomPx ?: appliedControllerBottomPx
+        if (px < 0) return
+        if (px == appliedControllerBottomPx) return
+        val controller = binding.videoView.findViewById<View>(R.id.videoControlsContainer) ?: return
+        val lp = controller.layoutParams as? ViewGroup.MarginLayoutParams ?: return
+        if (lp.bottomMargin == px) {
+            appliedControllerBottomPx = px
+            return
+        }
+        lp.bottomMargin = px
+        controller.layoutParams = lp
+        appliedControllerBottomPx = px
+    }
+
+    /** 当前页面是否为视频（Fragment 据此决定是否调整控制器边距） */
+    fun isVideoPage(): Boolean = currentPhoto?.isVideo == true
 
     private fun loadGif(photo: Photo) {
         setMediaVisibility(gif = true)
@@ -664,6 +705,7 @@ class PhotoPageViewHolder(
         binding.ivGif.visibility = View.GONE
         binding.ivVideoCover.visibility = View.GONE
         binding.ivPlayButton.visibility = View.GONE
+        appliedControllerBottomPx = -1
     }
 
     /**
@@ -697,14 +739,17 @@ class PhotoPageViewHolder(
             modeController: DetailColorModeController,
             onEdgeSwipe: ((isSwipeRight: Boolean) -> Unit)? = null,
             viewPagerSwipeController: ((enabled: Boolean) -> Unit)? = null,
-            onSingleTap: (() -> Unit)? = null
+            onSingleTap: (() -> Unit)? = null,
+            onVideoStarted: (() -> Unit)? = null
         ): PhotoPageViewHolder {
             val binding = ItemPhotoPageBinding.inflate(
                 LayoutInflater.from(parent.context),
                 parent,
                 false
             )
-            return PhotoPageViewHolder(binding, onEdgeSwipe, viewPagerSwipeController, onSingleTap, modeController)
+            return PhotoPageViewHolder(
+                binding, onEdgeSwipe, viewPagerSwipeController, onSingleTap, modeController, onVideoStarted
+            )
         }
     }
 }

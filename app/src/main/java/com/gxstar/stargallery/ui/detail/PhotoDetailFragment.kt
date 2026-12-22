@@ -73,8 +73,12 @@ class PhotoDetailFragment : Fragment() {
     private var isDragging = false
     private var imageWasZoomedOnDown = false
 
-    // 是否处于全屏模式
+    // 是否处于全屏（沉浸）模式：topOverlay / bottomOverlay / 系统栏一并隐藏
     private var isFullscreen = false
+
+    // 底部系统手势条高度（px）。hide 系统栏后 insets 可能归零，这里记住最后一次有效值，
+    // 供沉浸模式下把视频进度条抬到手势条上方。
+    private var systemBarsBottomPx = 0
 
     // 当前页面是否可以左右滑动切换
     private var canSwipeToSwitch = true
@@ -221,6 +225,7 @@ class PhotoDetailFragment : Fragment() {
     private fun setupWindowInsets() {
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, windowInsets ->
             val systemBars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
+            if (systemBars.bottom > 0) systemBarsBottomPx = systemBars.bottom
 
             // 玻璃层接管系统栏避让：状态栏/手势条高度一律做成**容器**的 padding，
             // 玻璃块自身保持 46dp 原尺寸——若把 inset 塞进玻璃内部 padding，
@@ -229,6 +234,9 @@ class PhotoDetailFragment : Fragment() {
 
             val baseMargin = (12 * resources.displayMetrics.density).toInt()
             binding.bottomOverlay.setPadding(0, 0, 0, baseMargin + systemBars.bottom)
+
+            // inset 变化（首次布局 / 旋转 / 分屏）后重算视频控制器边距
+            binding.bottomOverlay.post { syncVideoControllerInsets() }
 
             windowInsets
         }
@@ -310,7 +318,11 @@ class PhotoDetailFragment : Fragment() {
         binding.dockFilmstrip.visibility = if (landscape && hasFilmstripItems) View.VISIBLE else View.GONE
         binding.dockDivider.visibility = if (landscape && hasFilmstripItems) View.VISIBLE else View.GONE
 
-        binding.bottomOverlay.post { syncFilmstripToPager() }
+        binding.bottomOverlay.post {
+            syncFilmstripToPager()
+            // 底部栏结构变化（横竖屏切换、条目数变化）后，重算视频控制器边距
+            syncVideoControllerInsets()
+        }
     }
 
     /**
@@ -352,7 +364,8 @@ class PhotoDetailFragment : Fragment() {
             modeController = colorModeController,
             onEdgeSwipe = { canSwipeToSwitch = true },
             viewPagerSwipeController = { canSwipe -> canSwipeToSwitch = canSwipe },
-            onSingleTap = { toggleFullscreen() }
+            onSingleTap = { toggleFullscreen() },
+            onVideoStarted = { onVideoPlaybackStarted() }
         )
 
         binding.viewPager.adapter = pagerAdapter
@@ -377,8 +390,44 @@ class PhotoDetailFragment : Fragment() {
                 }
                 // 胶片条跟着翻页：换描边 + 把当前项滚到屏幕中央
                 syncFilmstripToPager()
+
+                // 切到非视频页时退出视频沉浸态，恢复 chrome；视频页由 onVideoStarted 接管
+                if (isFullscreen && pagerAdapter.getPhoto(position)?.isVideo != true) {
+                    setFullscreen(false)
+                }
+                // 翻页后新页面的 PlayerView 控制器边距需要按当前 chrome 状态就位
+                syncVideoControllerInsets()
             }
         })
+    }
+
+    /**
+     * 视频开始播放：进入沉浸式浏览（隐藏顶/底栏与系统栏），让进度条独占底部。
+     * 已经在沉浸态时不重复切换，只校准控制器边距。
+     */
+    private fun onVideoPlaybackStarted() {
+        if (!isFullscreen) setFullscreen(true)
+        syncVideoControllerInsets()
+    }
+
+    /**
+     * 按当前 chrome 状态给所有已加载的视频页设置控制器底部边距。
+     * - 沉浸（chrome 隐藏）：仅抬高手势条高度 + 8dp，进度条贴底且不被手势条吞掉
+     * - 普通（chrome 可见）：抬高 bottomOverlay 实测高度，进度条落在胶片条/底栏上方
+     *
+     * 由于 ViewPager 会预加载邻页，必须对全部已创建的视频页统一设置，
+     * 否则翻到预加载的视频页时进度条会先错位再跳。竖屏/横屏、深色/浅色主题
+     * 的差异都体现在 bottomOverlay 的实测高度里，无需分别处理。
+     */
+    private fun syncVideoControllerInsets() {
+        if (_binding == null || !::pagerAdapter.isInitialized) return
+        val density = resources.displayMetrics.density
+        val bottomPx = if (isFullscreen) {
+            systemBarsBottomPx + (8f * density).toInt()
+        } else {
+            binding.bottomOverlay.height
+        }
+        if (bottomPx > 0) pagerAdapter.applyVideoControllerInsets(bottomPx)
     }
 
     private fun setupViews() {
@@ -519,22 +568,35 @@ class PhotoDetailFragment : Fragment() {
     }
     
     /**
-     * 切换全屏模式
-     * 采用平滑的 Alpha 动画切换工具栏可见性
+     * 切换全屏（沉浸）模式：单击画面时调用。
      */
     private fun toggleFullscreen() {
-        isFullscreen = !isFullscreen
-        
+        setFullscreen(!isFullscreen)
+    }
+
+    /**
+     * 设置全屏（沉浸）模式，采用平滑 Alpha 动画切换工具栏可见性。
+     *
+     * 视频播放开始时会自动进入沉浸态；之后单击画面可在沉浸/普通间切换。
+     * 每次状态切换后同步视频控制器边距，保证进度条始终落在 chrome 的上方或贴底。
+     */
+    private fun setFullscreen(immersive: Boolean) {
+        if (isFullscreen == immersive) {
+            syncVideoControllerInsets()
+            return
+        }
+        isFullscreen = immersive
+
         val controller = WindowCompat.getInsetsController(requireActivity().window, requireActivity().window.decorView)
-        
-        if (isFullscreen) {
+
+        if (immersive) {
             controller.hide(WindowInsetsCompat.Type.systemBars())
             controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
 
             binding.rootContainer.setBackgroundColor(Color.BLACK)
             fadeView(binding.topOverlay, false)
             fadeView(binding.bottomOverlay, false)
-            updateSystemBarIcons(!isFullscreen)
+            updateSystemBarIcons(false)
         } else {
             controller.show(WindowInsetsCompat.Type.systemBars())
 
@@ -554,6 +616,10 @@ class PhotoDetailFragment : Fragment() {
                 android.content.res.Configuration.UI_MODE_NIGHT_YES
             updateSystemBarIcons(isLightTheme)
         }
+
+        // 边距立即算一次；退出沉浸时 bottomOverlay 有 200ms 淡入动画，完成后再按实测高度校准
+        syncVideoControllerInsets()
+        if (!immersive) binding.bottomOverlay.post { syncVideoControllerInsets() }
     }
 
     private fun fadeView(view: View, show: Boolean) {
@@ -796,6 +862,7 @@ class PhotoDetailFragment : Fragment() {
             controller.hide(WindowInsetsCompat.Type.systemBars())
         }
         updateSystemBarIcons(!isFullscreen)
+        binding.bottomOverlay.post { syncVideoControllerInsets() }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {

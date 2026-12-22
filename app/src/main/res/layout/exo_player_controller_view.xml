@@ -11,8 +11,10 @@
         android:layout_gravity="bottom"
         android:background="@drawable/gradient_bottom_to_top" />
 
-    <!-- 底部控制栏 - 位于底栏上方，使用 margin 确保不被底栏遮挡 -->
+    <!-- 底部控制栏 - marginBottom 由代码按 bottomOverlay 实测高度动态设置：
+         普通模式避开胶片条/底栏，沉浸模式只避手势条。XML 里的 56dp 仅作代码接管前的默认值。 -->
     <LinearLayout
+        android:id="@+id/videoControlsContainer"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"

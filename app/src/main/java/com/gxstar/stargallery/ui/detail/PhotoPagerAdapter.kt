@@ -19,7 +19,8 @@ class PhotoPagerAdapter(
     private val modeController: DetailColorModeController,
     private val onEdgeSwipe: ((isSwipeRight: Boolean) -> Unit)? = null,
     private val viewPagerSwipeController: ((enabled: Boolean) -> Unit)? = null,
-    private val onSingleTap: (() -> Unit)? = null
+    private val onSingleTap: (() -> Unit)? = null,
+    private val onVideoStarted: (() -> Unit)? = null
 ) : RecyclerView.Adapter<PhotoPagerAdapter.ViewHolder>() {
 
     private val photos = mutableListOf<Photo>()
@@ -127,7 +128,8 @@ class PhotoPagerAdapter(
             modeController = modeController,
             onEdgeSwipe = onEdgeSwipe,
             viewPagerSwipeController = viewPagerSwipeController,
-            onSingleTap = onSingleTap
+            onSingleTap = onSingleTap,
+            onVideoStarted = onVideoStarted
         )
         return ViewHolder(viewHolder)
     }
@@ -174,6 +176,16 @@ class PhotoPagerAdapter(
         photos.clear()
     }
     
+    /**
+     * 给所有已创建的视频页同步控制器底部边距。
+     * 预加载邻页也可能是视频，翻到时控制器必须已就位，否则进度条会闪一下再跳位。
+     */
+    fun applyVideoControllerInsets(bottomPx: Int) {
+        viewHolders.values.forEach { holder ->
+            if (holder.isVideoPage()) holder.applyVideoControllerInsets(bottomPx)
+        }
+    }
+
     /**
      * 获取当前可见的 ViewHolder
      */
