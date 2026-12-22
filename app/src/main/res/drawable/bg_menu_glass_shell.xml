@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 三点菜单内容层染色：覆盖在 LiquidGlassView 效果之上、菜单文字之下。
+     文字密集面板需要比胶囊按钮更高的不透明度保证可读性（约 40% 白/深色），
+     圆角 20dp 与玻璃面板一致。 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/menu_glass_scrim" />
+    <corners android:radius="20dp" />
+</shape>

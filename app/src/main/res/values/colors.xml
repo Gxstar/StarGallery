@@ -69,6 +69,8 @@
     <!-- 底部导航玻璃染色：2026-12 按 QWEA0 demo 配方改为 25% 白散射（原 #F2 近不透明白，
          玻璃发实看不出透光）；白色只由这一层承担，不再叠加内层白纱 -->
     <color name="nav_glass_tint">#40FFFFFF</color>
+    <!-- 三点菜单内容层白纱：文字密集面板，叠加在玻璃效果之上提升可读性（约 60% 白） -->
+    <color name="menu_glass_scrim">#99FFFFFF</color>
     <color name="glass_indicator_bg">#1F000000</color>
     <color name="nav_item_idle">#3A3A40</color>
     <color name="nav_item_active">#000000</color>

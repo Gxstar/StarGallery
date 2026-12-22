@@ -273,6 +273,19 @@
     <string name="settings_hdr_display">Super Dynamic Display</string>
     <string name="settings_hdr_display_summary">Render HDR photos with high dynamic range when enabled</string>
 
+    <!-- Overflow menu groups and current values -->
+    <string name="menu_group_browse">Browse</string>
+    <string name="menu_group_library">Library</string>
+    <string name="menu_group_app">App</string>
+    <string name="columns_value">%d columns</string>
+
+    <!-- Settings sections -->
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_section_content">Content</string>
+    <string name="settings_section_about">About</string>
+    <string name="settings_about_entry">About StarGallery</string>
+    <string name="about_section_info">About &amp; legal</string>
+
     <!-- Image editing -->
     <string name="save">Save</string>
     <string name="saved">Saved</string>

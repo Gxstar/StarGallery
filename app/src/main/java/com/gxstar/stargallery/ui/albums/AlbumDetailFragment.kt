@@ -12,7 +12,6 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.PopupMenu
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.IntentSenderRequest
@@ -38,6 +37,7 @@ import com.gxstar.stargallery.databinding.FragmentPhotosBinding
 import com.gxstar.stargallery.ui.common.FloatingNavMetrics.applyHeaderTopInsets
 import com.gxstar.stargallery.ui.common.ExitAnimationFlashGuard
 import com.gxstar.stargallery.ui.common.GlassStyler
+import com.gxstar.stargallery.ui.common.OverflowMenu
 import com.gxstar.stargallery.ui.common.DeleteOptionsBottomSheet
 import com.gxstar.stargallery.ui.common.GridSpanCalculator
 import com.gxstar.stargallery.ui.common.GridSpanPreferences
@@ -77,6 +77,9 @@ class AlbumDetailFragment : Fragment() {
 
     @Inject
     lateinit var photoDetailListCache: PhotoDetailListCache
+
+    // 右上角玻璃菜单
+    private var overflowMenu: OverflowMenu? = null
 
     private var currentSpanCount = GridSpanCalculator.MIN_SPAN_COUNT
     private var itemSize = 0
@@ -251,7 +254,7 @@ class AlbumDetailFragment : Fragment() {
     }
 
     private fun setupClickListeners() {
-        binding.btnMore.setOnClickListener { view -> showPopupMenu(view) }
+        binding.btnMore.setOnClickListener { view -> toggleOverflowMenu(view) }
         binding.btnBack.setOnClickListener { exitSelectionMode() }
         binding.btnShare.setOnClickListener { shareSelectedPhotos() }
         binding.btnFavorite.setOnClickListener { favoriteSelectedPhotos() }
@@ -547,6 +550,7 @@ class AlbumDetailFragment : Fragment() {
         GlassStyler.apply(binding.glassActionPill, backdrop)
         GlassStyler.apply(binding.glassSelectionPill, backdrop)
         GlassStyler.apply(binding.glassSelectionActions, backdrop)
+        overflowMenu = OverflowMenu(binding, backdrop) { handleOverflowAction(it) }
         applyHeaderTopInsets(binding.topHeaderContent, binding.statusBarScrim)
         binding.topHeaderLayer.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             val h = binding.topHeaderLayer.height
@@ -562,24 +566,46 @@ class AlbumDetailFragment : Fragment() {
         }
     }
 
-    private fun showPopupMenu(view: View) {
-        val popupMenu = PopupMenu(requireContext(), view)
-        popupMenu.menuInflater.inflate(R.menu.menu_photos, popupMenu.menu)
-
-        popupMenu.menu.findItem(R.id.action_select)?.isVisible = false
-        popupMenu.menu.findItem(R.id.action_trash)?.isVisible = false
-        popupMenu.menu.findItem(R.id.action_about)?.isVisible = false
-        popupMenu.menu.findItem(R.id.action_refresh)?.isVisible = false
-
-        popupMenu.setOnMenuItemClickListener { menuItem ->
-            when (menuItem.itemId) {
-                R.id.action_sort -> { showSortDialog(); true }
-                R.id.action_group -> { showGroupDialog(); true }
-                R.id.action_columns -> { showColumnsDialog(); true }
-                else -> false
-            }
+    /** 相册详情只提供「浏览」组三项视图控制，每个可见项都绑定动作（修复旧菜单可见但无响应） */
+    private fun toggleOverflowMenu(anchor: View) {
+        val menu = overflowMenu ?: return
+        if (menu.isShowing) {
+            menu.dismiss()
+            return
         }
-        popupMenu.show()
+        val sortValue = when (viewModel.currentSortType.value) {
+            SortType.DATE_TAKEN -> getString(R.string.sort_by_date_taken)
+            SortType.DATE_ADDED -> getString(R.string.sort_by_date_added)
+        }
+        val groupValue = when (viewModel.currentGroupType.value) {
+            GroupType.DAY -> getString(R.string.group_by_day)
+            GroupType.MONTH -> getString(R.string.group_by_month)
+            GroupType.YEAR -> getString(R.string.group_by_year)
+        }
+        menu.show(
+            anchor,
+            listOf(
+                OverflowMenu.Section(
+                    getString(R.string.menu_group_browse),
+                    listOf(
+                        OverflowMenu.Item("sort", R.drawable.ic_sort, getString(R.string.sort_by), sortValue),
+                        OverflowMenu.Item("group", R.drawable.ic_group, getString(R.string.group_by), groupValue),
+                        OverflowMenu.Item(
+                            "columns", R.drawable.ic_grid, getString(R.string.columns),
+                            getString(R.string.columns_value, currentSpanCount)
+                        )
+                    )
+                )
+            )
+        )
+    }
+
+    private fun handleOverflowAction(id: String) {
+        when (id) {
+            "sort" -> showSortDialog()
+            "group" -> showGroupDialog()
+            "columns" -> showColumnsDialog()
+        }
     }
 
     private fun showSortDialog() {

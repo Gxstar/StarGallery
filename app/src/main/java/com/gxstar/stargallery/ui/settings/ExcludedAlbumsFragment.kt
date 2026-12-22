@@ -11,6 +11,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import com.gxstar.stargallery.R
 import com.gxstar.stargallery.data.repository.MediaRepository
+import com.gxstar.stargallery.ui.common.constrainContentMaxWidth
 import com.gxstar.stargallery.databinding.FragmentExcludedAlbumsBinding
 import com.gxstar.stargallery.util.ExcludedAlbumManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -43,6 +44,8 @@ class ExcludedAlbumsFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+
+        binding.root.constrainContentMaxWidth()
 
         binding.toolbar.setNavigationOnClickListener {
             findNavController().navigateUp()

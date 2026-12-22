@@ -9,6 +9,7 @@ import android.view.ViewGroup
 import androidx.fragment.app.Fragment
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
+import com.gxstar.stargallery.ui.common.constrainContentMaxWidth
 import com.gxstar.stargallery.databinding.FragmentThirdPartyLibrariesBinding
 import com.gxstar.stargallery.databinding.ItemLibraryBinding
 import dagger.hilt.android.AndroidEntryPoint
@@ -45,6 +46,8 @@ class ThirdPartyLibrariesFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+
+        binding.root.constrainContentMaxWidth()
 
         binding.toolbar.setNavigationOnClickListener {
             findNavController().navigateUp()

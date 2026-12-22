@@ -592,4 +592,48 @@
 
     </androidx.constraintlayout.widget.ConstraintLayout>
 
+    <!-- 三点菜单遮罩：点击任意处关闭玻璃菜单，gallery 网格仍可见 -->
+    <View
+        android:id="@+id/menuScrim"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@android:color/transparent"
+        android:clickable="true"
+        android:focusable="true"
+        android:visibility="gone" />
+
+    <!-- 三点菜单：与顶栏同源液态玻璃，实时采样照片网格；容器内容由 OverflowMenu 动态构建 -->
+    <com.example.liquidglass.LiquidGlassView
+        android:id="@+id/glassOverflowMenu"
+        android:layout_width="224dp"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:layout_marginEnd="12dp"
+        android:clipChildren="false"
+        android:visibility="gone"
+        app:adaptiveTint="false"
+        app:blurAmount="0.055"
+        app:cornerRadius="20dp"
+        app:glassMaterial="regular"
+        app:glassTint="@color/nav_glass_tint"
+        app:glassTintStrength="1.0">
+
+        <ScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_menu_glass_shell"
+            android:fillViewport="false"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:id="@+id/overflowMenuContainer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingVertical="6dp" />
+
+        </ScrollView>
+
+    </com.example.liquidglass.LiquidGlassView>
+
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

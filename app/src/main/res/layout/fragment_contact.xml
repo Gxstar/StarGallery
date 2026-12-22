@@ -16,7 +16,7 @@
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
             android:layout_height="?attr/actionBarSize"
-            android:background="@color/background_white"
+            android:background="@color/background"
             app:title="@string/contact_title"
             app:navigationIcon="@drawable/ic_back"/>
 

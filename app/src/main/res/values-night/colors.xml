@@ -66,6 +66,8 @@
     <color name="glass_nav_border">#26FFFFFF</color>
     <!-- 底部导航玻璃染色（夜间）：25% 深色散射，与日间对称 -->
     <color name="nav_glass_tint">#401C1C1E</color>
+    <!-- 三点菜单内容层白纱（夜间）：与日间对称，约 60% 深色保证白字可读 -->
+    <color name="menu_glass_scrim">#991C1C1E</color>
     <color name="glass_indicator_bg">#29FFFFFF</color>
     <color name="nav_item_idle">#A5A5AB</color>
     <color name="nav_item_active">#FFFFFF</color>

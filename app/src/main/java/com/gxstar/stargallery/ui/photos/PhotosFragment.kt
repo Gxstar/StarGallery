@@ -13,7 +13,6 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
-import android.widget.PopupMenu
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
@@ -50,6 +49,7 @@ import com.gxstar.stargallery.ui.common.ExitAnimationFlashGuard
 import com.gxstar.stargallery.ui.common.FloatingNavMetrics.applyFloatingNavBottomInset
 import com.gxstar.stargallery.ui.common.FloatingNavMetrics.applyHeaderTopInsets
 import com.gxstar.stargallery.ui.common.GlassStyler
+import com.gxstar.stargallery.ui.common.OverflowMenu
 import com.gxstar.stargallery.ui.common.GridSpanCalculator
 import com.gxstar.stargallery.ui.common.GridSpanPreferences
 import com.gxstar.stargallery.ui.photos.action.BatchActionHandler
@@ -108,6 +108,9 @@ class PhotosFragment : Fragment() {
     @Inject
     lateinit var photoDetailListCache: PhotoDetailListCache
 
+    // 右上角玻璃菜单
+    private var overflowMenu: OverflowMenu? = null
+
     // 状态
     private var currentSpanCount = GridSpanCalculator.MIN_SPAN_COUNT
     private var itemSize = 0
@@ -133,6 +136,13 @@ class PhotosFragment : Fragment() {
     private val backPressedCallback = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
             selectionManager.exitSelectionMode()
+        }
+    }
+
+    /** 搜索态返回键：只退出搜索，不退出 App（与 AlbumsFragment 的 searchBackCallback 一致） */
+    private val searchBackCallback = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() {
+            exitSearchMode()
         }
     }
 
@@ -195,6 +205,7 @@ class PhotosFragment : Fragment() {
         super.onCreate(savedInstanceState)
         intentSenderManager = IntentSenderManager(this)
         requireActivity().onBackPressedDispatcher.addCallback(this, backPressedCallback)
+        requireActivity().onBackPressedDispatcher.addCallback(this, searchBackCallback)
         setupSettings()
         initAdapter()
         initManagers()
@@ -293,6 +304,7 @@ class PhotosFragment : Fragment() {
         GlassStyler.apply(binding.btnSearchClear, backdrop)
         GlassStyler.apply(binding.glassSelectionPill, backdrop)
         GlassStyler.apply(binding.glassSelectionActions, backdrop)
+        overflowMenu = OverflowMenu(binding, backdrop) { handleOverflowAction(it) }
 
         applyHeaderTopInsets(binding.topHeaderContent, binding.statusBarScrim)
         headerFadeDistancePx = 72f * resources.displayMetrics.density
@@ -503,7 +515,7 @@ class PhotosFragment : Fragment() {
     }
 
     private fun setupClickListeners() {
-        binding.btnMore.setOnClickListener { showPopupMenu(it) }
+        binding.btnMore.setOnClickListener { toggleOverflowMenu(it) }
         binding.btnFilter.setOnClickListener { viewModel.toggleFavoritesOnly() }
         binding.btnFilterExif.setOnClickListener { showFilterSheet() }
         binding.btnBack.setOnClickListener { selectionManager.exitSelectionMode() }
@@ -518,6 +530,7 @@ class PhotosFragment : Fragment() {
      * 进入搜索模式：显示 searchToolbar，隐藏 normalToolbar
      */
     private fun enterSearchMode() {
+        searchBackCallback.isEnabled = true
         binding.normalToolbar.visibility = View.GONE
         binding.searchToolbar.visibility = View.VISIBLE
         binding.etSearch.requestFocus()
@@ -533,6 +546,7 @@ class PhotosFragment : Fragment() {
      * 退出搜索模式：隐藏 searchToolbar，恢复 normalToolbar
      */
     private fun exitSearchMode() {
+        searchBackCallback.isEnabled = false
         viewModel.setSearchQuery(null)
         binding.searchToolbar.visibility = View.GONE
         binding.normalToolbar.visibility = View.VISIBLE
@@ -969,30 +983,75 @@ class PhotosFragment : Fragment() {
         }
     }
 
-    private fun showPopupMenu(view: View) {
-        val popupMenu = PopupMenu(requireContext(), view)
-        popupMenu.menuInflater.inflate(R.menu.menu_photos, popupMenu.menu)
-
-        popupMenu.menu.findItem(R.id.action_select)?.title =
-            if (selectionManager.isSelectionMode.value) getString(R.string.cancel_select)
-            else getString(R.string.select)
-
-        popupMenu.setOnMenuItemClickListener { menuItem ->
-            when (menuItem.itemId) {
-                R.id.action_select -> { selectionManager.toggleSelectionMode(); true }
-                R.id.action_sort -> { showSortDialog(); true }
-                R.id.action_group -> { showGroupDialog(); true }
-                R.id.action_columns -> { showColumnsDialog(); true }
-                R.id.action_refresh -> { refreshData(); true }
-                R.id.action_theme -> { showThemeDialog(); true }
-                R.id.action_trash -> { navigateToTrash(); true }
-                R.id.action_hidden -> { navigateToHidden(); true }
-                R.id.action_about -> { navigateToAbout(); true }
-                R.id.action_settings -> { navigateToSettings(); true }
-                else -> false
-            }
+    /** 右上角玻璃菜单：按「浏览 / 图库 / 应用」分组，带当前值，主题与关于收敛到设置页 */
+    private fun toggleOverflowMenu(anchor: View) {
+        val menu = overflowMenu ?: return
+        if (menu.isShowing) {
+            menu.dismiss()
+            return
         }
-        popupMenu.show()
+        val sortValue = when (viewModel.currentSortType.value) {
+            SortType.DATE_TAKEN -> getString(R.string.sort_by_date_taken)
+            SortType.DATE_ADDED -> getString(R.string.sort_by_date_added)
+        }
+        val groupValue = when (viewModel.currentGroupType.value) {
+            GroupType.DAY -> getString(R.string.group_by_day)
+            GroupType.MONTH -> getString(R.string.group_by_month)
+            GroupType.YEAR -> getString(R.string.group_by_year)
+        }
+        val selectTitle = if (selectionManager.isSelectionMode.value) {
+            getString(R.string.cancel_select)
+        } else {
+            getString(R.string.select)
+        }
+
+        menu.show(
+            anchor,
+            listOf(
+                OverflowMenu.Section(
+                    getString(R.string.menu_group_browse),
+                    listOf(
+                        OverflowMenu.Item("select", R.drawable.ic_check_circle, selectTitle),
+                        OverflowMenu.Item("sort", R.drawable.ic_sort, getString(R.string.sort_by), sortValue),
+                        OverflowMenu.Item("group", R.drawable.ic_group, getString(R.string.group_by), groupValue),
+                        OverflowMenu.Item(
+                            "columns", R.drawable.ic_grid, getString(R.string.columns),
+                            getString(R.string.columns_value, currentSpanCount)
+                        ),
+                        OverflowMenu.Item("refresh", R.drawable.ic_refresh, getString(R.string.refresh_media))
+                    )
+                ),
+                OverflowMenu.Section(
+                    getString(R.string.menu_group_library),
+                    listOf(
+                        OverflowMenu.Item("trash", R.drawable.ic_trash_outline, getString(R.string.trash_title)),
+                        OverflowMenu.Item("hidden", R.drawable.ic_visibility_off, getString(R.string.hidden_title))
+                    )
+                ),
+                OverflowMenu.Section(
+                    getString(R.string.menu_group_app),
+                    listOf(
+                        OverflowMenu.Item(
+                            "settings", R.drawable.ic_settings, getString(R.string.settings),
+                            showArrow = true
+                        )
+                    )
+                )
+            )
+        )
+    }
+
+    private fun handleOverflowAction(id: String) {
+        when (id) {
+            "select" -> selectionManager.toggleSelectionMode()
+            "sort" -> showSortDialog()
+            "group" -> showGroupDialog()
+            "columns" -> showColumnsDialog()
+            "refresh" -> refreshData()
+            "trash" -> navigateToTrash()
+            "hidden" -> navigateToHidden()
+            "settings" -> navigateToSettings()
+        }
     }
 
     private fun showSortDialog() {
@@ -1442,6 +1501,8 @@ class PhotosFragment : Fragment() {
         lastGridPaddingTop = binding.rvPhotos.paddingTop
         viewModel.lastGridPaddingTop = lastGridPaddingTop
         (activity as? MainActivity)?.unbindBottomSearch(this)
+        // view 重建后 searchToolbar 回到 XML 默认 GONE，重置回调避免不可见搜索态拦截返回键
+        searchBackCallback.isEnabled = false
         mediaChangeDetector.destroy()
         selectionManager.clear()
         gridLayoutManager?.spanSizeLookup = null

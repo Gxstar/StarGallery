@@ -6,6 +6,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.fragment.app.Fragment
 import androidx.navigation.fragment.findNavController
+import com.gxstar.stargallery.ui.common.constrainContentMaxWidth
 import com.gxstar.stargallery.databinding.FragmentPrivacyPolicyBinding
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -30,6 +31,8 @@ class PrivacyPolicyFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+
+        binding.root.constrainContentMaxWidth()
 
         binding.toolbar.setNavigationOnClickListener {
             findNavController().navigateUp()

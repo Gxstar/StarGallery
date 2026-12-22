@@ -1,15 +1,18 @@
 package com.gxstar.stargallery.ui.settings
 
+import android.content.SharedPreferences
 import android.os.Bundle
-import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.coordinatorlayout.widget.CoordinatorLayout
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.fragment.app.Fragment
 import androidx.navigation.fragment.findNavController
+import com.gxstar.stargallery.BuildConfig
 import com.gxstar.stargallery.R
+import com.gxstar.stargallery.StarGalleryApp
 import com.gxstar.stargallery.databinding.FragmentSettingsBinding
+import com.gxstar.stargallery.ui.common.constrainContentMaxWidth
 import com.gxstar.stargallery.util.ExcludedAlbumManager
 import com.gxstar.stargallery.util.HdrDisplayManager
 import com.gxstar.stargallery.util.LocaleManager
@@ -32,6 +35,9 @@ class SettingsFragment : Fragment() {
     @Inject
     lateinit var hdrDisplayManager: HdrDisplayManager
 
+    @Inject
+    lateinit var sharedPreferences: SharedPreferences
+
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
@@ -48,33 +54,67 @@ class SettingsFragment : Fragment() {
             findNavController().navigateUp()
         }
 
+        updateThemeSummary()
         updateLanguageSummary()
         updateExcludedSummary()
+        binding.tvAboutVersion.text = getString(R.string.version, BuildConfig.VERSION_NAME)
         setupHdrSwitch()
-        applyContentMaxWidth()
+        binding.root.constrainContentMaxWidth()
 
+        binding.itemTheme.setOnClickListener { showThemeDialog() }
         binding.itemLanguage.setOnClickListener { showLanguageDialog() }
         binding.itemExcludedAlbums.setOnClickListener {
             findNavController().navigate(R.id.action_settingsFragment_to_excludedAlbumsFragment)
         }
+        binding.itemAbout.setOnClickListener {
+            findNavController().navigate(R.id.action_settingsFragment_to_aboutFragment)
+        }
     }
 
-    /**
-     * 平板（宽度 >= 600dp）上将设置页内容（顶栏 + 列表）限制为 640dp 并水平居中，
-     * 避免选项行在平板上被拉伸到全宽。
-     */
-    private fun applyContentMaxWidth() {
-        if (resources.configuration.screenWidthDp < 600) return
-        val maxWidthPx = (640 * resources.displayMetrics.density).toInt()
-            .coerceAtMost(resources.displayMetrics.widthPixels)
-        val root = binding.root as? ViewGroup ?: return
-        for (i in 0 until root.childCount) {
-            val child = root.getChildAt(i)
-            val lp = child.layoutParams as? CoordinatorLayout.LayoutParams ?: continue
-            lp.width = maxWidthPx
-            lp.gravity = Gravity.CENTER_HORIZONTAL
-            child.layoutParams = lp
+    private fun updateThemeSummary() {
+        val mode = sharedPreferences.getInt(
+            StarGalleryApp.KEY_THEME_MODE,
+            StarGalleryApp.DEFAULT_THEME_MODE
+        )
+        binding.tvThemeSummary.text = when (mode) {
+            AppCompatDelegate.MODE_NIGHT_NO -> getString(R.string.theme_light)
+            AppCompatDelegate.MODE_NIGHT_YES -> getString(R.string.theme_dark)
+            else -> getString(R.string.theme_system)
         }
+    }
+
+    private fun showThemeDialog() {
+        val currentMode = sharedPreferences.getInt(
+            StarGalleryApp.KEY_THEME_MODE,
+            StarGalleryApp.DEFAULT_THEME_MODE
+        )
+        val checkedIndex = when (currentMode) {
+            AppCompatDelegate.MODE_NIGHT_NO -> 1
+            AppCompatDelegate.MODE_NIGHT_YES -> 2
+            else -> 0
+        }
+        val options = arrayOf(
+            getString(R.string.theme_system),
+            getString(R.string.theme_light),
+            getString(R.string.theme_dark)
+        )
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.theme)
+            .setSingleChoiceItems(options, checkedIndex) { dialog, which ->
+                val mode = when (which) {
+                    1 -> AppCompatDelegate.MODE_NIGHT_NO
+                    2 -> AppCompatDelegate.MODE_NIGHT_YES
+                    else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+                }
+                sharedPreferences.edit()
+                    .putInt(StarGalleryApp.KEY_THEME_MODE, mode)
+                    .apply()
+                AppCompatDelegate.setDefaultNightMode(mode)
+                dialog.dismiss()
+                requireActivity().recreate()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
     }
 
     private fun updateLanguageSummary() {
