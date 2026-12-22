@@ -162,21 +162,8 @@ jobs:
           files: dist/*
 
       # 预发布附件按当前产物名覆盖；自动版本号后文件名随版本变化，先清掉旧名字的附件免得下载到过期包
-      - name: 清理 latest-debug 过期附件
-        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if gh release view latest-debug >/dev/null 2>&1; then
-            for name in $(gh release view latest-debug --json assets -q '.assets[].name'); do
-              if [ ! -f "dist/$name" ]; then
-                echo "删除过期附件: $name"
-                gh release delete-asset latest-debug "$name" -y || true
-              fi
-            done
-          fi
-
       # 推送到 main → 持续更新「latest-debug」预发布，方便手机直接下载最新开发包
+      # 注意顺序：必须先上传新产物，再清理过期附件；反过来一旦上传失败会让 release 暂时丢包
       - name: 更新 latest-debug 预发布（main 分支）
         if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
@@ -191,3 +178,18 @@ jobs:
             - Debug 包使用 Android 默认 debug 签名，可直接安装体验
             - 正式版请下载 `v*` 标签对应的 GitHub Release
           files: dist/*
+
+      # 预发布附件按当前产物名覆盖；自动版本号后文件名随版本变化，上传成功后再清掉旧名字的附件
+      - name: 清理 latest-debug 过期附件
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view latest-debug >/dev/null 2>&1; then
+            for name in $(gh release view latest-debug --json assets -q '.assets[].name'); do
+              if [ ! -f "dist/$name" ]; then
+                echo "删除过期附件: $name"
+                gh release delete-asset latest-debug "$name" -y || true
+              fi
+            done
+          fi
