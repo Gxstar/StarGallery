@@ -1,12 +1,9 @@
 package com.gxstar.stargallery.ui.photos
 
 import com.gxstar.stargallery.data.model.SortType
-import android.Manifest
 import android.content.SharedPreferences
-import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
 import android.view.LayoutInflater
@@ -32,10 +29,8 @@ import com.bumptech.glide.Glide
 import com.bumptech.glide.integration.recyclerview.RecyclerViewPreloader
 import com.bumptech.glide.util.ViewPreloadSizeProvider
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import androidx.appcompat.app.AppCompatDelegate
 import com.gxstar.stargallery.MainActivity
 import com.gxstar.stargallery.R
-import com.gxstar.stargallery.StarGalleryApp
 import com.gxstar.stargallery.data.model.Photo
 import com.gxstar.stargallery.data.repository.MediaRepository
 import com.gxstar.stargallery.databinding.FragmentPhotosBinding
@@ -602,20 +597,6 @@ class PhotosFragment : Fragment() {
         } else {
             navigateToDetail(photo)
         }
-    }
-
-    /**
-     * 根据照片 ID 找到其在 RecyclerView 中的位置
-     */
-    private fun findPhotoPosition(photoId: Long): Int {
-        val snapshot = photoAdapter?.currentList ?: return RecyclerView.NO_POSITION
-        for (i in 0 until snapshot.size) {
-            val item = snapshot[i]
-            if (item is PhotoModel.PhotoItem && item.photo.id == photoId) {
-                return i
-            }
-        }
-        return RecyclerView.NO_POSITION
     }
 
     private fun handleShareAction() {
@@ -1195,44 +1176,6 @@ class PhotosFragment : Fragment() {
         setupGlidePreloader()
     }
 
-    private fun showThemeDialog() {
-        val currentMode = sharedPreferences.getInt(
-            StarGalleryApp.KEY_THEME_MODE,
-            StarGalleryApp.DEFAULT_THEME_MODE
-        )
-        val checkedIndex = when (currentMode) {
-            AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM -> 0
-            AppCompatDelegate.MODE_NIGHT_NO -> 1
-            AppCompatDelegate.MODE_NIGHT_YES -> 2
-            else -> 0
-        }
-
-        val items = arrayOf(
-            getString(R.string.theme_system),
-            getString(R.string.theme_light),
-            getString(R.string.theme_dark)
-        )
-
-        MaterialAlertDialogBuilder(requireContext())
-            .setTitle(R.string.theme)
-            .setSingleChoiceItems(items, checkedIndex) { dialog, which ->
-                val mode = when (which) {
-                    0 -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
-                    1 -> AppCompatDelegate.MODE_NIGHT_NO
-                    2 -> AppCompatDelegate.MODE_NIGHT_YES
-                    else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
-                }
-                sharedPreferences.edit()
-                    .putInt(StarGalleryApp.KEY_THEME_MODE, mode)
-                    .apply()
-                AppCompatDelegate.setDefaultNightMode(mode)
-                dialog.dismiss()
-                requireActivity().recreate()
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
-    }
-
     /**
      * 刷新数据
      * 触发增量扫描将 MediaStore 变化同步到 Room，Room Flow 自动推送更新
@@ -1446,12 +1389,6 @@ class PhotosFragment : Fragment() {
         }
     }
 
-    private fun navigateToAbout() {
-        saveScrollPosition()
-        val action = PhotosFragmentDirections.actionPhotosFragmentToAboutFragment()
-        findNavController().navigate(action)
-    }
-
     private fun navigateToSettings() {
         saveScrollPosition()
         val action = PhotosFragmentDirections.actionPhotosFragmentToSettingsFragment()
@@ -1519,8 +1456,6 @@ class PhotosFragment : Fragment() {
     }
 
     companion object {
-        private const val ITEM_VIEW_CACHE_SIZE = 24
-
         private const val SPAN_COUNT_PREFIX = "span_count"
         private const val KEY_SORT_TYPE = "sort_type"
         private const val KEY_GROUP_TYPE = "group_type"

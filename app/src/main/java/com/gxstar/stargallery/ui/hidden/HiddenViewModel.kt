@@ -3,9 +3,9 @@ package com.gxstar.stargallery.ui.hidden
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gxstar.stargallery.data.local.db.PhotoDao
+import com.gxstar.stargallery.data.local.db.toPhoto
 import com.gxstar.stargallery.data.model.Photo
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,28 +27,7 @@ class HiddenViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             photoDao.getAllPhotosFlow().collect { entities ->
-                _photos.value = entities.filter { it.isHidden }.map {
-                    Photo(
-                        id = it.id,
-                        uri = android.net.Uri.parse(it.uri),
-                        dateTaken = it.dateTaken,
-                        dateModified = it.dateModified,
-                        dateAdded = it.dateAdded,
-                        mimeType = it.mimeType,
-                        width = it.width,
-                        height = it.height,
-                        size = it.size,
-                        bucketId = it.bucketId,
-                        bucketName = it.bucketName,
-                        latitude = it.latitude,
-                        longitude = it.longitude,
-                        orientation = it.orientation,
-                        isFavorite = it.isFavorite,
-                        isHidden = it.isHidden,
-                        isHdr = it.isHdr,
-                        thumbnailPath = it.thumbnailPath
-                    )
-                }
+                _photos.value = entities.filter { it.isHidden }.map { it.toPhoto() }
             }
         }
     }

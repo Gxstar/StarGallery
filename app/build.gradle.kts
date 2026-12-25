@@ -107,6 +107,11 @@ android {
         viewBinding = true
         buildConfig = true
     }
+    lint {
+        // 存量 warning 暂不阻断，但任何新增 error 必须拦下
+        abortOnError = true
+        warningsAsErrors = false
+    }
     buildToolsVersion = "36.0.0"
 }
 
@@ -163,7 +168,6 @@ dependencies {
     // 依赖注入 - Hilt
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
-    implementation(libs.hilt.navigation.fragment)
 
     // 导航 - Navigation
     implementation(libs.androidx.navigation.fragment)

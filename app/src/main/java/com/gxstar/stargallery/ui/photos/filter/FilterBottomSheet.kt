@@ -6,7 +6,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import androidx.core.content.ContextCompat
-import androidx.fragment.app.viewModels
+import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -32,7 +32,8 @@ class FilterBottomSheet : BottomSheetDialogFragment() {
     private var _binding: LayoutBottomSheetFilterBinding? = null
     private val binding get() = _binding!!
 
-    private val viewModel: PhotosViewModel by viewModels({ requireParentFragment() })
+    // 必须与 PhotosFragment 同用 activityViewModels()，否则面板拿到的是另一个实例，选择不会作用到首页列表
+    private val viewModel: PhotosViewModel by activityViewModels()
 
     /** 当前展开的维度，null 表示停留在主视图 */
     private var currentDimension: FilterDimension? = null

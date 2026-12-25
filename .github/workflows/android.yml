@@ -94,8 +94,16 @@ jobs:
       - name: 单元测试
         run: ./gradlew :app:testDebugUnitTest --stacktrace
 
+      - name: Lint 检查
+        run: ./gradlew :app:lintDebug --stacktrace
+
       - name: 构建 Debug APK
         run: ./gradlew :app:assembleDebug --stacktrace
+
+      - name: 16KB 页对齐校验（Android 15+ 上架要求）
+        run: |
+          APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 "$APK"
 
       - name: 构建 Release APK（已配置签名时）
         if: steps.signing.outputs.signed == 'true'

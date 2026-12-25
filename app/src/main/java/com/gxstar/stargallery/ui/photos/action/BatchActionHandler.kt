@@ -1,6 +1,5 @@
 package com.gxstar.stargallery.ui.photos.action
 
-import android.app.Activity
 import android.content.Intent
 import android.content.IntentSender
 import android.net.Uri
@@ -9,11 +8,9 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.IntentSenderRequest
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
-import androidx.lifecycle.lifecycleScope
 import com.gxstar.stargallery.R
 import com.gxstar.stargallery.data.model.Photo
 import com.gxstar.stargallery.data.repository.MediaRepository
-import com.gxstar.stargallery.ui.common.DeleteOptionsBottomSheet
 import kotlinx.coroutines.launch
 
 /**
@@ -101,34 +98,6 @@ class BatchActionHandler(
     }
 
     /**
-     * 显示删除选项对话框
-     * @return 是否需要启动 IntentSender
-     */
-    fun showDeleteOptions(
-        photos: List<Photo>,
-        trashLauncher: ActivityResultLauncher<IntentSenderRequest>,
-        deleteLauncher: ActivityResultLauncher<IntentSenderRequest>,
-        onIntentNotNeeded: () -> Unit
-    ): Boolean {
-        if (photos.isEmpty()) {
-            return false
-        }
-
-        DeleteOptionsBottomSheet.newInstance(
-            onMoveToTrash = {
-                moveToTrash(photos, trashLauncher, onIntentNotNeeded)
-            },
-            onDeletePermanently = {
-                deletePermanently(photos, deleteLauncher, onIntentNotNeeded)
-            }
-        ).show(fragmentManager, DeleteOptionsBottomSheet.TAG)
-
-        // 返回 true 表示会启动 IntentSender（假设通常需要）
-        // 实际是否启动在 lambda 中处理
-        return true
-    }
-
-    /**
      * 移至回收站
      */
     fun moveToTrash(
@@ -185,30 +154,6 @@ class BatchActionHandler(
                 Toast.LENGTH_SHORT
             ).show()
             onComplete()
-        }
-    }
-
-    /**
-     * 处理 IntentSender 结果
-     */
-    fun handleIntentSenderResult(
-        resultCode: Int,
-        actionType: Int,
-        onSuccess: () -> Unit
-    ) {
-        if (resultCode == Activity.RESULT_OK) {
-            val message = when (actionType) {
-                FAVORITE_ACTION_ADD -> fragment.getString(R.string.added_to_favorite)
-                FAVORITE_ACTION_REMOVE -> fragment.getString(R.string.removed_from_favorite)
-                FAVORITE_ACTION_MIXED -> fragment.getString(R.string.favorite_toggled)
-                DELETE_ACTION_TRASH -> fragment.getString(R.string.moved_to_trash)
-                DELETE_ACTION_PERMANENT -> fragment.getString(R.string.deleted)
-                else -> null
-            }
-            message?.let {
-                Toast.makeText(fragment.requireContext(), it, Toast.LENGTH_SHORT).show()
-            }
-            onSuccess()
         }
     }
 

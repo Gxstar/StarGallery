@@ -66,37 +66,4 @@ class IntentSenderManager(private val fragment: Fragment) {
     fun setDeleteCallback(onResult: (Boolean) -> Unit) {
         deleteCallback = onResult
     }
-
-    /**
-     * 启动收藏操作
-     */
-    fun launchFavorite(
-        request: IntentSenderRequest,
-        onResult: (Boolean) -> Unit
-    ) {
-        favoriteCallback = onResult
-        favoriteLauncher.launch(request)
-    }
-
-    /**
-     * 启动移至回收站操作
-     */
-    fun launchTrash(
-        request: IntentSenderRequest,
-        onResult: (Boolean) -> Unit
-    ) {
-        trashCallback = onResult
-        trashLauncher.launch(request)
-    }
-
-    /**
-     * 启动永久删除操作
-     */
-    fun launchDelete(
-        request: IntentSenderRequest,
-        onResult: (Boolean) -> Unit
-    ) {
-        deleteCallback = onResult
-        deleteLauncher.launch(request)
-    }
 }

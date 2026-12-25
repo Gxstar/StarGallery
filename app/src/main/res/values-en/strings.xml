@@ -229,6 +229,16 @@
     <string name="filter_unknown_device">Unknown device</string>
     <string name="filter_clear">Clear filter</string>
     <string name="filter_selected_count">%d selected</string>
+    <string name="filter_unknown">Unknown</string>
+    <string name="filter_clear_all">Clear all filters</string>
+    <string name="filter_favorites_only">Favorites only</string>
+    <string name="filter_option_count">%1$s  %2$d</string>
+    <string name="filter_chip_favorites">Favorites only</string>
+    <string name="filter_chip_search">Search: %1$s</string>
+    <string name="filter_chip_dimension">%1$s: %2$s</string>
+    <string name="filter_chip_excluded_albums">%1$d albums excluded</string>
+    <string name="filter_chip_remove">Remove this filter</string>
+    <string name="filter_excluded_albums_hint">Manage excluded albums on the Albums tab</string>
 
     <!-- Photo Info Bottom Sheet -->
     <string name="photo_info_device">Device</string>
@@ -322,7 +332,7 @@
     <string name="album_meta_count_date">%1$s · %2$s</string>
     <string name="memory_tag_on_this_day">On this day</string>
     <string name="memory_tag_month">Monthly</string>
-    <string name="memory_month_title">Monthly Memories</string>
+    <string name="memory_month_title">Memories from month %1$d</string>
     <string name="memory_date_full">%2$d/%3$d/%1$d</string>
     <string name="memory_month_date">%2$d/%1$d</string>
     <string name="memory_subtitle">%1$s · %2$s</string>

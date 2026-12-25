@@ -6,10 +6,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gxstar.stargallery.data.local.db.PhotoDao
 import com.gxstar.stargallery.data.local.db.PhotoEntity
+import com.gxstar.stargallery.data.local.db.toPhoto
 import com.gxstar.stargallery.data.local.preferences.ScanPreferences
 import com.gxstar.stargallery.data.local.scanner.MediaScanner
 import com.gxstar.stargallery.data.model.Photo
-import com.gxstar.stargallery.data.repository.MediaRepository
 import com.gxstar.stargallery.ui.photos.filter.ActiveCondition
 import com.gxstar.stargallery.ui.photos.filter.FilterDimensionId
 import com.gxstar.stargallery.ui.photos.filter.FilterDimensions
@@ -546,31 +546,4 @@ class PhotosViewModel @Inject constructor(
     }
 
     fun getCurrentPhotoCount(): Int = filteredPhotoCount.value
-
-    /**
-     * 将 PhotoEntity 转换为 Photo
-     */
-    private fun PhotoEntity.toPhoto(): Photo {
-        return Photo(
-            id = id,
-            uri = android.net.Uri.parse(uri),
-            dateTaken = dateTaken,
-            dateModified = dateModified,
-            dateAdded = dateAdded,
-            mimeType = mimeType,
-            width = width,
-            height = height,
-            size = size,
-            bucketId = bucketId,
-            bucketName = bucketName,
-            latitude = latitude,
-            longitude = longitude,
-            orientation = orientation,
-            isFavorite = isFavorite,
-            isHidden = isHidden,
-            isHdr = isHdr,
-            thumbnailPath = thumbnailPath,
-            displayName = displayName
-        )
-    }
 }

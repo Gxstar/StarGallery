@@ -49,7 +49,7 @@
                 android:foreground="@drawable/ripple_circle"
                 android:scaleType="centerInside"
                 android:src="@drawable/ic_chevron_left"
-                android:tint="@color/nav_item_active" />
+                app:tint="@color/nav_item_active" />
 
         </com.example.liquidglass.LiquidGlassView>
 
@@ -130,7 +130,7 @@
                 android:foreground="@drawable/ripple_circle"
                 android:scaleType="centerInside"
                 android:src="@drawable/ic_more"
-                android:tint="@color/nav_item_active" />
+                app:tint="@color/nav_item_active" />
 
         </com.example.liquidglass.LiquidGlassView>
 
@@ -190,7 +190,7 @@
                     android:foreground="@drawable/ripple_circle"
                     android:scaleType="centerInside"
                     android:src="@drawable/ic_share_ios"
-                    android:tint="@color/nav_item_active" />
+                    app:tint="@color/nav_item_active" />
 
             </com.example.liquidglass.LiquidGlassView>
 
@@ -231,7 +231,7 @@
                             android:layout_gravity="center"
                             android:contentDescription="@string/favorite"
                             android:src="@drawable/ic_favorite"
-                            android:tint="@color/nav_item_active" />
+                            app:tint="@color/nav_item_active" />
 
                     </FrameLayout>
 
@@ -247,7 +247,7 @@
                             android:layout_gravity="center"
                             android:contentDescription="@string/info"
                             android:src="@drawable/ic_info"
-                            android:tint="@color/nav_item_active" />
+                            app:tint="@color/nav_item_active" />
 
                     </FrameLayout>
 
@@ -263,7 +263,7 @@
                             android:layout_gravity="center"
                             android:contentDescription="@string/edit"
                             android:src="@drawable/ic_sliders"
-                            android:tint="@color/nav_item_active" />
+                            app:tint="@color/nav_item_active" />
 
                     </FrameLayout>
 
@@ -296,7 +296,7 @@
                     android:foreground="@drawable/ripple_circle"
                     android:scaleType="centerInside"
                     android:src="@drawable/ic_trash_outline"
-                    android:tint="@color/nav_item_active" />
+                    app:tint="@color/nav_item_active" />
 
             </com.example.liquidglass.LiquidGlassView>
 
@@ -360,7 +360,7 @@
                         android:layout_gravity="center"
                         android:contentDescription="@string/send"
                         android:src="@drawable/ic_share_ios"
-                        android:tint="@color/nav_item_active" />
+                        app:tint="@color/nav_item_active" />
 
                 </FrameLayout>
 
@@ -377,7 +377,7 @@
                         android:layout_gravity="center"
                         android:contentDescription="@string/favorite"
                         android:src="@drawable/ic_favorite"
-                        android:tint="@color/nav_item_active" />
+                        app:tint="@color/nav_item_active" />
 
                 </FrameLayout>
 
@@ -393,7 +393,7 @@
                         android:layout_gravity="center"
                         android:contentDescription="@string/info"
                         android:src="@drawable/ic_info"
-                        android:tint="@color/nav_item_active" />
+                        app:tint="@color/nav_item_active" />
 
                 </FrameLayout>
 
@@ -409,7 +409,7 @@
                         android:layout_gravity="center"
                         android:contentDescription="@string/edit"
                         android:src="@drawable/ic_sliders"
-                        android:tint="@color/nav_item_active" />
+                        app:tint="@color/nav_item_active" />
 
                 </FrameLayout>
 
@@ -425,7 +425,7 @@
                         android:layout_gravity="center"
                         android:contentDescription="@string/delete"
                         android:src="@drawable/ic_trash_outline"
-                        android:tint="@color/nav_item_active" />
+                        app:tint="@color/nav_item_active" />
 
                 </FrameLayout>
 

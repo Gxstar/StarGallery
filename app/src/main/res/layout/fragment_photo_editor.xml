@@ -54,7 +54,7 @@
                     android:foreground="@drawable/ripple_circle"
                     android:scaleType="centerInside"
                     android:src="@drawable/ic_close"
-                    android:tint="@color/editor_top_fg" />
+                    app:tint="@color/editor_top_fg" />
 
                 <TextView
                     android:id="@+id/tvCancelCrop"
@@ -253,7 +253,7 @@
                         android:foreground="@drawable/ripple_circle"
                         android:scaleType="centerInside"
                         android:src="@drawable/ic_editor_undo"
-                        android:tint="@color/text_primary" />
+                        app:tint="@color/text_primary" />
 
                     <ImageButton
                         android:id="@+id/btnRedo"
@@ -264,7 +264,7 @@
                         android:foreground="@drawable/ripple_circle"
                         android:scaleType="centerInside"
                         android:src="@drawable/ic_editor_redo"
-                        android:tint="@color/text_primary" />
+                        app:tint="@color/text_primary" />
                 </LinearLayout>
 
                 <!-- 调整面板 -->
@@ -513,7 +513,7 @@
                             android:layout_height="24dp"
                             android:contentDescription="@null"
                             android:src="@drawable/ic_editor_rotate"
-                            android:tint="@color/text_primary" />
+                            app:tint="@color/text_primary" />
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -540,7 +540,7 @@
                             android:layout_height="24dp"
                             android:contentDescription="@null"
                             android:src="@drawable/ic_editor_flip_h"
-                            android:tint="@color/text_primary" />
+                            app:tint="@color/text_primary" />
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -567,7 +567,7 @@
                             android:layout_height="24dp"
                             android:contentDescription="@null"
                             android:src="@drawable/ic_editor_flip_v"
-                            android:tint="@color/text_primary" />
+                            app:tint="@color/text_primary" />
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -594,7 +594,7 @@
                             android:layout_height="24dp"
                             android:contentDescription="@null"
                             android:src="@drawable/ic_editor_reset"
-                            android:tint="@color/text_primary" />
+                            app:tint="@color/text_primary" />
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -643,7 +643,7 @@
                         android:contentDescription="@null"
                         android:duplicateParentState="true"
                         android:src="@drawable/ic_editor_crop"
-                        android:tint="@color/editor_tab_tint" />
+                        app:tint="@color/editor_tab_tint" />
 
                     <TextView
                         android:id="@+id/tvTabCrop"
@@ -674,7 +674,7 @@
                         android:contentDescription="@null"
                         android:duplicateParentState="true"
                         android:src="@drawable/ic_sliders"
-                        android:tint="@color/editor_tab_tint" />
+                        app:tint="@color/editor_tab_tint" />
 
                     <TextView
                         android:id="@+id/tvTabAdjust"
@@ -705,7 +705,7 @@
                         android:contentDescription="@null"
                         android:duplicateParentState="true"
                         android:src="@drawable/ic_editor_lut"
-                        android:tint="@color/editor_tab_tint" />
+                        app:tint="@color/editor_tab_tint" />
 
                     <TextView
                         android:id="@+id/tvTabLut"

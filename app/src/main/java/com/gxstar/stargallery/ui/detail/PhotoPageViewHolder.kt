@@ -88,6 +88,7 @@ class PhotoPageViewHolder(
         )
     }
 
+    @OptIn(UnstableApi::class)
     private fun setupTapDetection() {
         // ZoomImageView 的双击缩放由库自动处理
         // 我们只需要处理单击事件

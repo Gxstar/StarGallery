@@ -352,15 +352,15 @@ EXIF 筛选参数以 `\n` 分隔 `Set<String>` 编码传递，详情页解码后
 - **tab 切换不重载（2026-11）**：`PhotosViewModel` / `AlbumsViewModel` 改用 `by activityViewModels()`（Activity 作用域）。Fragment 作用域时切走即销毁、回来自带新 VM 重查 Room + 重建 5900 条，是「回图库像重新加载」的根因
 - **图库滚动位置跨 view 保持**：`PhotosViewModel.lastGridPosition/lastGridOffset`，`onDestroyView` 写入、首次提交列表后 `restoreScrollPending` 一次性 `scrollToPositionWithOffset`。不恢复的话回图库跳顶部，主观上同样像「重新加载」
 
-## 横屏适配（layout-land/）
+## 横屏适配（横竖屏共用 layout/，2026-12 移除 layout-land/）
 
 - `AndroidManifest.xml:44` `configChanges="orientation|screenSize|screenLayout"` → 旋转时 **Activity/Fragment 不重建**，仅触发 `onConfigurationChanged`
 - 关键问题：**FastScroller（1.3.0）通过匿名 ItemDecoration 的 `onDraw` 触发 onPreDraw**；原 `updateSpanCount` 用 `while itemDecorationCount > 0 { removeItemDecorationAt(0) }` 会把该匿名装饰一并清掉，导致 thumb 位置永久卡在旧 width（"thumb 出现在中间"）
 - 修复：保存 `gridSpacingItemDecoration` 引用，`updateSpanCount` 只 `removeItemDecoration(this)` 后重建
 - 关键问题：**DragSelectTouchListener 抢占 `OnItemTouchListener`**，导致 FastScroller 的 thumb 触摸被吞；解决：竖横屏 RecyclerView 都用 `me.zhanghai.android.fastscroll.FixOnItemTouchListenerRecyclerView`（库 1.3.0 官方修正类，统一 RV 类型以兼容 ViewBinding）
-- 关键问题：**横屏 layout 用 `ConstraintLayout` 直挂 RV**（不依赖 `appbar_scrolling_view_behavior`），让 RV width 在旋转后立即撑满新宽度，FastScroller 的 onPreDraw 用 `mView.getWidth()` 自动贴齐屏幕右边缘
+- 历史问题：**横屏曾单独用 `ConstraintLayout` 直挂 RV**（不依赖 `appbar_scrolling_view_behavior`），让 RV width 在旋转后立即撑满新宽度；FastScroller 的 onPreDraw 用 `mView.getWidth()` 自动贴齐屏幕右边缘
 - 关键问题：FastScroller thumb 与悬浮 BottomNav 在底部重叠 → builder 加 `setPadding(0, 0, 0, 80dp)` 让 thumb 跳过 BottomNav 区
-- `layout-land/fragment_photos.xml` + `layout-land/activity_main.xml` 资源存在
+- `layout-land/` 已删除（2026-12-26）：原 `layout-land/activity_main.xml`、`layout-land/fragment_photos.xml` 与 `layout/` 同名文件 MD5 完全一致，横屏自动回退 `layout/`；如需横屏特化再新建
 - 旋转重建（`onConfigurationChanged`）必须同步调用：
   - `bottomNavGlass.requestApplyInsets()`（MainActivity，宽度已由 XML 定死）
   - `GridSpanPreferences.resolveForOrientation(...)` + `applySpanCount`（Photos/AlbumDetail）
@@ -387,7 +387,7 @@ app/src/main/java/com/gxstar/stargallery/
 │   └── LocaleManager.kt            # 语言切换 (system/zh/en)
 ├── ui/
 │   ├── photos/             # 首页网格 (PhotosFragment, PhotosViewModel)
-│   │   ├── action/         # BatchActionHandler (6种操作)
+│   │   ├── action/         # BatchActionHandler (4种操作：分享/收藏/回收站/永久删除)
 │   │   ├── animation/      # PhotoItemAnimator (DefaultItemAnimator)
 │   │   ├── filter/         # FilterBottomSheet (EXIF 三维多选)
 │   │   ├── launcher/       # IntentSenderManager (3个 Launcher)
@@ -417,7 +417,6 @@ app/src/main/java/com/gxstar/stargallery/
 │   ├── common/             # 共享组件
 │   │   ├── BaseSelectionManager.kt
 │   │   ├── DeleteOptionsBottomSheet.kt
-│   │   ├── Extensions.kt
 │   │   ├── GridSpanCalculator.kt      # 屏宽 → 最佳列数
 │   │   ├── GridSpanPreferences.kt     # 竖横屏独立列数偏好（首页 + AlbumDetail 共用）
 │   │   ├── PhotoGridViewHolder.kt     # (含 ViewHolderConfig)
@@ -445,7 +444,7 @@ app/src/main/java/com/gxstar/stargallery/
 - **张数实时显示**：`filteredPhotoCount` 从 `photoListFlow` 派生，始终精确反映当前屏幕显示数量
 - **隐藏照片**：`HiddenFragment` 进入需 BiometricPrompt 认证（指纹/设备密码）
 - **拖动多选**：`drag-select-recyclerview` 库 + 基于 photo ID 的选中追踪，删除后位置不错乱
-- **快速滚动条**：FastScroller（1.3.0），竖横屏都用 `FixOnItemTouchListenerRecyclerView` 解决与 DragSelect 的触摸冲突；横屏用 `layout-land/fragment_photos.xml` + `setPadding(0,0,0,80)` 让 thumb 贴齐屏幕右边缘
+- **快速滚动条**：FastScroller（1.3.0），竖横屏都用 `FixOnItemTouchListenerRecyclerView` 解决与 DragSelect 的触摸冲突；横竖屏共用 `layout/fragment_photos.xml`，builder 加 `setPadding(0,0,0,80)` 让 thumb 避开 BottomNav
 - **搜索**：按文件名/文件夹名实时过滤
 - **HDR 检测**：三重检测（Ultra HDR / RGBA_F16 / ColorSpace）
 - **照片风格解析**：7 大相机品牌照片风格/胶片模拟映射

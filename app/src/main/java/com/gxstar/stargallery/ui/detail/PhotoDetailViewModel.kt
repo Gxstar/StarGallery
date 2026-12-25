@@ -6,17 +6,16 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gxstar.stargallery.data.local.db.PhotoDao
-import com.gxstar.stargallery.data.local.db.PhotoEntity
+import com.gxstar.stargallery.data.local.db.toPhoto
 import com.gxstar.stargallery.data.model.Photo
 import com.gxstar.stargallery.data.repository.MediaRepository
 import com.gxstar.stargallery.ui.util.SortUtils
 import com.gxstar.stargallery.ui.util.DateUtils
 import com.gxstar.stargallery.util.ExcludedAlbumManager
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -300,30 +299,6 @@ class PhotoDetailViewModel @Inject constructor(
                 _photos.value = list
             }
         }
-    }
-
-    private fun PhotoEntity.toPhoto(): Photo {
-        return Photo(
-            id = id,
-            uri = android.net.Uri.parse(uri),
-            dateTaken = dateTaken,
-            dateModified = dateModified,
-            dateAdded = dateAdded,
-            mimeType = mimeType,
-            width = width,
-            height = height,
-            size = size,
-            bucketId = bucketId,
-            bucketName = bucketName,
-            latitude = latitude,
-            longitude = longitude,
-            orientation = orientation,
-            isFavorite = isFavorite,
-            isHidden = isHidden,
-            isHdr = isHdr,
-            thumbnailPath = thumbnailPath,
-            displayName = displayName
-        )
     }
 
     /**
