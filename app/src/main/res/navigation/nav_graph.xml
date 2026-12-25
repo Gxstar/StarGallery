@@ -87,16 +87,8 @@
             app:argType="boolean"
             android:defaultValue="false" />
         <argument
-            android:name="filterCameraMake"
-            app:argType="string"
-            app:nullable="true" />
-        <argument
-            android:name="filterCameraModel"
-            app:argType="string"
-            app:nullable="true" />
-        <argument
-            android:name="filterLensModel"
-            app:argType="string"
+            android:name="filterCriteria"
+            app:argType="com.gxstar.stargallery.ui.photos.filter.FilterCriteria"
             app:nullable="true" />
         <!-- 回忆模式：只在 [memoryStartMs, memoryEndMs) 时间范围内的照片中翻页；-1 表示非回忆模式 -->
         <argument

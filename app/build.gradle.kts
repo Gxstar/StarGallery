@@ -112,6 +112,10 @@ android {
         abortOnError = true
         warningsAsErrors = false
     }
+    sourceSets {
+        // Room 迁移测试从 androidTest assets 读取 app/schemas 下的历史 schema
+        getByName("androidTest").assets.srcDir("$projectDir/schemas")
+    }
     buildToolsVersion = "36.0.0"
 }
 
@@ -217,4 +221,19 @@ dependencies {
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
+    androidTestImplementation(libs.androidx.room.testing)
+}
+
+// room-testing 2.8.4 依赖 kotlinx-serialization-json 1.8.1（需要 core 1.8.1），
+// 而主依赖经 lifecycle 2.11.0 解析到 core 1.7.3；仅在 androidTest 配置强制对齐，
+// 否则真机运行 MigrationTestHelper 时会抛 AbstractMethodError。
+configurations.matching { it.name.contains("AndroidTest", ignoreCase = true) }.configureEach {
+    resolutionStrategy {
+        force(
+            "org.jetbrains.kotlinx:kotlinx-serialization-core:1.8.1",
+            "org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:1.8.1",
+            "org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1",
+            "org.jetbrains.kotlinx:kotlinx-serialization-json-jvm:1.8.1"
+        )
+    }
 }

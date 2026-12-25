@@ -215,9 +215,7 @@ class HiddenFragment : Fragment() {
             photoId = photo.id,
             initialPhoto = photo,
             favoritesOnly = false,
-            filterCameraMake = null,
-            filterCameraModel = null,
-            filterLensModel = null
+            filterCriteria = null
         )
         findNavController().navigate(action)
     }

@@ -40,7 +40,7 @@ Kotlin 2.4.10，AGP 9.3.1，KSP 2.3.10，minSdk 35，compileSdk 37，targetSdk 3
 - **faceted 选项统计**：`filterOptions` 在内存中对候选集统计，`matchesExcept(排除自身维度)` —— 选了品牌后型号列表只剩该品牌型号，计数 = "选了还剩几张"；统计只在该面板订阅时计算（`WhileSubscribed(0)`），关闭即停
 - **层级联动**：父维度变化后 `schedulePrune` 在后台线程 `pruneUnavailable` 裁剪子维度失效选择（异步收敛），**不再级联写回**，避免 chip 视觉与实际脱钩
 - **生效条件 chip 条**：`activeConditions`（收藏/搜索/维度/排除相册）驱动顶栏 chip 条，每条可单独移除；维度 chip 点主体直达该维度列表
-- **详情页同步（新增维度强制检查项）**：`PhotosFragment.navigateToDetail` 通过 SafeArgs 硬编码传 cameraMake/cameraModel/lensModel 三维，`PhotoDetailViewModel` 只解析这 3 个。**新增维度时必须同步改造详情页**，否则详情页翻页集合与网格不一致。当前未新增维度时不受影响
+- **详情页筛选参数**：`PhotosFragment.navigateToDetail` 通过 SafeArgs 传单个 `filterCriteria: FilterCriteria?`（`ui/photos/filter/FilterCriteria.kt`，内部为「维度名 -> 选中值列表」的 `@Parcelize` 快照），`PhotoDetailViewModel` 按 `FilterDimensions` 注册表逐维度用 `keyOf(entity)` 过滤。**新增维度只需在 `FilterDimensions.ALL` 注册**，导航与详情页翻页集合自动一致（2026-12 由原先硬编码 `filterCameraMake/filterCameraModel/filterLensModel` 三个 `\n` 拼接字符串参数重构而来）
 - `FilterBottomSheet`：ChipGroup `singleSelection=false`，每项 chip 独立开关，选中态一律以 `filterState.selectionOf()` 为唯一依据（`syncChipChecks`）。主视图值显示：单选→值名，多选→"已选 N 项"，未选→"—"；`createChip` 的 ColorStateList 必须用 `state_checked`（不是 `state_selected`）
 
 ## 排序机制
@@ -326,7 +326,7 @@ settingsFragment
   → excludedAlbumsFragment
 ```
 
-`photoDetailFragment` 参数：`initialPhoto`（Photo?）、`photoId`（long）、`sortType`（int）、`bucketId`（long, default=-1）、`favoritesOnly`（boolean, default=false）、`filterCameraMake`（string?）、`filterCameraModel`（string?）、`filterLensModel`（string?）
+`photoDetailFragment` 参数：`initialPhoto`（Photo?）、`photoId`（long）、`sortType`（int）、`bucketId`（long, default=-1）、`favoritesOnly`（boolean, default=false）、`filterCriteria`（FilterCriteria?）
 
 EXIF 筛选参数以 `\n` 分隔 `Set<String>` 编码传递，详情页解码后复用一致过滤逻辑。
 

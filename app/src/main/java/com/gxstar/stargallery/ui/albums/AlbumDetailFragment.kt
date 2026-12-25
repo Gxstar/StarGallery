@@ -527,9 +527,7 @@ class AlbumDetailFragment : Fragment() {
             sortType = sortTypeValue,
             bucketId = args.bucketId,
             favoritesOnly = false,
-            filterCameraMake = null,
-            filterCameraModel = null,
-            filterLensModel = null
+            filterCriteria = null
         )
         findNavController().navigate(action)
     }

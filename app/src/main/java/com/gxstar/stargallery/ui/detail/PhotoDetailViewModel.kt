@@ -11,6 +11,9 @@ import com.gxstar.stargallery.data.model.Photo
 import com.gxstar.stargallery.data.repository.MediaRepository
 import com.gxstar.stargallery.ui.util.SortUtils
 import com.gxstar.stargallery.ui.util.DateUtils
+import com.gxstar.stargallery.ui.photos.filter.FilterCriteria
+import com.gxstar.stargallery.ui.photos.filter.FilterDimensionId
+import com.gxstar.stargallery.ui.photos.filter.FilterDimensions
 import com.gxstar.stargallery.util.ExcludedAlbumManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -41,17 +44,10 @@ class PhotoDetailViewModel @Inject constructor(
     private val sortTypeValue: Int = savedStateHandle["sortType"] ?: 0
     private val bucketId: Long = savedStateHandle["bucketId"] ?: -1L
     private val favoritesOnly: Boolean = savedStateHandle["favoritesOnly"] ?: false
-    private val filterCameraMake: Set<String> = parseFilterSet(savedStateHandle["filterCameraMake"])
-    private val filterCameraModel: Set<String> = parseFilterSet(savedStateHandle["filterCameraModel"])
-    private val filterLensModel: Set<String> = parseFilterSet(savedStateHandle["filterLensModel"])
+    private val filterCriteria: FilterCriteria? = savedStateHandle["filterCriteria"]
     private val memoryStartMs: Long = savedStateHandle["memoryStartMs"] ?: -1L
     private val memoryEndMs: Long = savedStateHandle["memoryEndMs"] ?: -1L
     private val isMemoryMode: Boolean = memoryStartMs >= 0 && memoryEndMs > memoryStartMs
-
-    private fun parseFilterSet(encoded: String?): Set<String> {
-        if (encoded.isNullOrEmpty()) return emptySet()
-        return encoded.split("\n").toSet()
-    }
 
     private val sortType = when (sortTypeValue) {
         0 -> SortType.DATE_TAKEN
@@ -148,30 +144,21 @@ class PhotoDetailViewModel @Inject constructor(
                         .map { it.toPhoto() }
                         .filter { it.normalizedDateTaken >= memoryStartMs && it.normalizedDateTaken < memoryEndMs }
                     SortUtils.sortPhotos(photos, sortType)
-                } else if (favoritesOnly || filterCameraMake.isNotEmpty() || filterCameraModel.isNotEmpty() || filterLensModel.isNotEmpty()) {
+                } else if (favoritesOnly || filterCriteria?.isEmpty == false) {
                     val entities = photoDao.getAllPhotos()
                     var filtered = entities
                     if (favoritesOnly) filtered = filtered.filter { it.isFavorite }
                     filtered = filtered.filter { !it.isHidden }
                     val excludedIds = excludedAlbumManager.excludedBucketIds.value
                     filtered = filtered.filter { it.bucketId !in excludedIds }
-                    if (filterCameraMake.isNotEmpty()) {
-                        filtered = filtered.filter { entity ->
-                            entity.cameraMake in filterCameraMake ||
-                                ("" in filterCameraMake && entity.cameraMake.isNullOrBlank())
-                        }
-                    }
-                    if (filterCameraModel.isNotEmpty()) {
-                        filtered = filtered.filter { entity ->
-                            entity.cameraModel in filterCameraModel ||
-                                ("" in filterCameraModel && entity.cameraModel.isNullOrBlank())
-                        }
-                    }
-                    if (filterLensModel.isNotEmpty()) {
-                        filtered = filtered.filter { entity ->
-                            entity.lensModel in filterLensModel ||
-                                ("" in filterLensModel && entity.lensModel.isNullOrBlank())
-                        }
+                    if (filterCriteria != null) {
+                        filterCriteria.selections.keys
+                            .mapNotNull { id -> runCatching { FilterDimensionId.valueOf(id) }.getOrNull() }
+                            .forEach { id ->
+                                val dimension = FilterDimensions.of(id)
+                                val selected = filterCriteria.selectionOf(id)
+                                filtered = filtered.filter { dimension.keyOf(it) in selected }
+                            }
                     }
                     val photos = filtered.map { it.toPhoto() }
                     SortUtils.sortPhotos(photos, sortType)

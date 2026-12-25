@@ -36,6 +36,7 @@ import com.gxstar.stargallery.data.repository.MediaRepository
 import com.gxstar.stargallery.databinding.FragmentPhotosBinding
 import com.gxstar.stargallery.ui.photos.filter.ActiveCondition
 import com.gxstar.stargallery.ui.photos.filter.FilterBottomSheet
+import com.gxstar.stargallery.ui.photos.filter.FilterCriteria
 import com.gxstar.stargallery.ui.photos.filter.FilterDimensionId
 import com.google.android.material.chip.Chip
 import me.zhanghai.android.fastscroll.FastScrollerBuilder
@@ -1265,15 +1266,7 @@ class PhotosFragment : Fragment() {
             photoId = photo.id,
             sortType = sortTypeValue,
             favoritesOnly = viewModel.showFavoritesOnly.value,
-            filterCameraMake = viewModel.filterState.value
-                .selectionOf(FilterDimensionId.CAMERA_MAKE)
-                .joinToString("\n").takeIf { it.isNotEmpty() },
-            filterCameraModel = viewModel.filterState.value
-                .selectionOf(FilterDimensionId.CAMERA_MODEL)
-                .joinToString("\n").takeIf { it.isNotEmpty() },
-            filterLensModel = viewModel.filterState.value
-                .selectionOf(FilterDimensionId.LENS_MODEL)
-                .joinToString("\n").takeIf { it.isNotEmpty() }
+            filterCriteria = FilterCriteria.from(viewModel.filterState.value)
         )
         findNavController().navigate(action)
     }

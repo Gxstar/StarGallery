@@ -250,9 +250,7 @@ class AlbumsFragment : Fragment() {
                 val action = AlbumsFragmentDirections.actionAlbumsFragmentToPhotoDetailFragment(
                     photoId = memory.anchorPhotoId,
                     initialPhoto = null,
-                    filterCameraMake = null,
-                    filterCameraModel = null,
-                    filterLensModel = null,
+                    filterCriteria = null,
                     memoryStartMs = startMs,
                     memoryEndMs = endMs
                 )
