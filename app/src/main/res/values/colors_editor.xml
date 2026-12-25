@@ -9,13 +9,11 @@
     <color name="editor_segment_selected">#FFFFFFFF</color>
     <color name="editor_chip_bg">#FFF2F2F7</color>
     <color name="editor_text_secondary">#FF8E8E93</color>
-    <color name="editor_divider">#FFE5E5EA</color>
-    <color name="editor_lut_tile_bg">#FFF2F2F7</color>
+<color name="editor_lut_tile_bg">#FFF2F2F7</color>
     <color name="editor_lut_dash">#FFC7C7CC</color>
     <color name="editor_error_text">#FFEBEBF0</color>
     <color name="editor_panel_grabber">#FFD1D1D6</color>
-    <color name="editor_progress_bg">#66000000</color>
-    <!-- 编辑页顶栏恒在深色画布上：玻璃着色与图标/文字都用深底白字（不随日夜主题变化） -->
+<!-- 编辑页顶栏恒在深色画布上：玻璃着色与图标/文字都用深底白字（不随日夜主题变化） -->
     <color name="editor_glass_tint">#401C1C1E</color>
     <color name="editor_top_fg">#FFFFFFFF</color>
 </resources>

@@ -9,33 +9,16 @@
 
     <!-- Main -->
     <string name="photos_title">Photos</string>
-    <string name="today">Today</string>
-    <string name="yesterday">Yesterday</string>
-
-    <!-- Albums -->
+<!-- Albums -->
     <string name="albums_title">Albums</string>
-    <string name="my_albums">My Albums</string>
-    <string name="more_albums">More Albums</string>
-    <string name="all_photos">All Photos</string>
-    <string name="camera">Camera</string>
-    <string name="screenshots">Screenshots</string>
-    <string name="download">Download</string>
-    <string name="weixin">WeChat</string>
-    <string name="qq">QQ</string>
-    <string name="favorite">Favorites</string>
-    <string name="video">Video</string>
-
-    <!-- Detail -->
-    <string name="detail_info">%1$s | %2$s</string>
-    <string name="send">Share</string>
+<string name="favorite">Favorites</string>
+<!-- Detail -->
+<string name="send">Share</string>
     <string name="edit">Edit</string>
     <string name="delete">Delete</string>
     <string name="more">More</string>
-    <string name="set_as">Set as</string>
-    <string name="wallpaper">Wallpaper</string>
-    <string name="set_wallpaper">Set as wallpaper</string>
-    <string name="set_wallpaper_success">Wallpaper set successfully</string>
-    <string name="set_wallpaper_failed">Failed to set wallpaper</string>
+<string name="set_wallpaper">Set as wallpaper</string>
+<string name="set_wallpaper_failed">Failed to set wallpaper</string>
     <string name="info">Details</string>
 
     <!-- Actions -->
@@ -43,15 +26,11 @@
     <string name="search_hint">Search by file name</string>
     <string name="search_albums_hint">Search album name</string>
     <string name="search_result">Search: %1$s — %2$d photos</string>
-    <string name="search_no_result">No matching photos found</string>
-    <string name="clear">Clear</string>
+<string name="clear">Clear</string>
     <string name="select">Select</string>
     <string name="cancel">Cancel</string>
-    <string name="confirm">Confirm</string>
-    <string name="delete_confirm">Are you sure you want to delete this photo?</string>
-    <string name="deleted">Deleted</string>
-    <string name="undo">Undo</string>
-    <string name="added_to_favorite">Added to favorites</string>
+<string name="deleted">Deleted</string>
+<string name="added_to_favorite">Added to favorites</string>
     <string name="removed_from_favorite">Removed from favorites</string>
     <string name="favorite_toggled">Favorite toggled</string>
     <string name="add_to_favorite_failed">Failed to add to favorites</string>
@@ -59,17 +38,12 @@
     <!-- Counts -->
     <string name="photo_count">%d photos</string>
     <string name="favorite_count">%d favorites</string>
-    <string name="selected_count">%d selected</string>
-    <string name="filter_favorites">Filter favorites</string>
+<string name="filter_favorites">Filter favorites</string>
 
     <!-- Permissions -->
-    <string name="permission_required">Storage permission required</string>
-    <string name="permission_denied">Permission denied</string>
-
-    <!-- Empty States -->
+<!-- Empty States -->
     <string name="no_photos">No photos yet</string>
-    <string name="no_albums">No albums yet</string>
-    <string name="scanning_media">Scanning media…</string>
+<string name="scanning_media">Scanning media…</string>
 
     <!-- Columns -->
     <string name="columns">Columns</string>
@@ -77,11 +51,8 @@
 
     <!-- Selection Mode -->
     <string name="cancel_select">Cancel selection</string>
-    <string name="select_all">Select all</string>
-    <string name="selected">%d selected</string>
-    <string name="delete_selected_confirm">Are you sure you want to delete %d selected photos?</string>
-
-    <!-- Hidden Photos -->
+<string name="selected">%d selected</string>
+<!-- Hidden Photos -->
     <string name="hide">Hide</string>
     <string name="hidden_title">Hidden Photos</string>
     <string name="hidden_empty">No hidden photos</string>
@@ -124,45 +95,18 @@
     <string name="restore_failed">Restore failed</string>
     <string name="delete_permanently_confirm_title">Delete permanently</string>
     <string name="delete_permanently_confirm_message">Are you sure you want to permanently delete %d selected items? This action cannot be undone.</string>
-    <string name="more_info_not_implemented">Details feature coming soon</string>
-
-    <!-- Auto Refresh -->
-    <string name="new_photos_detected">New photos detected</string>
-    <string name="no_photos_selected">Please select photos first</string>
+<!-- Auto Refresh -->
+<string name="no_photos_selected">Please select photos first</string>
 
     <!-- Photo Info -->
-    <string name="info_filename">File name</string>
-    <string name="info_dimensions">Resolution</string>
-    <string name="info_pixel_count">Pixels</string>
-    <string name="info_file_size">File size</string>
-    <string name="info_camera">Camera</string>
-    <string name="info_lens">Lens</string>
-    <string name="info_aperture">Aperture</string>
-    <string name="info_iso">ISO</string>
-    <string name="info_shutter_speed">Shutter speed</string>
-    <string name="info_focal_length">Focal length</string>
-    <string name="info_path">Path</string>
-    <string name="info_date">Date taken</string>
-
-    <!-- More Options -->
+<!-- More Options -->
     <string name="more_options">More options</string>
 
     <!-- Scanning -->
-    <string name="scanning_title">Building index</string>
-    <string name="scanning_description">First launch requires scanning photos and reading metadata for more accurate sorting and filtering.</string>
-    <string name="scanning_description_short">First launch requires scanning photos for more accurate sorting</string>
-    <string name="scanning_progress">Scanning %1$d / %2$d</string>
-    <string name="scanning_completed">Scan completed</string>
-    <string name="scanning_failed">Scan failed</string>
-    <string name="scanning_warning">Please do not close the app, this may take a few minutes</string>
-    <string name="scanning_total">Scanned %d photos in total</string>
-    <string name="scanning_hide">Run in background</string>
-
-    <!-- About -->
+<!-- About -->
     <string name="about">About</string>
     <string name="version">Version %s</string>
-    <string name="about_section_general">General</string>
-    <string name="about_section_open_source">Open Source Licenses</string>
+<string name="about_section_open_source">Open Source Licenses</string>
 
     <!-- Privacy Policy -->
     <string name="privacy_policy">Privacy Policy</string>
@@ -178,9 +122,7 @@
     <string name="permission_media_images_desc">Used to access photos on your device, which is the core function of the app. This permission only allows reading photos and will not modify or delete any files.</string>
     <string name="permission_media_video_title">Read media video (READ_MEDIA_VIDEO)</string>
     <string name="permission_media_video_desc">Used to access video files on your device for displaying and playing video content in the gallery.</string>
-    <string name="permission_media_location_title">Media location (ACCESS_MEDIA_LOCATION)</string>
-    <string name="permission_media_location_desc">Used to read GPS coordinates embedded in photos to display the shooting location on a map in the detail page. This is an optional permission — denying it does not affect other features.</string>
-    <string name="permissions_note">You can revoke these permissions at any time in the app permission management in system settings. After revoking, the app will no longer be able to access the corresponding media files.</string>
+<string name="permissions_note">You can revoke these permissions at any time in the app permission management in system settings. After revoking, the app will no longer be able to access the corresponding media files.</string>
 
     <!-- Third Party Libraries -->
     <string name="third_party_title">Third Party Libraries</string>
@@ -225,9 +167,7 @@
     <string name="filter_camera_make">Camera Make</string>
     <string name="filter_camera_model">Camera Model</string>
     <string name="filter_lens">Lens Model</string>
-    <string name="filter_all">All</string>
-    <string name="filter_unknown_device">Unknown device</string>
-    <string name="filter_clear">Clear filter</string>
+<string name="filter_clear">Clear filter</string>
     <string name="filter_selected_count">%d selected</string>
     <string name="filter_unknown">Unknown</string>
     <string name="filter_clear_all">Clear all filters</string>
@@ -237,25 +177,16 @@
     <string name="filter_chip_search">Search: %1$s</string>
     <string name="filter_chip_dimension">%1$s: %2$s</string>
     <string name="filter_chip_excluded_albums">%1$d albums excluded</string>
-    <string name="filter_chip_remove">Remove this filter</string>
-    <string name="filter_excluded_albums_hint">Manage excluded albums on the Albums tab</string>
+<string name="filter_excluded_albums_hint">Manage excluded albums on the Albums tab</string>
 
     <!-- Photo Info Bottom Sheet -->
-    <string name="photo_info_device">Device</string>
-    <string name="photo_info_camera">Camera</string>
-    <string name="photo_info_lens">Lens</string>
-    <string name="photo_info_resolution">Resolution</string>
-    <string name="photo_info_exposure">Exposure</string>
-    <string name="photo_info_iso">ISO</string>
+<string name="photo_info_iso">ISO</string>
     <string name="photo_info_aperture">Aperture</string>
     <string name="photo_info_shutter">Shutter</string>
     <string name="photo_info_focal">Focal length</string>
     <string name="photo_info_exposure_comp">Exposure compensation</string>
     <string name="photo_info_metering_mode">Metering mode</string>
-    <string name="photo_info_location">Location</string>
-    <string name="photo_info_open_map">View on map</string>
-
-    <!-- Theme -->
+<!-- Theme -->
     <string name="theme">Theme</string>
     <string name="theme_system">Follow system</string>
     <string name="theme_light">Light</string>
@@ -267,8 +198,7 @@
     <string name="settings_language_system">Follow system</string>
     <string name="settings_language_zh">简体中文</string>
     <string name="settings_language_en">English</string>
-    <string name="settings_language_changed">Language changed. Restarting…</string>
-    <string name="settings_excluded_albums">Excluded Albums</string>
+<string name="settings_excluded_albums">Excluded Albums</string>
     <string name="settings_excluded_empty">No excluded albums yet</string>
     <string name="settings_excluded_add">Add excluded album</string>
     <string name="settings_excluded_remove">Remove</string>
@@ -278,9 +208,7 @@
     <string name="settings_excluded_hint">Photos from excluded albums won\'t appear on the home page or in search results.</string>
     <string name="settings_excluded_none">None excluded</string>
     <string name="settings_excluded_count">%d album(s) excluded</string>
-    <string name="album_excluded_label">Excluded</string>
-
-    <string name="settings_hdr_display">Super Dynamic Display</string>
+<string name="settings_hdr_display">Super Dynamic Display</string>
     <string name="settings_hdr_display_summary">Render HDR photos with high dynamic range when enabled</string>
 
     <!-- Overflow menu groups and current values -->
@@ -297,20 +225,11 @@
     <string name="about_section_info">About &amp; legal</string>
 
     <!-- Image editing -->
-    <string name="save">Save</string>
-    <string name="saved">Saved</string>
+<string name="saved">Saved</string>
     <string name="save_failed">Save failed</string>
-    <string name="save_crop_confirm">Save the cropped photo?</string>
-    <string name="edit_raw_unsupported">Editing RAW photos is not supported</string>
+<string name="edit_raw_unsupported">Editing RAW photos is not supported</string>
     <string name="edit_video_unsupported">Editing videos is not supported</string>
-    <string name="crop">Crop</string>
-    <string name="adjust">Adjust</string>
-    <string name="flip">Flip</string>
-    <string name="filter">Filter</string>
-    <string name="rotate">Rotate</string>
-    <string name="redo">Redo</string>
-
-    <!-- Partial photo access notice (Android 14+) -->
+<!-- Partial photo access notice (Android 14+) -->
     <string name="partial_access_banner">Only the photos you selected are shown. Grant full access to browse your entire library.</string>
     <string name="partial_access_grant">Settings</string>
     <string name="partial_access_toast">Please select "Allow access to all photos and videos" in system settings</string>
@@ -336,6 +255,10 @@
     <string name="memory_date_full">%2$d/%3$d/%1$d</string>
     <string name="memory_month_date">%2$d/%1$d</string>
     <string name="memory_subtitle">%1$s · %2$s</string>
+    <!-- Accessibility -->
+    <string name="a11y_photo">Photo</string>
+    <string name="a11y_play_pause">Play or pause</string>
+    <string name="a11y_play_video">Play video</string>
     <plurals name="memory_years_ago">
         <item quantity="one">%1$d year ago today</item>
         <item quantity="other">%1$d years ago today</item>

@@ -14,25 +14,16 @@
     <color name="text_primary">#FF000000</color>
     <color name="text_secondary">#FF666666</color>
     <color name="text_tertiary">#FF999999</color>
-    <color name="text_hint">#FFCCCCCC</color>
-    
-    <!-- 图标颜色 -->
+<!-- 图标颜色 -->
     <color name="icon_normal">#FF222222</color>
-    <color name="icon_selected">#FF007AFF</color>
-    <color name="icon_disabled">#FFCCCCCC</color>
+<color name="icon_disabled">#FFCCCCCC</color>
     
     <!-- 分隔线 -->
     <color name="divider">#FFE5E5E5</color>
     
     <!-- 选中状态 -->
-    <color name="selected_overlay">#33FFFFFF</color>
-    <color name="selected_border">#FF007AFF</color>
-    
-    <!-- 快速滚动条 -->
-    <color name="fastscroll_thumb">#FF007AFF</color>
-    <color name="fastscroll_track">#FFDDDDDD</color>
-    
-    <!-- 基础颜色 -->
+<!-- 快速滚动条 -->
+<!-- 基础颜色 -->
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
     <color name="transparent">#00000000</color>
@@ -44,29 +35,17 @@
     <color name="delete_red">#FFFF453A</color>
 
     <!-- ===== 暗色主题适配 ===== -->
-    <color name="bottom_nav_bg">#E6FFFFFF</color>
-    <color name="fastscroll_popup_bg">#E6000000</color>
+<color name="fastscroll_popup_bg">#E6000000</color>
     <color name="fastscroll_popup_text">#FFFFFFFF</color>
-    <color name="photo_detail_bar_bg">#F2FFFFFF</color>
-    <color name="tag_overlay">#1A000000</color>
-    <color name="tag_overlay_light">#0D000000</color>
-    <color name="selection_overlay">#40000000</color>
-    <color name="expiration_tag_bg">#99000000</color>
-    <color name="raw_tag_bg">#80000000</color>
-    <color name="raw_tag_text">#FFCCCCCC</color>
-    <color name="play_button_bg">#80000000</color>
-    <color name="video_controls_bg">#60000000</color>
-    <color name="dot_bg">#80000000</color>
-    <color name="card_secondary_bg">#F2F2F7</color>
+<color name="tag_overlay">#1A000000</color>
+<color name="play_button_bg">#80000000</color>
+<color name="card_secondary_bg">#F2F2F7</color>
     <color name="exif_progress_tint">#FF64B5F6</color>
-    <color name="card_light_stroke">#FFE5E5EA</color>
-    <color name="delete_drag_handle">#FFE0E0E0</color>
+<color name="delete_drag_handle">#FFE0E0E0</color>
 
     <!-- Liquid Glass 底部导航栏 -->
-    <color name="glass_nav_bg">#D9F2F2F7</color>
-    <color name="glass_nav_highlight">#73FFFFFF</color>
-    <color name="glass_nav_border">#4DFFFFFF</color>
-    <!-- 底部导航玻璃染色：2026-12 按 QWEA0 demo 配方改为 25% 白散射（原 #F2 近不透明白，
+<color name="glass_nav_highlight">#73FFFFFF</color>
+<!-- 底部导航玻璃染色：2026-12 按 QWEA0 demo 配方改为 25% 白散射（原 #F2 近不透明白，
          玻璃发实看不出透光）；白色只由这一层承担，不再叠加内层白纱 -->
     <color name="nav_glass_tint">#40FFFFFF</color>
     <!-- 三点菜单内容层白纱：文字密集面板，叠加在玻璃效果之上提升可读性（约 60% 白） -->
@@ -89,8 +68,7 @@
     <!-- 图片信息玻璃面板：内嵌分组的浅色凹槽（在玻璃上用极低透明度黑，避免又变回白卡） -->
     <color name="info_divider">#1C000000</color>
     <color name="info_label">#99000000</color>
-    <color name="info_icon">#80000000</color>
-    <color name="info_text_secondary">#FF47474E</color>
+<color name="info_text_secondary">#FF47474E</color>
     <color name="info_text_tertiary">#FF77777F</color>
     <color name="info_style_chip_bg">#12000000</color>
     <color name="info_style_chip_text">#FF4A4A52</color>

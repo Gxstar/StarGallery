@@ -18,6 +18,7 @@
             android:id="@+id/ivPhoto"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
+            android:contentDescription="@string/a11y_photo"
             android:scaleType="centerCrop" />
 
         <!-- 选择遮罩 -->
@@ -35,6 +36,7 @@
             android:layout_height="24dp"
             android:layout_gravity="bottom|start"
             android:layout_margin="6dp"
+            android:importantForAccessibility="no"
             android:src="@drawable/ic_video_indicator"
             android:visibility="gone" />
 
@@ -97,6 +99,7 @@
             android:layout_height="15dp"
             android:layout_gravity="bottom|end"
             android:layout_margin="6dp"
+            android:importantForAccessibility="no"
             android:src="@drawable/ic_favorite_small"
             android:visibility="gone" />
 
@@ -107,6 +110,7 @@
             android:layout_height="24dp"
             android:layout_gravity="top|end"
             android:layout_margin="6dp"
+            android:importantForAccessibility="no"
             android:src="@drawable/ic_selected"
             android:visibility="gone" />
 

@@ -1,12 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="editor_title">编辑</string>
-    <string name="editor_done">完成</string>
+<string name="editor_done">完成</string>
     <string name="editor_done_crop">完成裁剪</string>
     <string name="editor_cancel_crop">取消</string>
     <string name="editor_compare_hold">按住对比</string>
-    <string name="editor_compare_cd">按住查看原图</string>
-    <string name="editor_preview_cd">图片预览</string>
+<string name="editor_preview_cd">图片预览</string>
     <string name="editor_crop_title">裁剪与旋转</string>
 
     <string name="editor_tool_crop">裁剪</string>
@@ -18,8 +16,7 @@
     <string name="editor_reset">重置</string>
     <string name="editor_undo">撤销</string>
     <string name="editor_redo">重做</string>
-    <string name="editor_loading">正在载入…</string>
-    <string name="editor_load_failed">无法打开这张图片</string>
+<string name="editor_load_failed">无法打开这张图片</string>
     <string name="editor_saving">正在保存…</string>
     <string name="editor_save_progress">正在保存 %1$d%%</string>
     <string name="editor_save_cancelled">已取消保存</string>

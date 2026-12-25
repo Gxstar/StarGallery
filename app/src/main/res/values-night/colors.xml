@@ -14,25 +14,16 @@
     <color name="text_primary">#FFF5F5F5</color>
     <color name="text_secondary">#FF8E8E93</color>
     <color name="text_tertiary">#FF636366</color>
-    <color name="text_hint">#FF48484A</color>
-
-    <!-- 图标颜色 -->
+<!-- 图标颜色 -->
     <color name="icon_normal">#FFE5E5E5</color>
-    <color name="icon_selected">#FF0A84FF</color>
-    <color name="icon_disabled">#FF48484A</color>
+<color name="icon_disabled">#FF48484A</color>
 
     <!-- 分隔线 -->
     <color name="divider">#FF38383A</color>
 
     <!-- 选中状态 -->
-    <color name="selected_overlay">#1A0A84FF</color>
-    <color name="selected_border">#FF0A84FF</color>
-
-    <!-- 快速滚动条 -->
-    <color name="fastscroll_thumb">#FF0A84FF</color>
-    <color name="fastscroll_track">#FF38383A</color>
-
-    <!-- 基础颜色 -->
+<!-- 快速滚动条 -->
+<!-- 基础颜色 -->
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
     <color name="transparent">#00000000</color>
@@ -42,29 +33,17 @@
     <color name="delete_red">#FFFF453A</color>
 
     <!-- ===== 新增：从 drawable 提取的资源 ===== -->
-    <color name="bottom_nav_bg">#E61C1C1E</color>
-    <color name="fastscroll_popup_bg">#E6F5F5F5</color>
+<color name="fastscroll_popup_bg">#E6F5F5F5</color>
     <color name="fastscroll_popup_text">#FF000000</color>
-    <color name="photo_detail_bar_bg">#F21C1C1E</color>
-    <color name="tag_overlay">#1AFFFFFF</color>
-    <color name="tag_overlay_light">#0DFFFFFF</color>
-    <color name="selection_overlay">#40FFFFFF</color>
-    <color name="expiration_tag_bg">#99FFFFFF</color>
-    <color name="raw_tag_bg">#80FFFFFF</color>
-    <color name="raw_tag_text">#FFCCCCCC</color>
-    <color name="play_button_bg">#80FFFFFF</color>
-    <color name="video_controls_bg">#60FFFFFF</color>
-    <color name="dot_bg">#80FFFFFF</color>
-    <color name="card_secondary_bg">#2C2C2E</color>
+<color name="tag_overlay">#1AFFFFFF</color>
+<color name="play_button_bg">#80FFFFFF</color>
+<color name="card_secondary_bg">#2C2C2E</color>
     <color name="exif_progress_tint">#FF64B5F6</color>
-    <color name="card_light_stroke">#FF48484A</color>
-    <color name="delete_drag_handle">#FF48484A</color>
+<color name="delete_drag_handle">#FF48484A</color>
 
     <!-- Liquid Glass 底部导航栏 -->
-    <color name="glass_nav_bg">#D91C1C1E</color>
-    <color name="glass_nav_highlight">#1AFFFFFF</color>
-    <color name="glass_nav_border">#26FFFFFF</color>
-    <!-- 底部导航玻璃染色（夜间）：25% 深色散射，与日间对称 -->
+<color name="glass_nav_highlight">#1AFFFFFF</color>
+<!-- 底部导航玻璃染色（夜间）：25% 深色散射，与日间对称 -->
     <color name="nav_glass_tint">#401C1C1E</color>
     <!-- 三点菜单内容层白纱（夜间）：与日间对称，约 60% 深色保证白字可读 -->
     <color name="menu_glass_scrim">#991C1C1E</color>
@@ -83,8 +62,7 @@
     <!-- 图片信息玻璃面板（夜间）：内嵌分组用极低透明度白提亮 -->
     <color name="info_divider">#2EFFFFFF</color>
     <color name="info_label">#99FFFFFF</color>
-    <color name="info_icon">#8CFFFFFF</color>
-    <color name="info_text_secondary">#FFD1D1D6</color>
+<color name="info_text_secondary">#FFD1D1D6</color>
     <color name="info_text_tertiary">#FFA0A0A8</color>
     <color name="info_style_chip_bg">#24FFFFFF</color>
     <color name="info_style_chip_text">#FFE5E5EA</color>

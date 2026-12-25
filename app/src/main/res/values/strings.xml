@@ -8,33 +8,16 @@
 
     <!-- 主界面 -->
     <string name="photos_title">照片</string>
-    <string name="today">今天</string>
-    <string name="yesterday">昨天</string>
-
-    <!-- 相册页面 -->
+<!-- 相册页面 -->
     <string name="albums_title">相册</string>
-    <string name="my_albums">我的相册</string>
-    <string name="more_albums">更多相册</string>
-    <string name="all_photos">全部照片</string>
-    <string name="camera">相机</string>
-    <string name="screenshots">截图</string>
-    <string name="download">下载</string>
-    <string name="weixin">微信</string>
-    <string name="qq">QQ</string>
-    <string name="favorite">收藏</string>
-    <string name="video">视频</string>
-
-    <!-- 详情页 -->
-    <string name="detail_info">%1$s | %2$s</string>
-    <string name="send">发送</string>
+<string name="favorite">收藏</string>
+<!-- 详情页 -->
+<string name="send">发送</string>
     <string name="edit">编辑</string>
     <string name="delete">删除</string>
     <string name="more">更多</string>
-    <string name="set_as">设为</string>
-    <string name="wallpaper">壁纸</string>
-    <string name="set_wallpaper">设为壁纸</string>
-    <string name="set_wallpaper_success">壁纸设置成功</string>
-    <string name="set_wallpaper_failed">壁纸设置失败</string>
+<string name="set_wallpaper">设为壁纸</string>
+<string name="set_wallpaper_failed">壁纸设置失败</string>
     <string name="info">详情</string>
 
     <!-- 操作 -->
@@ -42,15 +25,11 @@
     <string name="search_hint">输入文件名搜索</string>
     <string name="search_albums_hint">输入相册名搜索</string>
     <string name="search_result">搜索：%1$s — %2$d 张</string>
-    <string name="search_no_result">未找到匹配的照片</string>
-    <string name="clear">清除</string>
+<string name="clear">清除</string>
     <string name="select">选择</string>
     <string name="cancel">取消</string>
-    <string name="confirm">确定</string>
-    <string name="delete_confirm">确定要删除这张照片吗？</string>
-    <string name="deleted">已删除</string>
-    <string name="undo">撤销</string>
-    <string name="added_to_favorite">已添加到收藏</string>
+<string name="deleted">已删除</string>
+<string name="added_to_favorite">已添加到收藏</string>
     <string name="removed_from_favorite">已从收藏移除</string>
     <string name="favorite_toggled">收藏状态已切换</string>
     <string name="add_to_favorite_failed">添加收藏失败</string>
@@ -58,17 +37,12 @@
     <!-- 数量 -->
     <string name="photo_count">%d张</string>
     <string name="favorite_count">%d张收藏</string>
-    <string name="selected_count">已选%d项</string>
-    <string name="filter_favorites">筛选收藏</string>
+<string name="filter_favorites">筛选收藏</string>
 
     <!-- 权限 -->
-    <string name="permission_required">需要存储权限</string>
-    <string name="permission_denied">权限被拒绝</string>
-
-    <!-- 空状态 -->
+<!-- 空状态 -->
     <string name="no_photos">暂无照片</string>
-    <string name="no_albums">暂无相册</string>
-    <string name="scanning_media">正在扫描媒体…</string>
+<string name="scanning_media">正在扫描媒体…</string>
 
     <!-- 列数设置 -->
     <string name="columns">列数</string>
@@ -76,11 +50,8 @@
 
     <!-- 选择模式 -->
     <string name="cancel_select">取消选择</string>
-    <string name="select_all">全选</string>
-    <string name="selected">已选 %d 项</string>
-    <string name="delete_selected_confirm">确定要删除选中的 %d 张照片吗？</string>
-
-    <!-- 隐藏图片 -->
+<string name="selected">已选 %d 项</string>
+<!-- 隐藏图片 -->
     <string name="hide">隐藏</string>
     <string name="hidden_title">隐藏照片</string>
     <string name="hidden_empty">暂无隐藏照片</string>
@@ -124,44 +95,18 @@
     <string name="restore_failed">恢复失败</string>
     <string name="delete_permanently_confirm_title">永久删除</string>
     <string name="delete_permanently_confirm_message">确定要永久删除选中的 %d 项吗？此操作无法撤销。</string>
-    <string name="more_info_not_implemented">查看详情功能开发中</string>
-
-    <!-- 自动刷新 -->
-    <string name="new_photos_detected">检测到新照片</string>
-    <string name="no_photos_selected">请先选择照片</string>
+<!-- 自动刷新 -->
+<string name="no_photos_selected">请先选择照片</string>
 
     <!-- 图片信息 -->
-    <string name="info_filename">文件名</string>
-    <string name="info_dimensions">分辨率</string>
-    <string name="info_pixel_count">像素</string>
-    <string name="info_file_size">文件大小</string>
-    <string name="info_camera">机型</string>
-    <string name="info_lens">镜头</string>
-    <string name="info_aperture">光圈</string>
-    <string name="info_iso">ISO</string>
-    <string name="info_shutter_speed">快门速度</string>
-    <string name="info_focal_length">焦距</string>
-    <string name="info_path">路径</string>
-    <string name="info_date">拍摄日期</string>
-
-    <!-- 更多选项 -->
+<!-- 更多选项 -->
     <string name="more_options">更多选项</string>
 
     <!-- 首次扫描 -->
-    <string name="scanning_title">正在建立索引</string>
-    <string name="scanning_description">首次启动需要扫描照片并读取元数据，以便提供更准确的排序和筛选功能。</string>
-    <string name="scanning_description_short">首次启动需要扫描照片以提供更准确的排序</string>
-    <string name="scanning_progress">正在扫描 %1$d / %2$d</string>
-    <string name="scanning_completed">扫描完成</string>
-    <string name="scanning_failed">扫描失败</string>
-    <string name="scanning_warning">请勿关闭应用，这可能需要几分钟</string>
-    <string name="scanning_total">共扫描 %d 张照片</string>
-    <string name="scanning_hide">后台运行</string>
-    <!-- 关于页面 -->
+<!-- 关于页面 -->
     <string name="about">关于</string>
     <string name="version">版本 %s</string>
-    <string name="about_section_general">通用</string>
-    <string name="about_section_open_source">开源许可</string>
+<string name="about_section_open_source">开源许可</string>
 
     <!-- 隐私政策 -->
     <string name="privacy_policy">隐私政策</string>
@@ -177,9 +122,7 @@
     <string name="permission_media_images_desc">用于访问设备上的照片，是应用的核心功能。此权限仅允许读取照片，不会修改或删除任何文件。</string>
     <string name="permission_media_video_title">读取媒体视频 (READ_MEDIA_VIDEO)</string>
     <string name="permission_media_video_desc">用于访问设备上的视频文件，以便在相册中展示和播放视频内容。</string>
-    <string name="permission_media_location_title">媒体位置信息 (ACCESS_MEDIA_LOCATION)</string>
-    <string name="permission_media_location_desc">用于读取照片中嵌入的 GPS 坐标，在详情页地图中显示拍摄位置。此权限为可选权限，拒绝后不影响其他功能使用。</string>
-    <string name="permissions_note">您可以在系统设置中的应用权限管理中随时撤销这些权限。撤销权限后，应用将无法访问相应的媒体文件。</string>
+<string name="permissions_note">您可以在系统设置中的应用权限管理中随时撤销这些权限。撤销权限后，应用将无法访问相应的媒体文件。</string>
 
     <!-- 第三方库 -->
     <string name="third_party_title">第三方库</string>
@@ -221,9 +164,7 @@
     <string name="filter_camera_make">相机品牌</string>
     <string name="filter_camera_model">相机型号</string>
     <string name="filter_lens">镜头型号</string>
-    <string name="filter_all">全部</string>
-    <string name="filter_unknown_device">未知设备</string>
-    <string name="filter_unknown">未知</string>
+<string name="filter_unknown">未知</string>
     <string name="filter_clear">清除筛选</string>
     <string name="filter_clear_all">清除全部条件</string>
     <string name="filter_selected_count">已选 %d 项</string>
@@ -233,27 +174,18 @@
     <string name="filter_chip_search">搜索：%1$s</string>
     <string name="filter_chip_dimension">%1$s：%2$s</string>
     <string name="filter_chip_excluded_albums">已排除 %1$d 个相册</string>
-    <string name="filter_chip_remove">移除该条件</string>
-    <string name="filter_excluded_albums_hint">相册排除在相册页管理</string>
+<string name="filter_excluded_albums_hint">相册排除在相册页管理</string>
     <string name="privacy_section_9_title">六、政策更新</string>
     <string name="privacy_section_9_content">我们可能会不时更新本隐私政策。更新时，我们会在应用内发布更新通知。建议您定期查看本政策以了解最新内容。重大变更将通过应用更新日志通知您。</string>
 
     <!-- 图片信息弹窗 -->
-    <string name="photo_info_device">拍摄设备</string>
-    <string name="photo_info_camera">相机</string>
-    <string name="photo_info_lens">镜头</string>
-    <string name="photo_info_resolution">分辨率</string>
-    <string name="photo_info_exposure">拍摄参数</string>
-    <string name="photo_info_iso">ISO</string>
+<string name="photo_info_iso">ISO</string>
     <string name="photo_info_aperture">光圈</string>
     <string name="photo_info_shutter">快门</string>
     <string name="photo_info_focal">焦距</string>
     <string name="photo_info_exposure_comp">曝光补偿</string>
     <string name="photo_info_metering_mode">测光模式</string>
-    <string name="photo_info_location">位置信息</string>
-    <string name="photo_info_open_map">在地图中查看</string>
-
-    <!-- 主题切换 -->
+<!-- 主题切换 -->
     <string name="theme">主题模式</string>
     <string name="theme_system">跟随系统</string>
     <string name="theme_light">浅色模式</string>
@@ -265,8 +197,7 @@
     <string name="settings_language_system">跟随系统</string>
     <string name="settings_language_zh">简体中文</string>
     <string name="settings_language_en">English</string>
-    <string name="settings_language_changed">语言已更改，正在重启…</string>
-    <string name="settings_excluded_albums">排除的相册</string>
+<string name="settings_excluded_albums">排除的相册</string>
     <string name="settings_excluded_empty">暂未排除任何相册</string>
     <string name="settings_excluded_add">添加排除相册</string>
     <string name="settings_excluded_remove">移除</string>
@@ -276,9 +207,7 @@
     <string name="settings_excluded_hint">被排除的相册中的照片不会出现在首页和搜索结果中。</string>
     <string name="settings_excluded_none">未排除</string>
     <string name="settings_excluded_count">已排除 %d 个相册</string>
-    <string name="album_excluded_label">已排除</string>
-
-    <string name="settings_hdr_display">超动态显示</string>
+<string name="settings_hdr_display">超动态显示</string>
     <string name="settings_hdr_display_summary">开启后以高动态范围显示 HDR 照片</string>
 
     <!-- 三点菜单分组与当前值 -->
@@ -295,20 +224,11 @@
     <string name="about_section_info">关于与法律信息</string>
 
     <!-- 图片编辑 -->
-    <string name="save">保存</string>
-    <string name="saved">已保存</string>
+<string name="saved">已保存</string>
     <string name="save_failed">保存失败</string>
-    <string name="save_crop_confirm">保存裁剪后的照片？</string>
-    <string name="edit_raw_unsupported">RAW 格式暂不支持编辑</string>
+<string name="edit_raw_unsupported">RAW 格式暂不支持编辑</string>
     <string name="edit_video_unsupported">视频暂不支持编辑</string>
-    <string name="crop">裁剪</string>
-    <string name="adjust">调整</string>
-    <string name="flip">翻转</string>
-    <string name="filter">滤镜</string>
-    <string name="rotate">旋转</string>
-    <string name="redo">重做</string>
-
-    <!-- 部分照片访问提示（Android 14+） -->
+<!-- 部分照片访问提示（Android 14+） -->
     <string name="partial_access_banner">仅能显示你已选择的照片。授予完整访问权限以浏览全部照片。</string>
     <string name="partial_access_grant">去设置</string>
     <string name="partial_access_toast">请在系统设置中选择「允许访问全部照片和视频」</string>
@@ -334,6 +254,10 @@
     <string name="memory_date_full">%1$d年%2$d月%3$d日</string>
     <string name="memory_month_date">%1$d年%2$d月</string>
     <string name="memory_subtitle">%1$s · %2$s</string>
+    <!-- 无障碍描述 -->
+    <string name="a11y_photo">照片</string>
+    <string name="a11y_play_pause">播放或暂停</string>
+    <string name="a11y_play_video">播放视频</string>
     <plurals name="memory_years_ago">
         <item quantity="one">%1$d 年前的今天</item>
         <item quantity="other">%1$d 年前的今天</item>

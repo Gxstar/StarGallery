@@ -8,10 +8,8 @@
     <color name="editor_segment_selected">#FF48484A</color>
     <color name="editor_chip_bg">#FF2C2C2E</color>
     <color name="editor_text_secondary">#FF8E8E93</color>
-    <color name="editor_divider">#FF38383A</color>
-    <color name="editor_lut_tile_bg">#FF2C2C2E</color>
+<color name="editor_lut_tile_bg">#FF2C2C2E</color>
     <color name="editor_lut_dash">#FF636366</color>
     <color name="editor_error_text">#FFEBEBF0</color>
     <color name="editor_panel_grabber">#FF48484A</color>
-    <color name="editor_progress_bg">#99000000</color>
 </resources>

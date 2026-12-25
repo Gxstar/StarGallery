@@ -37,6 +37,7 @@
                 android:id="@id/exo_play_pause"
                 android:layout_width="36dp"
                 android:layout_height="36dp"
+                android:contentDescription="@string/a11y_play_pause"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:padding="6dp"
                 android:scaleType="centerInside" />

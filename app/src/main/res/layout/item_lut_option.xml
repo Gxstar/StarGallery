@@ -19,6 +19,7 @@
             android:id="@+id/ivLutThumb"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
+            android:importantForAccessibility="no"
             android:background="@drawable/bg_editor_lut_thumb"
             android:clipToOutline="true"
             android:scaleType="centerCrop" />
