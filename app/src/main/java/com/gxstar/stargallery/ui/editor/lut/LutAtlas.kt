@@ -1,6 +1,7 @@
 package com.gxstar.stargallery.ui.editor.lut
 
 import android.graphics.Bitmap
+import androidx.core.graphics.createBitmap
 import android.graphics.Color
 import kotlin.math.ceil
 import kotlin.math.sqrt
@@ -40,7 +41,7 @@ object LutAtlas {
                 }
             }
         }
-        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(w, h, Bitmap.Config.ARGB_8888)
         bitmap.setPixels(pixels, 0, w, 0, 0, w, h)
         return LutAtlasData(bitmap, n, cols, rows)
     }

@@ -255,6 +255,8 @@
     <string name="memory_date_full">%2$d/%3$d/%1$d</string>
     <string name="memory_month_date">%2$d/%1$d</string>
     <string name="memory_subtitle">%1$s · %2$s</string>
+    <string name="photo_info_style_label">Photo style</string>
+    <string name="photo_info_lut_label">Panasonic LUT</string>
     <!-- Accessibility -->
     <string name="a11y_photo">Photo</string>
     <string name="a11y_play_pause">Play or pause</string>

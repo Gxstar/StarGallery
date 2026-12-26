@@ -6,11 +6,10 @@ import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Outline
-import android.graphics.drawable.ColorDrawable
 import android.os.Handler
 import android.os.Looper
 import android.view.PixelCopy
-import android.net.Uri
+import androidx.core.net.toUri
 import android.os.Bundle
 import android.provider.MediaStore
 import android.util.Log
@@ -22,8 +21,12 @@ import android.view.ViewTreeObserver
 import android.view.animation.DecelerateInterpolator
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.drawable.toDrawable
+import androidx.core.graphics.scale
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
@@ -174,7 +177,7 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
         decor.getLocationOnScreen(origin)
 
         val full = try {
-            Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            createBitmap(width, height, Bitmap.Config.ARGB_8888)
         } catch (t: Throwable) {
             Log.w(TAG, "创建背景截图失败，信息卡退化为半透明染色", t)
             return
@@ -190,7 +193,7 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
                 full.recycle()
                 return@request
             }
-            val small = Bitmap.createScaledBitmap(full, targetWidth, targetHeight, true)
+            val small = full.scale(targetWidth, targetHeight, true)
             if (small !== full) full.recycle()
             viewLifecycleOwner.lifecycleScope.launch {
                 val blurred = withContext(Dispatchers.Default) {
@@ -298,15 +301,15 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
      * 无相机 EXIF 时不会露出空白的相机行，只剩分辨率时左栏只显示分辨率。
      */
     private fun syncSplitVisibility() {
-        val hasCamera = binding.tvCameraValue.visibility == View.VISIBLE
-        val hasLens = binding.tvLensValue.visibility == View.VISIBLE
-        val hasResolution = binding.tvResolutionValue.visibility == View.VISIBLE
+        val hasCamera = binding.tvCameraValue.isVisible
+        val hasLens = binding.tvLensValue.isVisible
+        val hasResolution = binding.tvResolutionValue.isVisible
         // 位置行已改为 split 下方的全宽行，不再计入左栏内容
         val hasLeft = hasCamera || hasLens || hasResolution
         binding.devNameRow.visibility = if (hasCamera) View.VISIBLE else View.GONE
         binding.devColumn.visibility = if (hasLeft) View.VISIBLE else View.GONE
 
-        val hasExposure = binding.cardExposure.visibility == View.VISIBLE
+        val hasExposure = binding.cardExposure.isVisible
         binding.vline.visibility = if (hasLeft && hasExposure) View.VISIBLE else View.GONE
 
         // 没有曝光矩阵时左栏独占整行；有曝光矩阵时固定 132dp（位置行已移出左栏，不再需要更宽），
@@ -322,7 +325,7 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
         }
 
         // 底栏只剩风格/LUT 胶囊，没有就整段隐藏分隔线与留白
-        val hasFooter = binding.cardPhotoStyle.visibility == View.VISIBLE
+        val hasFooter = binding.cardPhotoStyle.isVisible
         binding.footDivider.visibility = if (hasFooter) View.VISIBLE else View.GONE
         binding.footerSection.visibility = if (hasFooter) View.VISIBLE else View.GONE
     }
@@ -886,35 +889,35 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
 
             // 高德 — WGS-84 + dev=1（由高德内部转换 GCJ-02）
             Intent(Intent.ACTION_VIEW,
-                Uri.parse("androidamap://viewMap?lat=$lat&lon=$lng&dev=1")).also {
+                "androidamap://viewMap?lat=$lat&lon=$lng&dev=1".toUri()).also {
                 it.setPackage("com.autonavi.minimap")
                 intents.add(it)
             }
 
             // 腾讯 — WGS-84（原始值）
             Intent(Intent.ACTION_VIEW,
-                Uri.parse("qqmap://map/geocoder?coord=$lat,$lng&referer=StarGallery")).also {
+                "qqmap://map/geocoder?coord=$lat,$lng&referer=StarGallery".toUri()).also {
                 it.setPackage("com.tencent.map")
                 intents.add(it)
             }
 
             // 百度 — WGS-84（原始值）
             Intent(Intent.ACTION_VIEW,
-                Uri.parse("baidumap://map/geocoder?location=$lat,$lng")).also {
+                "baidumap://map/geocoder?location=$lat,$lng".toUri()).also {
                 it.setPackage("com.baidu.BaiduMap")
                 intents.add(it)
             }
 
             // 谷歌 — GCJ-02
             Intent(Intent.ACTION_VIEW,
-                Uri.parse("geo:$gcjLat,$gcjLng?q=$gcjLat,$gcjLng")).also {
+                "geo:$gcjLat,$gcjLng?q=$gcjLat,$gcjLng".toUri()).also {
                 it.setPackage("com.google.android.apps.maps")
                 intents.add(it)
             }
 
             // 兜底 — WGS-84（RFC geo: URI 标准）
             val fallback = Intent(Intent.ACTION_VIEW,
-                Uri.parse("geo:$lat,$lng?q=$lat,$lng"))
+                "geo:$lat,$lng?q=$lat,$lng".toUri())
 
             val chooser = Intent.createChooser(fallback, "选择地图")
             chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, intents.toTypedArray())
@@ -951,16 +954,16 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
     /** 清掉 BottomSheetDialog 各层底色（window / container / coordinator / design_bottom_sheet）。 */
     private fun clearSheetBackgrounds() {
         val dlg = dialog ?: return
-        dlg.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        dlg.window?.setBackgroundDrawable(Color.TRANSPARENT.toDrawable())
         val sheet = dlg.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
         if (sheet != null) {
-            val transparent = ColorDrawable(Color.TRANSPARENT)
+            val transparent = Color.TRANSPARENT.toDrawable()
             sheet.background = null
             sheet.foreground = null
             (sheet.parent as? View)?.background = transparent
         }
         dlg.findViewById<View>(com.google.android.material.R.id.container)
-            ?.background = ColorDrawable(Color.TRANSPARENT)
+            ?.background = Color.TRANSPARENT.toDrawable()
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {

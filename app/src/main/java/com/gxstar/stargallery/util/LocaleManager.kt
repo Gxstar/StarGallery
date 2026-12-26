@@ -1,6 +1,7 @@
 package com.gxstar.stargallery.util
 
 import android.content.SharedPreferences
+import androidx.core.content.edit
 import android.content.res.Resources
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
@@ -44,7 +45,7 @@ class LocaleManager @Inject constructor(
      * 切换语言：写 SP + 更新 JVM Locale + 调用 setApplicationLocales() 触发 Activity 重建
      */
     fun setLanguage(lang: String) {
-        sharedPreferences.edit().putString(KEY_APP_LANGUAGE, lang).commit()
+        sharedPreferences.edit(commit = true) { putString(KEY_APP_LANGUAGE, lang) }
         _currentLanguage.value = lang
         applyLocaleInternal(lang)
     }

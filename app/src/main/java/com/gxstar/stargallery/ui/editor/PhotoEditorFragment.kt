@@ -1,5 +1,6 @@
 package com.gxstar.stargallery.ui.editor
 
+import android.annotation.SuppressLint
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.RectF
@@ -32,7 +33,6 @@ import com.gxstar.stargallery.databinding.FragmentPhotoEditorBinding
 import com.gxstar.stargallery.databinding.ViewEditorSliderRowBinding
 import com.gxstar.stargallery.ui.common.GlassStyler
 import com.gxstar.stargallery.ui.editor.crop.CropGeometryOps
-import com.gxstar.stargallery.ui.editor.crop.NormRect
 import com.gxstar.stargallery.ui.editor.lut.LutEntry
 import com.gxstar.stargallery.ui.editor.model.AdjustCategory
 import com.gxstar.stargallery.ui.editor.model.AdjustParam
@@ -257,6 +257,8 @@ class PhotoEditorFragment : Fragment() {
         }
     }
 
+    // 按住对比是纯粹的按住手势（ACTION_DOWN/UP 切换预览），不产生点击语义，不适用 performClick
+    @SuppressLint("ClickableViewAccessibility")
     private fun setupViews() {
         binding.btnClose.setOnClickListener { onCloseRequested() }
         binding.tvCancelCrop.setOnClickListener { onCloseRequested() }

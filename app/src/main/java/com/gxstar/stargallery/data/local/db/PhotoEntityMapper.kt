@@ -1,6 +1,6 @@
 package com.gxstar.stargallery.data.local.db
 
-import android.net.Uri
+import androidx.core.net.toUri
 import com.gxstar.stargallery.data.model.Photo
 
 /**
@@ -14,7 +14,7 @@ import com.gxstar.stargallery.data.model.Photo
  */
 fun PhotoEntity.toPhoto(): Photo = Photo(
     id = id,
-    uri = Uri.parse(uri),
+    uri = uri.toUri(),
     dateTaken = dateTaken,
     dateModified = dateModified,
     dateAdded = dateAdded,

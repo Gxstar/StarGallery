@@ -1,7 +1,7 @@
 package com.gxstar.stargallery.ui.about
 
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -56,7 +56,7 @@ class ThirdPartyLibrariesFragment : Fragment() {
         binding.recyclerView.layoutManager = LinearLayoutManager(requireContext())
         binding.recyclerView.adapter = LibraryAdapter(libraries) { library ->
             // 打开链接
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(library.url))
+            val intent = Intent(Intent.ACTION_VIEW, library.url.toUri())
             startActivity(intent)
         }
     }

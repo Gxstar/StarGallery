@@ -15,6 +15,7 @@ import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.edit
 import androidx.core.view.updatePadding
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
@@ -211,7 +212,7 @@ class AlbumDetailFragment : Fragment() {
     }
 
     private fun saveSortType(sortType: SortType) {
-        sharedPreferences.edit().putInt(KEY_SORT_TYPE_ALBUM, if (sortType == SortType.DATE_TAKEN) 0 else 1).apply()
+        sharedPreferences.edit { putInt(KEY_SORT_TYPE_ALBUM, if (sortType == SortType.DATE_TAKEN) 0 else 1) }
     }
 
     private fun loadGroupType() {
@@ -230,7 +231,7 @@ class AlbumDetailFragment : Fragment() {
             GroupType.MONTH -> 1
             GroupType.YEAR -> 2
         }
-        sharedPreferences.edit().putInt(KEY_GROUP_TYPE_ALBUM, value).apply()
+        sharedPreferences.edit { putInt(KEY_GROUP_TYPE_ALBUM, value) }
     }
 
     private fun checkPermissions() {

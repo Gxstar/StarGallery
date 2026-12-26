@@ -2,6 +2,7 @@ package com.gxstar.stargallery.data.local.preferences
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.core.content.edit
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -30,7 +31,7 @@ class ScanPreferences @Inject constructor(
      */
     var isScanCompleted: Boolean
         get() = prefs.getBoolean(KEY_SCAN_COMPLETED, false)
-        set(value) = prefs.edit().putBoolean(KEY_SCAN_COMPLETED, value).apply()
+        set(value) = prefs.edit { putBoolean(KEY_SCAN_COMPLETED, value) }
 
     /**
      * EXIF 提取是否已完成
@@ -38,28 +39,28 @@ class ScanPreferences @Inject constructor(
      */
     var isExifExtractionCompleted: Boolean
         get() = prefs.getBoolean(KEY_EXIF_EXTRACTION_COMPLETED, false)
-        set(value) = prefs.edit().putBoolean(KEY_EXIF_EXTRACTION_COMPLETED, value).apply()
+        set(value) = prefs.edit { putBoolean(KEY_EXIF_EXTRACTION_COMPLETED, value) }
 
     /**
      * 最后扫描时间（秒级 Unix 时间戳，与 MediaStore DATE_MODIFIED 单位一致）
      */
     var lastScanTime: Long
         get() = prefs.getLong(KEY_LAST_SCAN_TIME, 0L)
-        set(value) = prefs.edit().putLong(KEY_LAST_SCAN_TIME, value).apply()
+        set(value) = prefs.edit { putLong(KEY_LAST_SCAN_TIME, value) }
 
     /**
      * 最后扫描的媒体数量
      */
     var lastMediaCount: Int
         get() = prefs.getInt(KEY_LAST_MEDIA_COUNT, 0)
-        set(value) = prefs.edit().putInt(KEY_LAST_MEDIA_COUNT, value).apply()
+        set(value) = prefs.edit { putInt(KEY_LAST_MEDIA_COUNT, value) }
 
     /**
      * 上次删除检查后的增量扫描次数
      */
     var incrementalSinceDeletionCheck: Int
         get() = prefs.getInt(KEY_INCREMENTAL_SINCE_DELETION_CHECK, 0)
-        set(value) = prefs.edit().putInt(KEY_INCREMENTAL_SINCE_DELETION_CHECK, value).apply()
+        set(value) = prefs.edit { putInt(KEY_INCREMENTAL_SINCE_DELETION_CHECK, value) }
 
     /**
      * 是否需要检查删除
@@ -79,6 +80,6 @@ class ScanPreferences @Inject constructor(
      * 重置扫描状态（用于调试）
      */
     fun reset() {
-        prefs.edit().clear().apply()
+        prefs.edit { clear() }
     }
 }

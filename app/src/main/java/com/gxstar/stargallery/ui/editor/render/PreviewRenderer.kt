@@ -2,6 +2,8 @@ package com.gxstar.stargallery.ui.editor.render
 
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.set
 import android.graphics.Color
 import android.graphics.RuntimeShader
 import android.graphics.Shader
@@ -19,8 +21,8 @@ class PreviewRenderer {
 
     /** 无 LUT 时占位输入（RuntimeShader 要求所有 uniform shader 都有绑定） */
     private val fallbackShader: Shader = run {
-        val bmp = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
-        bmp.setPixel(0, 0, Color.BLACK)
+        val bmp = createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+        bmp[0, 0] = Color.BLACK
         BitmapShader(bmp, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
     }
 

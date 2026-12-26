@@ -1,6 +1,7 @@
 package com.gxstar.stargallery.ui.common
 
 import android.content.SharedPreferences
+import androidx.core.content.edit
 
 /**
  * 网格列数偏好：按"竖屏/横屏"分别存储，互不干扰。
@@ -32,6 +33,6 @@ object GridSpanPreferences {
 
     fun save(prefs: SharedPreferences, prefix: String, isLandscape: Boolean, value: Int) {
         val key = prefix + if (isLandscape) PREFIX_LANDSCAPE else PREFIX_PORTRAIT
-        prefs.edit().putInt(key, value).apply()
+        prefs.edit { putInt(key, value) }
     }
 }

@@ -53,7 +53,7 @@
                             android:fontFamily="sans-serif-medium"
                             android:letterSpacing="-0.01"
                             android:maxLines="1"
-                            android:text="---"
+                            android:text="@string/placeholder_empty"
                             android:textColor="@color/text_primary"
                             android:textSize="16sp" />
 
@@ -68,7 +68,7 @@
                             android:paddingTop="4dp"
                             android:paddingEnd="7dp"
                             android:paddingBottom="4dp"
-                            android:text="---"
+                            android:text="@string/placeholder_empty"
                             android:textSize="9.5sp"
                             android:visibility="gone" />
 
@@ -83,7 +83,7 @@
                             android:paddingTop="4dp"
                             android:paddingEnd="7dp"
                             android:paddingBottom="4dp"
-                            android:text="HDR"
+                            android:text="@string/tag_hdr"
                             android:textSize="9.5sp"
                             android:visibility="gone" />
                     </LinearLayout>
@@ -96,7 +96,7 @@
                         android:layout_marginTop="3dp"
                         android:ellipsize="end"
                         android:maxLines="1"
-                        android:text="---"
+                        android:text="@string/placeholder_empty"
                         android:textColor="@color/detail_glass_text_secondary"
                         android:textSize="11sp" />
 
@@ -134,7 +134,7 @@
                                     android:layout_height="wrap_content"
                                     android:ellipsize="end"
                                     android:maxLines="1"
-                                    android:text="---"
+                                    android:text="@string/placeholder_empty"
                                     android:textColor="@color/text_primary"
                                     android:textSize="11sp"
                                     android:visibility="gone" />
@@ -147,7 +147,7 @@
                                 android:layout_marginTop="4dp"
                                 android:ellipsize="end"
                                 android:maxLines="1"
-                                android:text="---"
+                                android:text="@string/placeholder_empty"
                                 android:textColor="@color/info_text_secondary"
                                 android:textSize="11sp"
                                 android:visibility="gone" />
@@ -160,7 +160,7 @@
                                 android:ellipsize="end"
                                 android:fontFeatureSettings="tnum"
                                 android:maxLines="1"
-                                android:text="---"
+                                android:text="@string/placeholder_empty"
                                 android:textColor="@color/info_text_tertiary"
                                 android:textSize="11sp"
                                 android:visibility="gone" />
@@ -211,7 +211,7 @@
                                         android:fontFamily="sans-serif-medium"
                                         android:fontFeatureSettings="tnum"
                                         android:letterSpacing="-0.015"
-                                        android:text="---"
+                                        android:text="@string/placeholder_empty"
                                         android:textColor="@color/text_primary"
                                         android:textSize="13sp" />
                                 </LinearLayout>
@@ -237,7 +237,7 @@
                                         android:fontFamily="sans-serif-medium"
                                         android:fontFeatureSettings="tnum"
                                         android:letterSpacing="-0.015"
-                                        android:text="---"
+                                        android:text="@string/placeholder_empty"
                                         android:textColor="@color/text_primary"
                                         android:textSize="13sp" />
                                 </LinearLayout>
@@ -264,7 +264,7 @@
                                         android:fontFeatureSettings="tnum"
                                         android:letterSpacing="-0.02"
                                         android:maxLines="1"
-                                        android:text="---"
+                                        android:text="@string/placeholder_empty"
                                         android:textColor="@color/text_primary"
                                         android:textSize="12sp" />
                                 </LinearLayout>
@@ -304,7 +304,7 @@
                                         android:fontFeatureSettings="tnum"
                                         android:letterSpacing="-0.015"
                                         android:maxLines="1"
-                                        android:text="---"
+                                        android:text="@string/placeholder_empty"
                                         android:textColor="@color/text_primary"
                                         android:textSize="13sp" />
                                 </LinearLayout>
@@ -332,7 +332,7 @@
                                         android:fontFeatureSettings="tnum"
                                         android:letterSpacing="-0.015"
                                         android:maxLines="1"
-                                        android:text="---"
+                                        android:text="@string/placeholder_empty"
                                         android:textColor="@color/text_primary"
                                         android:textSize="13sp" />
                                 </LinearLayout>
@@ -359,7 +359,7 @@
                                         android:fontFamily="sans-serif-medium"
                                         android:letterSpacing="-0.015"
                                         android:maxLines="1"
-                                        android:text="---"
+                                        android:text="@string/placeholder_empty"
                                         android:textColor="@color/text_primary"
                                         android:textSize="13sp" />
                                 </LinearLayout>
@@ -404,7 +404,7 @@
                             android:hyphenationFrequency="none"
                             android:letterSpacing="-0.005"
                             android:maxLines="2"
-                            android:text="---"
+                            android:text="@string/placeholder_empty"
                             android:textColor="@color/accent"
                             android:textSize="11sp" />
 
@@ -452,7 +452,7 @@
                                     android:id="@+id/tvPhotoStyleLabel"
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
-                                    android:text="照片风格"
+                                    android:text="@string/photo_info_style_label"
                                     android:textColor="@color/info_label"
                                     android:textSize="10.5sp" />
 
@@ -468,7 +468,7 @@
                                     android:paddingTop="4dp"
                                     android:paddingEnd="8dp"
                                     android:paddingBottom="4dp"
-                                    android:text="-"
+                                    android:text="@string/placeholder_single_dash"
                                     android:textColor="@color/info_style_chip_text"
                                     android:textSize="10.5sp"
                                     android:visibility="gone" />
@@ -486,7 +486,7 @@
                                     android:id="@+id/tvLutLabel"
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
-                                    android:text="松下LUT"
+                                    android:text="@string/photo_info_lut_label"
                                     android:textColor="@color/info_label"
                                     android:textSize="10.5sp" />
 
@@ -512,7 +512,7 @@
                                         android:paddingTop="4dp"
                                         android:paddingEnd="8dp"
                                         android:paddingBottom="4dp"
-                                        android:text="---"
+                                        android:text="@string/placeholder_empty"
                                         android:textSize="10.5sp"
                                         android:visibility="gone" />
 
@@ -528,7 +528,7 @@
                                         android:paddingTop="4dp"
                                         android:paddingEnd="8dp"
                                         android:paddingBottom="4dp"
-                                        android:text="---"
+                                        android:text="@string/placeholder_empty"
                                         android:textSize="10.5sp"
                                         android:visibility="gone" />
                                 </LinearLayout>

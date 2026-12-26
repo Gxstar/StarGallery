@@ -3,6 +3,7 @@ package com.gxstar.stargallery.ui.albums
 import android.content.Context
 import android.util.AttributeSet
 import android.view.ViewGroup
+import androidx.core.view.isVisible
 import kotlin.math.roundToInt
 
 /**
@@ -22,7 +23,7 @@ class MemoryCollageLayout @JvmOverloads constructor(
         val result = ArrayList<android.view.View>(4)
         for (i in 0 until childCount) {
             val child = getChildAt(i)
-            if (child.visibility == VISIBLE) {
+            if (child.isVisible) {
                 result.add(child)
                 if (result.size == 4) break
             }

@@ -2,6 +2,8 @@ package com.gxstar.stargallery.ui.editor.render
 
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.set
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.HardwareRenderer
@@ -180,7 +182,7 @@ object EditExporter {
             val rowStride = plane.rowStride
             val rowPadding = rowStride - pixelStride * outW
             val bmpWidth = outW + rowPadding / pixelStride
-            val bmp = Bitmap.createBitmap(bmpWidth, outH, Bitmap.Config.ARGB_8888)
+            val bmp = createBitmap(bmpWidth, outH, Bitmap.Config.ARGB_8888)
             pixelsBitmap = bmp
             bmp.copyPixelsFromBuffer(buffer)
 
@@ -211,8 +213,8 @@ object EditExporter {
     }
 
     private fun createFallbackLutShader(): Shader {
-        val bmp = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
-        bmp.setPixel(0, 0, Color.BLACK)
+        val bmp = createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+        bmp[0, 0] = Color.BLACK
         return BitmapShader(bmp, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
     }
 
@@ -233,7 +235,7 @@ object EditExporter {
         var out: Bitmap? = null
         try {
             currentCoroutineContext().ensureActive()
-            val bmp = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
+            val bmp = createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
             out = bmp
             val canvas = Canvas(bmp)
             canvas.drawColor(Color.WHITE)

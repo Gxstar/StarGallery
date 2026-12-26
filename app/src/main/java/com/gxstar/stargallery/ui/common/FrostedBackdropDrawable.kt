@@ -1,6 +1,8 @@
 package com.gxstar.stargallery.ui.common
 
 import android.graphics.Bitmap
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.withClip
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorFilter
@@ -71,37 +73,35 @@ class FrostedBackdropDrawable(
         clipPath.reset()
         clipPath.addRoundRect(boundsF, cornerRadius, cornerRadius, Path.Direction.CW)
 
-        canvas.save()
-        canvas.clipPath(clipPath)
-
-        val bmp = backdrop
-        if (bmp != null && !bmp.isRecycled) {
-            host.getLocationOnScreen(screenLoc)
-            val sx = (screenLoc[0] - backdropOriginX) * backdropScale
-            val sy = (screenLoc[1] - backdropOriginY) * backdropScale
-            val sw = w * backdropScale
-            val sh = h * backdropScale
-            val bmpW = bmp.width.toFloat()
-            val bmpH = bmp.height.toFloat()
-            val sx0 = sx.coerceIn(0f, bmpW)
-            val sy0 = sy.coerceIn(0f, bmpH)
-            val sx1 = (sx + sw).coerceIn(0f, bmpW)
-            val sy1 = (sy + sh).coerceIn(0f, bmpH)
-            if (sx1 > sx0 && sy1 > sy0 && sw > 0f && sh > 0f) {
-                srcRect.set(sx0.toInt(), sy0.toInt(), sx1.toInt(), sy1.toInt())
-                dstRect.set(
-                    ((sx0 - sx) / sw * w).roundToInt(),
-                    ((sy0 - sy) / sh * h).roundToInt(),
-                    ((sx1 - sx) / sw * w).roundToInt(),
-                    ((sy1 - sy) / sh * h).roundToInt()
-                )
-                canvas.drawBitmap(bmp, srcRect, dstRect, bitmapPaint)
+        canvas.withClip(clipPath) {
+            val bmp = backdrop
+            if (bmp != null && !bmp.isRecycled) {
+                host.getLocationOnScreen(screenLoc)
+                val sx = (screenLoc[0] - backdropOriginX) * backdropScale
+                val sy = (screenLoc[1] - backdropOriginY) * backdropScale
+                val sw = w * backdropScale
+                val sh = h * backdropScale
+                val bmpW = bmp.width.toFloat()
+                val bmpH = bmp.height.toFloat()
+                val sx0 = sx.coerceIn(0f, bmpW)
+                val sy0 = sy.coerceIn(0f, bmpH)
+                val sx1 = (sx + sw).coerceIn(0f, bmpW)
+                val sy1 = (sy + sh).coerceIn(0f, bmpH)
+                if (sx1 > sx0 && sy1 > sy0 && sw > 0f && sh > 0f) {
+                    srcRect.set(sx0.toInt(), sy0.toInt(), sx1.toInt(), sy1.toInt())
+                    dstRect.set(
+                        ((sx0 - sx) / sw * w).roundToInt(),
+                        ((sy0 - sy) / sh * h).roundToInt(),
+                        ((sx1 - sx) / sw * w).roundToInt(),
+                        ((sy1 - sy) / sh * h).roundToInt()
+                    )
+                    drawBitmap(bmp, srcRect, dstRect, bitmapPaint)
+                }
             }
-        }
 
-        if (Color.alpha(dimColor) > 0) canvas.drawColor(dimColor)
-        if (Color.alpha(tintColor) > 0) canvas.drawColor(tintColor)
-        canvas.restore()
+            if (Color.alpha(dimColor) > 0) drawColor(dimColor)
+            if (Color.alpha(tintColor) > 0) drawColor(tintColor)
+        }
 
         if (borderWidth > 0f && Color.alpha(borderColor) > 0) {
             borderPaint.color = borderColor
@@ -144,7 +144,7 @@ internal object FastBlur {
             blurHorizontal(pixels, temp, w, h, r)
             blurVertical(temp, pixels, w, h, r)
         }
-        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val out = createBitmap(w, h, Bitmap.Config.ARGB_8888)
         out.setPixels(pixels, 0, w, 0, 0, w, h)
         return out
     }

@@ -1,6 +1,7 @@
 package com.gxstar.stargallery.util
 
 import android.content.SharedPreferences
+import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -44,9 +45,8 @@ class ExcludedAlbumManager @Inject constructor(
 
     private fun saveIds(ids: Set<Long>) {
         _excludedBucketIds.value = ids
-        sharedPreferences.edit().putStringSet(
-            KEY_EXCLUDED_BUCKET_IDS,
-            ids.map { it.toString() }.toSet()
-        ).apply()
+        sharedPreferences.edit {
+            putStringSet(KEY_EXCLUDED_BUCKET_IDS, ids.map { it.toString() }.toSet())
+        }
     }
 }

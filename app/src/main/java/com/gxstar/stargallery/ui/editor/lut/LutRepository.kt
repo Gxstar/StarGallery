@@ -3,7 +3,6 @@ package com.gxstar.stargallery.ui.editor.lut
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RadialGradient
@@ -11,6 +10,10 @@ import android.graphics.Shader
 import android.net.Uri
 import android.util.Log
 import android.util.LruCache
+import androidx.core.content.edit
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.scale
+import androidx.core.graphics.toColorInt
 import com.gxstar.stargallery.R
 import com.gxstar.stargallery.ui.editor.render.CpuEditRenderer
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -164,7 +167,7 @@ class LutRepository @Inject constructor(
         val y = (src.height - side) / 2
         val square = Bitmap.createBitmap(src, x, y, side, side)
         if (side == SAMPLE_SIZE && square.width == SAMPLE_SIZE) return square
-        val scaled = Bitmap.createScaledBitmap(square, SAMPLE_SIZE, SAMPLE_SIZE, true)
+        val scaled = square.scale(SAMPLE_SIZE, SAMPLE_SIZE, true)
         if (square !== src && square !== scaled) square.recycle()
         return scaled
     }
@@ -198,7 +201,7 @@ class LutRepository @Inject constructor(
             val id = "custom:$sha"
             val displayName = suggestedName?.trim()?.takeIf { it.isNotEmpty() }
                 ?: dest.nameWithoutExtension.take(8)
-            prefs.edit().putString(id, displayName).apply()
+            prefs.edit { putString(id, displayName) }
 
             val entry = LutEntry(id, displayName, builtin = false)
             lutCache.remove(id)
@@ -220,7 +223,7 @@ class LutRepository @Inject constructor(
         lutCache.remove(entry.id)
         atlasCache.remove(entry.id)
         thumbCache.remove(entry.id)
-        prefs.edit().remove(entry.id).apply()
+        prefs.edit { remove(entry.id) }
         refresh()
         removed
     }
@@ -235,14 +238,14 @@ class LutRepository @Inject constructor(
     /** 程序化生成的固定缩略图小样（96px）：天空 + 山 + 肤色/绿色块，方便看出 LUT 风格差异 */
     private fun createSampleBitmap(): Bitmap {
         val size = SAMPLE_SIZE
-        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val bmp = createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
 
         // 天空渐变
         p.shader = LinearGradient(
             0f, 0f, 0f, size * 0.62f,
-            intArrayOf(Color.parseColor("#6FA8DC"), Color.parseColor("#F3D9B1")),
+            intArrayOf("#6FA8DC".toColorInt(), "#F3D9B1".toColorInt()),
             null, Shader.TileMode.CLAMP
         )
         canvas.drawRect(0f, 0f, size.toFloat(), size * 0.62f, p)
@@ -250,14 +253,14 @@ class LutRepository @Inject constructor(
         // 太阳
         p.shader = RadialGradient(
             size * 0.72f, size * 0.34f, size * 0.16f,
-            intArrayOf(Color.parseColor("#FFF1CC"), Color.parseColor("#FFD37A00")),
+            intArrayOf("#FFF1CC".toColorInt(), "#FFD37A00".toColorInt()),
             null, Shader.TileMode.CLAMP
         )
         canvas.drawCircle(size * 0.72f, size * 0.34f, size * 0.16f, p)
 
         // 远山
         p.shader = null
-        p.color = Color.parseColor("#7C8FA6")
+        p.color = "#7C8FA6".toColorInt()
         val path = android.graphics.Path()
         path.moveTo(0f, size * 0.66f)
         path.lineTo(size * 0.28f, size * 0.44f)
@@ -272,18 +275,18 @@ class LutRepository @Inject constructor(
         // 地面
         p.shader = LinearGradient(
             0f, size * 0.62f, 0f, size.toFloat(),
-            intArrayOf(Color.parseColor("#6E8B5B"), Color.parseColor("#33452F")),
+            intArrayOf("#6E8B5B".toColorInt(), "#33452F".toColorInt()),
             null, Shader.TileMode.CLAMP
         )
         canvas.drawRect(0f, size * 0.66f, size.toFloat(), size.toFloat(), p)
 
         // 肤色 / 红色 / 蓝色色块，检验饱和度与色偏
         p.shader = null
-        p.color = Color.parseColor("#E8B08A")
+        p.color = "#E8B08A".toColorInt()
         canvas.drawCircle(size * 0.24f, size * 0.80f, size * 0.11f, p)
-        p.color = Color.parseColor("#C8553D")
+        p.color = "#C8553D".toColorInt()
         canvas.drawCircle(size * 0.50f, size * 0.82f, size * 0.09f, p)
-        p.color = Color.parseColor("#3D6FB8")
+        p.color = "#3D6FB8".toColorInt()
         canvas.drawCircle(size * 0.74f, size * 0.80f, size * 0.09f, p)
 
         return bmp

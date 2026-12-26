@@ -1,6 +1,7 @@
 package com.gxstar.stargallery.util
 
 import android.content.SharedPreferences
+import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -42,7 +43,7 @@ class HdrDisplayManager @Inject constructor(
         if (_enabled.value != enabled) {
             _enabled.value = enabled
         }
-        sharedPreferences.edit().putBoolean(KEY_HDR_DISPLAY_ENABLED, enabled).apply()
+        sharedPreferences.edit { putBoolean(KEY_HDR_DISPLAY_ENABLED, enabled) }
     }
 
     companion object {

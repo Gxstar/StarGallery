@@ -2,6 +2,7 @@ package com.gxstar.stargallery.ui.editor.render
 
 import android.content.Context
 import android.graphics.Bitmap
+import androidx.core.graphics.createBitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorSpace
@@ -177,7 +178,7 @@ object EditImageDecoder {
         val swapDims = orientation in 5..8
         val outW = if (swapDims) raw.height else raw.width
         val outH = if (swapDims) raw.width else raw.height
-        val dst = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
+        val dst = createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(dst)
         canvas.drawColor(Color.WHITE)
 

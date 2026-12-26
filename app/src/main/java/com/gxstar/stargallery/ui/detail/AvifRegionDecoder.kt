@@ -2,6 +2,7 @@ package com.gxstar.stargallery.ui.detail
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import androidx.core.graphics.createBitmap
 import android.util.Log
 import com.github.panpf.zoomimage.subsampling.ContentImageSource
 import com.github.panpf.zoomimage.subsampling.ImageInfo
@@ -107,7 +108,7 @@ class AvifRegionDecoder(
                 val finalHeight = (targetHeight * scale).toInt().coerceAtLeast(1)
 
                 val bytes = readBytes()
-                    ?: return Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+                    ?: return createBitmap(1, 1, Bitmap.Config.ARGB_8888)
                 // libavif 采样解码：支持 4:2:2/4:4:4 与 12-bit（原生不支持的部分）
                 cachedBitmap = HeifCoder().decodeSampled(bytes, finalWidth, finalHeight)
                 cachedSampleSize = currentSampleSize
@@ -117,7 +118,7 @@ class AvifRegionDecoder(
         }
 
         val bitmap = cachedBitmap
-            ?: return Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+            ?: return createBitmap(1, 1, Bitmap.Config.ARGB_8888)
 
         val scaleX = bitmap.width.toFloat() / imageInfoValue.width.toFloat()
         val scaleY = bitmap.height.toFloat() / imageInfoValue.height.toFloat()

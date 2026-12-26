@@ -53,7 +53,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text=" / "
+                android:text="@string/separator_slash"
                 android:textColor="#B3FFFFFF"
                 android:textSize="12sp" />
 

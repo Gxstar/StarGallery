@@ -1,6 +1,7 @@
 package com.gxstar.stargallery.ui.settings
 
 import android.content.SharedPreferences
+import androidx.core.content.edit
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -106,9 +107,7 @@ class SettingsFragment : Fragment() {
                     2 -> AppCompatDelegate.MODE_NIGHT_YES
                     else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
                 }
-                sharedPreferences.edit()
-                    .putInt(StarGalleryApp.KEY_THEME_MODE, mode)
-                    .apply()
+                sharedPreferences.edit { putInt(StarGalleryApp.KEY_THEME_MODE, mode) }
                 AppCompatDelegate.setDefaultNightMode(mode)
                 dialog.dismiss()
                 requireActivity().recreate()

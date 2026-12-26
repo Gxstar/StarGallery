@@ -2,6 +2,7 @@ package com.gxstar.stargallery.data.local.hdr
 
 import android.content.Context
 import android.net.Uri
+import androidx.core.net.toUri
 
 /**
  * 扫描期 HDR 标签检测（轻量实现）。
@@ -20,7 +21,7 @@ object HdrDetector {
 
     fun detectJpegGainmap(context: Context, uriString: String): Boolean {
         return try {
-            val uri = Uri.parse(uriString)
+            val uri = uriString.toUri()
             context.contentResolver.openInputStream(uri)?.use { stream ->
                 val buffer = ByteArray(SCAN_BYTES)
                 val bytesRead = stream.read(buffer)

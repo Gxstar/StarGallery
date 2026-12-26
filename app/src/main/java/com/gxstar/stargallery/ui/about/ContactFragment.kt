@@ -1,7 +1,7 @@
 package com.gxstar.stargallery.ui.about
 
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -40,7 +40,7 @@ class ContactFragment : Fragment() {
         // 发送邮件
         binding.btnEmail.setOnClickListener {
             val intent = Intent(Intent.ACTION_SENDTO).apply {
-                data = Uri.parse("mailto:")
+                data = "mailto:".toUri()
                 putExtra(Intent.EXTRA_EMAIL, arrayOf(getString(R.string.contact_email)))
                 putExtra(Intent.EXTRA_SUBJECT, getString(R.string.contact_email_subject))
             }

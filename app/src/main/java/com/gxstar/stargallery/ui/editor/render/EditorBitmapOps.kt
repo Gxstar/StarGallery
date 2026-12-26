@@ -1,6 +1,7 @@
 package com.gxstar.stargallery.ui.editor.render
 
 import android.graphics.Bitmap
+import androidx.core.graphics.createBitmap
 import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
@@ -54,7 +55,7 @@ object EditorBitmapOps {
     fun applyGeometry(src: Bitmap, geometry: EditGeometry): Bitmap {
         if (geometry.isDefault) return src
         val out = CropGeometryOps.outputSize(src.width, src.height, geometry)
-        val dst = Bitmap.createBitmap(out.width, out.height, Bitmap.Config.ARGB_8888)
+        val dst = createBitmap(out.width, out.height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(dst)
         val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
         val matrix = composeSourceToOutput(src.width, src.height, geometry, out.width, out.height)

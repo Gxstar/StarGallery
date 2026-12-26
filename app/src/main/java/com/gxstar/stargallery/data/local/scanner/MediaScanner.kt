@@ -4,7 +4,7 @@ import android.content.ContentResolver
 import android.content.ContentUris
 import android.content.Context
 import android.net.Uri
-import android.os.Build
+import androidx.core.net.toUri
 import android.os.Bundle
 import android.provider.MediaStore
 import android.util.Log
@@ -36,7 +36,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -292,7 +291,7 @@ class MediaScanner @Inject constructor(
 
         batch.forEach { photo ->
             val uri = try {
-                android.net.Uri.parse(photo.uri)
+                photo.uri.toUri()
             } catch (e: Exception) {
                 processed++
                 return@forEach
@@ -667,7 +666,7 @@ class MediaScanner @Inject constructor(
 
         photoIds.forEach { id ->
             val photo = photoDao.getPhotoById(id) ?: return@forEach
-            val uri = android.net.Uri.parse(photo.uri)
+            val uri = photo.uri.toUri()
             val exifData = exifExtractor.extractExif(uri)
             if (exifData != null) {
                 batchUpdates.add(ExifExtractor.applyToEntity(photo, exifData))
@@ -695,7 +694,7 @@ class MediaScanner @Inject constructor(
         val batchUpdates = mutableListOf<PhotoEntity>()
         photoIds.forEach { id ->
             val photo = photoDao.getPhotoById(id) ?: return@forEach
-            val uri = android.net.Uri.parse(photo.uri)
+            val uri = photo.uri.toUri()
             val exifData = exifExtractor.extractExif(uri)
             if (exifData != null) {
                 batchUpdates.add(ExifExtractor.applyToEntity(photo, exifData))
@@ -812,7 +811,7 @@ class MediaScanner @Inject constructor(
 
         batch.forEach { photo ->
             val uri = try {
-                android.net.Uri.parse(photo.uri)
+                photo.uri.toUri()
             } catch (e: Exception) {
                 processed++
                 return@forEach

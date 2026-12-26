@@ -1,10 +1,10 @@
 package com.gxstar.stargallery.ui.detail
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.util.Log
 import android.view.LayoutInflater
@@ -88,6 +88,9 @@ class PhotoPageViewHolder(
         )
     }
 
+    // 单击由 ZoomImageView 的 OnClickListener 处理；OnTouchListener 只补边缘滑动检测并返回 false，
+    // 不消费点击事件，因此不需要在此调用 performClick
+    @SuppressLint("ClickableViewAccessibility")
     @OptIn(UnstableApi::class)
     private fun setupTapDetection() {
         // ZoomImageView 的双击缩放由库自动处理

@@ -254,6 +254,13 @@
     <string name="memory_date_full">%1$d年%2$d月%3$d日</string>
     <string name="memory_month_date">%1$d年%2$d月</string>
     <string name="memory_subtitle">%1$s · %2$s</string>
+    <!-- 通用占位 / 分隔 -->
+    <string name="placeholder_empty" translatable="false">---</string>
+    <string name="placeholder_single_dash" translatable="false">-</string>
+    <string name="tag_hdr" translatable="false">HDR</string>
+    <string name="separator_slash" translatable="false"> / </string>
+    <string name="photo_info_style_label">照片风格</string>
+    <string name="photo_info_lut_label">松下LUT</string>
     <!-- 无障碍描述 -->
     <string name="a11y_photo">照片</string>
     <string name="a11y_play_pause">播放或暂停</string>

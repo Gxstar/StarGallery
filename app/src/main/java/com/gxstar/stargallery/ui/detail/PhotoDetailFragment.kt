@@ -1,9 +1,9 @@
 package com.gxstar.stargallery.ui.detail
 
+import android.annotation.SuppressLint
 import android.content.res.Configuration
 import android.app.Activity
 import android.content.Intent
-import android.content.IntentSender
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Outline
@@ -22,6 +22,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import android.app.WallpaperManager
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
+import androidx.core.view.isEmpty
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -334,7 +335,7 @@ class PhotoDetailFragment : Fragment() {
     private fun applyDockEdgeFade() {
         if (_binding == null) return
         val recycler = binding.dockFilmstrip
-        if (recycler.width == 0 || recycler.childCount == 0) return
+        if (recycler.width == 0 || recycler.isEmpty()) return
         val fadePx = DOCK_EDGE_FADE_DP * resources.displayMetrics.density
         val fadeLeft = recycler.canScrollHorizontally(-1)
         val fadeRight = recycler.canScrollHorizontally(1)
@@ -639,6 +640,8 @@ class PhotoDetailFragment : Fragment() {
         }
     }
     
+    // 下拉关闭是自定义纵向手势，点击/翻页语义仍由 ViewPager2 内部处理，不适用 performClick
+    @SuppressLint("ClickableViewAccessibility")
     private fun setupSwipeToDismiss() {
         binding.viewPager.setOnTouchListener { _, event ->
             when (event.action) {

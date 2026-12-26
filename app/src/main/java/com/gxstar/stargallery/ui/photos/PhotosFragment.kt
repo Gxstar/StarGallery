@@ -3,7 +3,7 @@ package com.gxstar.stargallery.ui.photos
 import com.gxstar.stargallery.data.model.SortType
 import android.content.SharedPreferences
 import android.content.res.Configuration
-import android.net.Uri
+import androidx.core.net.toUri
 import android.os.Bundle
 import android.provider.MediaStore
 import android.view.LayoutInflater
@@ -15,6 +15,8 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import android.view.Gravity
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
+import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.setFragmentResultListener
@@ -154,7 +156,7 @@ class PhotosFragment : Fragment() {
     private fun openAppSettings() {
         val intent = android.content.Intent(
             android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-            Uri.parse("package:${requireContext().packageName}")
+            "package:${requireContext().packageName}".toUri()
         ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
         try {
             startActivity(intent)
@@ -355,7 +357,7 @@ class PhotosFragment : Fragment() {
 
     private fun syncBottomSearchVisibility() {
         val b = _binding ?: return
-        val searching = b.searchToolbar.visibility == View.VISIBLE
+        val searching = b.searchToolbar.isVisible
         val selecting = selectionManager.isSelectionMode.value
         (activity as? MainActivity)?.setBottomSearchVisible(!searching && !selecting)
     }
@@ -1067,9 +1069,9 @@ class PhotosFragment : Fragment() {
     }
 
     private fun saveSortType(sortType: SortType) {
-        sharedPreferences.edit()
-            .putInt(KEY_SORT_TYPE, if (sortType == SortType.DATE_TAKEN) 0 else 1)
-            .apply()
+        sharedPreferences.edit {
+            putInt(KEY_SORT_TYPE, if (sortType == SortType.DATE_TAKEN) 0 else 1)
+        }
     }
 
     private fun showGroupDialog() {
@@ -1117,7 +1119,7 @@ class PhotosFragment : Fragment() {
             GroupType.MONTH -> 1
             GroupType.YEAR -> 2
         }
-        sharedPreferences.edit().putInt(KEY_GROUP_TYPE, value).apply()
+        sharedPreferences.edit { putInt(KEY_GROUP_TYPE, value) }
     }
 
     private fun showColumnsDialog() {
