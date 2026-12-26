@@ -18,6 +18,7 @@ import com.gxstar.stargallery.data.local.preferences.ScanPreferences
 import com.gxstar.stargallery.util.MediaAccessHelper
 import androidx.room.withTransaction
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -56,8 +57,11 @@ class MediaScanner @Inject constructor(
 ) {
     companion object {
         private const val TAG = "MediaScanner"
-        private const val EXIF_BATCH_SIZE = 20
+        private const val EXIF_BATCH_SIZE = 50
         private const val SYNC_BATCH_SIZE = 200
+        private const val THUMBNAIL_FIRST_SCREEN_COUNT = 32   // 首屏优先张数（约 4 列 × 8 行）
+        private const val THUMBNAIL_FIRST_BATCH_SIZE = 8
+        private const val THUMBNAIL_BULK_BATCH_SIZE = 50
     }
 
     private val mutex = Mutex()
@@ -123,61 +127,68 @@ class MediaScanner @Inject constructor(
             Log.i(TAG, "Found $total media files to scan")
 
             if (total > 0) {
-                // 2. 批量写入 Room
+                // 2. 分批写入 Room：首批 100 条立即提交，让界面尽早出内容（不再整表一个事务等全部写完）；
+                //    之后每 500 条合并提交一次，避免 Room Flow 重算过于频繁
                 var processedCount = 0
                 val batchSize = 100
                 val batches = allMedia.chunked(batchSize)
                 val hiddenIds = photoDao.getHiddenPhotoIds().toSet()
                 val existingExif = photoDao.getExifSnapshots().associateBy { it.id }
+                val pendingEntities = ArrayList<PhotoEntity>(500)
+                var firstFlush = true
 
-                appDatabase.withTransaction {
-                    for (batch in batches) {
-                        val entities = batch.map { item ->
-                            val exif = existingExif[item.id]
-                            PhotoEntity(
-                                id = item.id,
-                                uri = item.uri,
-                                displayName = item.displayName,
-                                dateTaken = item.dateTaken,
-                                dateModified = item.dateModified,
-                                dateAdded = item.dateAdded,
-                                mimeType = item.mimeType,
-                                width = item.width,
-                                height = item.height,
-                                size = item.size,
-                                bucketId = item.bucketId,
-                                bucketName = item.bucketName,
-                                latitude = exif?.latitude,
-                                longitude = exif?.longitude,
-                                orientation = item.orientation,
-                                isFavorite = item.isFavorite,
-                                isHidden = item.id in hiddenIds,
-                                isTrashed = false,
-                                cameraMake = exif?.cameraMake,
-                                cameraModel = exif?.cameraModel,
-                                lensModel = exif?.lensModel,
-                                isoEquivalent = exif?.isoEquivalent,
-                                focalLength = exif?.focalLength,
-                                focalLength35mmEquiv = exif?.focalLength35mmEquiv,
-                                fNumber = exif?.fNumber,
-                                shutterSpeed = exif?.shutterSpeed,
-                                exifImageWidth = exif?.exifImageWidth,
-                                exifImageHeight = exif?.exifImageHeight,
-                                lut1 = exif?.lut1,
-                                lut2 = exif?.lut2,
-                                flash = exif?.flash,
-                                exposureCompensation = exif?.exposureCompensation,
-                                meteringMode = exif?.meteringMode,
-                                photoStyle = exif?.photoStyle,
-                                isHdr = HdrDetector.detectJpegGainmap(context, item.uri)
-                            )
-                        }
-                        photoDao.insertAll(entities)
-
-                        processedCount += batch.size
-                        val progress = processedCount.toFloat() / total
-                        _scanState.emit(ScanState.Scanning(processedCount, total, progress))
+                for (batch in batches) {
+                    val entities = batch.map { item ->
+                        val exif = existingExif[item.id]
+                        PhotoEntity(
+                            id = item.id,
+                            uri = item.uri,
+                            displayName = item.displayName,
+                            dateTaken = item.dateTaken,
+                            dateModified = item.dateModified,
+                            dateAdded = item.dateAdded,
+                            mimeType = item.mimeType,
+                            width = item.width,
+                            height = item.height,
+                            size = item.size,
+                            bucketId = item.bucketId,
+                            bucketName = item.bucketName,
+                            latitude = exif?.latitude,
+                            longitude = exif?.longitude,
+                            orientation = item.orientation,
+                            isFavorite = item.isFavorite,
+                            isHidden = item.id in hiddenIds,
+                            isTrashed = false,
+                            cameraMake = exif?.cameraMake,
+                            cameraModel = exif?.cameraModel,
+                            lensModel = exif?.lensModel,
+                            isoEquivalent = exif?.isoEquivalent,
+                            focalLength = exif?.focalLength,
+                            focalLength35mmEquiv = exif?.focalLength35mmEquiv,
+                            fNumber = exif?.fNumber,
+                            shutterSpeed = exif?.shutterSpeed,
+                            exifImageWidth = exif?.exifImageWidth,
+                            exifImageHeight = exif?.exifImageHeight,
+                            lut1 = exif?.lut1,
+                            lut2 = exif?.lut2,
+                            flash = exif?.flash,
+                            exposureCompensation = exif?.exposureCompensation,
+                            meteringMode = exif?.meteringMode,
+                            photoStyle = exif?.photoStyle,
+                            // HDR 标记由 EXIF 提取阶段（ExifExtractor）异步写入；全量扫描不再逐张读文件，
+                            // 否则 6281 次 open+读 128KB 会把首次扫描拖到 20 秒以上
+                            isHdr = exif?.isHdr ?: false
+                        )
                     }
+                    pendingEntities.addAll(entities)
+                    processedCount += batch.size
+                    if (firstFlush || pendingEntities.size >= 500 || processedCount >= total) {
+                        photoDao.insertAll(pendingEntities)
+                        pendingEntities.clear()
+                        firstFlush = false
+                    }
+                    val progress = processedCount.toFloat() / total
+                    _scanState.emit(ScanState.Scanning(processedCount, total, progress))
                 }
             }
 
@@ -192,7 +203,9 @@ class MediaScanner @Inject constructor(
             scanPreferences.isScanCompleted = true
             scanPreferences.isExifExtractionCompleted = false
 
-            // 全量扫描完成后，后台提取 EXIF 信息
+            // 扫描完成立即启动缩略图生成（dateTaken DESC 首屏优先），EXIF 提取随后并行；
+            // 两个后台任务各自只写自己的列（thumbnailPath / EXIF 列），互不覆盖
+            generateThumbnailsForAllPhotos()
             extractExifForAllPhotos()
         } catch (e: Exception) {
             Log.e(TAG, "Full scan failed", e)
@@ -212,13 +225,13 @@ class MediaScanner @Inject constructor(
         _exifProgress.value = 0f
         _isExtractingExif.value = true
         exifJob = CoroutineScope(Dispatchers.IO).launch {
+            var needLegacyHdrFix = false
             try {
                 val allPhotoIds = photoDao.getVisiblePhotoIds()
                 if (allPhotoIds.isEmpty()) {
                     _exifProgress.value = 1f
                     _isExtractingExif.value = false
                     scanPreferences.isExifExtractionCompleted = true
-                    generateThumbnailsForAllPhotos()
                     return@launch
                 }
 
@@ -237,12 +250,15 @@ class MediaScanner @Inject constructor(
                     }
                 }
 
+                // 只有存在「已有完整 EXIF 被跳过」的照片时才需要旧数据 HDR 补标；
+                // 全新安装所有照片都会走本次 EXIF（ExifExtractor 已写 isHdr），跳过 4695 次重复文件读取
+                needLegacyHdrFix = photosNeedingExif.size < allPhotoIds.size
+
                 val totalToProcess = photosNeedingExif.size
                 if (totalToProcess == 0) {
                     _exifProgress.value = 1f
                     _isExtractingExif.value = false
                     scanPreferences.isExifExtractionCompleted = true
-                    generateThumbnailsForAllPhotos()
                     return@launch
                 }
 
@@ -274,8 +290,7 @@ class MediaScanner @Inject constructor(
             } finally {
                 _isExtractingExif.value = false
                 scanPreferences.isExifExtractionCompleted = true
-                fixLegacyHdrLabels()
-                generateThumbnailsForAllPhotos()
+                if (needLegacyHdrFix) fixLegacyHdrLabels()
             }
         }
     }
@@ -304,10 +319,42 @@ class MediaScanner @Inject constructor(
         }
 
         if (batchUpdates.isNotEmpty()) {
-            photoDao.updateAll(batchUpdates)
+            updateExifColumns(batchUpdates)
         }
 
         return processed
+    }
+
+    /**
+     * 仅写回 EXIF 列（事务内批量执行），避免与并行的缩略图路径写入互相整行覆盖。
+     */
+    private suspend fun updateExifColumns(updates: List<PhotoEntity>) {
+        if (updates.isEmpty()) return
+        appDatabase.withTransaction {
+            updates.forEach { p ->
+                photoDao.updateExifFields(
+                    id = p.id, width = p.width, height = p.height, size = p.size,
+                    cameraMake = p.cameraMake, cameraModel = p.cameraModel, lensModel = p.lensModel,
+                    isoEquivalent = p.isoEquivalent, focalLength = p.focalLength,
+                    focalLength35mmEquiv = p.focalLength35mmEquiv,
+                    fNumber = p.fNumber, shutterSpeed = p.shutterSpeed,
+                    exifImageWidth = p.exifImageWidth, exifImageHeight = p.exifImageHeight,
+                    lut1 = p.lut1, lut1opacity = p.lut1opacity,
+                    lut2 = p.lut2, lut2opacity = p.lut2opacity,
+                    latitude = p.latitude, longitude = p.longitude, flash = p.flash,
+                    exposureCompensation = p.exposureCompensation,
+                    meteringMode = p.meteringMode, photoStyle = p.photoStyle,
+                    isHdr = p.isHdr, dateTaken = p.dateTaken
+                )
+            }
+        }
+    }
+
+    /**
+     * 启动时补齐上次中断/未生成的缩略图（已有缓存会跳过，无缺项时开销极小）
+     */
+    fun ensureThumbnailsGenerated() {
+        generateThumbnailsForAllPhotos()
     }
 
     /**
@@ -500,7 +547,8 @@ class MediaScanner @Inject constructor(
                     exposureCompensation = exif?.exposureCompensation,
                     meteringMode = exif?.meteringMode,
                     photoStyle = exif?.photoStyle,
-                    isHdr = HdrDetector.detectJpegGainmap(context, item.uri)
+                    // HDR 由随后的 extractExifForPhotos 补写
+                    isHdr = exif?.isHdr ?: false
                 )
             }
             photoDao.insertAll(entities)
@@ -674,7 +722,7 @@ class MediaScanner @Inject constructor(
             }
         }
         if (batchUpdates.isNotEmpty()) {
-            photoDao.updateAll(batchUpdates)
+            updateExifColumns(batchUpdates)
         }
 
         // 失败的照片延迟重试，给相机后处理留出完成时间
@@ -701,7 +749,7 @@ class MediaScanner @Inject constructor(
         }
         if (batchUpdates.isNotEmpty()) {
             Log.i(TAG, "Retry EXIF succeeded for ${batchUpdates.size}/${photoIds.size} photos")
-            photoDao.updateAll(batchUpdates)
+            updateExifColumns(batchUpdates)
         } else {
             Log.w(TAG, "Retry EXIF still failed for all ${photoIds.size} photos")
         }
@@ -717,16 +765,18 @@ class MediaScanner @Inject constructor(
             if (ids.isEmpty()) return@withContext
 
             Log.i(TAG, "Fixing legacy HDR labels for ${ids.size} JPEG photos")
-            val updates = mutableListOf<PhotoEntity>()
+            val hdrIds = mutableListOf<Long>()
             ids.forEach { id ->
                 val photo = photoDao.getPhotoById(id) ?: return@forEach
                 if (HdrDetector.detectJpegGainmap(context, photo.uri)) {
-                    updates.add(photo.copy(isHdr = true))
+                    hdrIds.add(id)
                 }
             }
-            if (updates.isNotEmpty()) {
-                photoDao.updateAll(updates)
-                Log.i(TAG, "Fixed HDR labels: ${updates.size} photos updated")
+            if (hdrIds.isNotEmpty()) {
+                appDatabase.withTransaction {
+                    hdrIds.forEach { photoDao.markHdr(it) }
+                }
+                Log.i(TAG, "Fixed HDR labels: ${hdrIds.size} photos updated")
             }
         } catch (e: Exception) {
             Log.e(TAG, "Legacy HDR label fix failed", e)
@@ -736,8 +786,11 @@ class MediaScanner @Inject constructor(
     // ==================== 缩略图生成 ====================
 
     /**
-     * 为所有照片生成缩略图（优化版：并行处理）
-     * 在 EXIF 提取完成后异步执行
+     * 为所有照片生成缩略图（首屏优先 + 定期合并落库）。
+     *
+     * 顺序与默认网格一致（dateTaken DESC），保证用户最先看到的照片最先有缩略图：
+     * 1) 前 [THUMBNAIL_FIRST_SCREEN_COUNT] 张按小批并发生成、每批立即落库 → 首屏 1~2s 内出图；
+     * 2) 其余按 4×50 并发生成、每组完成合并写库一次，减少 Room Flow 全表重算次数。
      */
     private fun generateThumbnailsForAllPhotos() {
         thumbnailJob?.cancel()
@@ -745,7 +798,7 @@ class MediaScanner @Inject constructor(
         _isGeneratingThumbnails.value = true
         thumbnailJob = CoroutineScope(Dispatchers.IO).launch {
             try {
-                val allPhotos = photoDao.getAllPhotos()
+                val allPhotos = photoDao.getAllPhotosByDateDesc()
                 if (allPhotos.isEmpty()) {
                     _thumbnailProgress.value = 1f
                     _isGeneratingThumbnails.value = false
@@ -770,28 +823,49 @@ class MediaScanner @Inject constructor(
 
                 Log.i(TAG, "Actually need thumbnail generation for $totalToProcess photos")
 
-                // 并行处理，限制并发数为CPU核心数（最多4个）
                 val processed = AtomicInteger(0)
-                val thumbnailBatchSize = 50
                 val concurrency = minOf(Runtime.getRuntime().availableProcessors(), 4)
 
+                fun updateProgress(delta: Int) {
+                    val current = processed.addAndGet(delta)
+                    _thumbnailProgress.value = (current.toFloat() / totalToProcess).coerceIn(0f, 1f)
+                }
+
+                // 阶段一：首屏优先。小批并发生成，单批完成立刻落库，首屏照片最快出图
+                val firstCount = minOf(totalToProcess, THUMBNAIL_FIRST_SCREEN_COUNT)
                 coroutineScope {
-                    photosNeedingThumbnail.chunked(thumbnailBatchSize)
-                        .chunked(concurrency)
-                        .forEach { batchGroup ->
-                            val results = batchGroup.map { batch ->
-                                async {
-                                    processThumbnailBatch(batch)
-                                }
-                            }.awaitAll()
-                            val batchProcessed = results.sum()
-                            val current = processed.addAndGet(batchProcessed)
-                            _thumbnailProgress.value = (current.toFloat() / totalToProcess).coerceIn(0f, 1f)
-                        }
+                    photosNeedingThumbnail.subList(0, firstCount)
+                        .chunked(THUMBNAIL_FIRST_BATCH_SIZE)
+                        .map { batch ->
+                            async {
+                                val updates = generateThumbnailsForBatch(batch)
+                                if (updates.isNotEmpty()) updateThumbnailPaths(updates)
+                                updateProgress(batch.size)
+                            }
+                        }.awaitAll()
+                }
+
+                // 阶段二：其余照片按较大批次并发生成，每组完成合并写库一次
+                if (firstCount < totalToProcess) {
+                    coroutineScope {
+                        photosNeedingThumbnail.subList(firstCount, totalToProcess)
+                            .chunked(THUMBNAIL_BULK_BATCH_SIZE)
+                            .chunked(concurrency)
+                            .forEach { group ->
+                                val updates = group.map { batch ->
+                                    async { generateThumbnailsForBatch(batch) }
+                                }.awaitAll().flatten()
+                                if (updates.isNotEmpty()) updateThumbnailPaths(updates)
+                                updateProgress(group.sumOf { it.size })
+                            }
+                    }
                 }
 
                 _thumbnailProgress.value = 1f
                 Log.i(TAG, "Thumbnail generation completed")
+            } catch (e: CancellationException) {
+                Log.i(TAG, "Thumbnail generation cancelled")
+                throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Thumbnail generation failed", e)
             } finally {
@@ -801,34 +875,30 @@ class MediaScanner @Inject constructor(
     }
 
     /**
-     * 处理一批照片的缩略图生成
-     * @return 本批处理的照片数量（含跳过的）
+     * 生成一批缩略图，返回需要回写的实体（仅 thumbnailPath 有变化）。
      */
-    private suspend fun processThumbnailBatch(batch: List<PhotoEntity>): Int {
+    private suspend fun generateThumbnailsForBatch(batch: List<PhotoEntity>): List<PhotoEntity> {
         val batchUpdates = mutableListOf<PhotoEntity>()
-        var processed = 0
-
         batch.forEach { photo ->
             val uri = try {
                 photo.uri.toUri()
             } catch (e: Exception) {
-                processed++
                 return@forEach
             }
-
             val path = thumbnailManager.generateThumbnail(uri, photo.id, photo.mimeType, photo.displayName)
             if (path != null) {
                 batchUpdates.add(photo.copy(thumbnailPath = path))
             }
-            processed++
         }
+        return batchUpdates
+    }
 
-        // 批量更新数据库
-        if (batchUpdates.isNotEmpty()) {
-            photoDao.updateAll(batchUpdates)
+    /** 仅写 thumbnailPath 列（事务内批量执行），避免覆盖并行的 EXIF 更新 */
+    private suspend fun updateThumbnailPaths(updates: List<PhotoEntity>) {
+        if (updates.isEmpty()) return
+        appDatabase.withTransaction {
+            updates.forEach { photoDao.updateThumbnailPath(it.id, it.thumbnailPath) }
         }
-
-        return processed
     }
 
     /**
@@ -854,14 +924,14 @@ class MediaScanner @Inject constructor(
 
                 Log.i(TAG, "Incremental thumbnail generation for ${photosNeedingThumbnail.size} photos")
 
-                // 并行处理
-                coroutineScope {
+                val updates = coroutineScope {
                     photosNeedingThumbnail.chunked(10).map { batch ->
                         async {
-                            processThumbnailBatch(batch)
+                            generateThumbnailsForBatch(batch)
                         }
-                    }.awaitAll()
+                    }.awaitAll().flatten()
                 }
+                updateThumbnailPaths(updates)
 
                 Log.i(TAG, "Incremental thumbnail generation completed")
             } catch (e: Exception) {

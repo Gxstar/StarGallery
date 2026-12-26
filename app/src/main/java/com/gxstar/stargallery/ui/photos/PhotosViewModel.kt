@@ -260,8 +260,12 @@ class PhotosViewModel @Inject constructor(
 
             if (!scanPreferences.isScanCompleted) {
                 runFullScan()
-            } else if (!scanPreferences.isExifExtractionCompleted) {
-                mediaScanner.recoverExifExtraction()
+            } else {
+                if (!scanPreferences.isExifExtractionCompleted) {
+                    mediaScanner.recoverExifExtraction()
+                }
+                // 补齐上次进程被杀中断的缩略图生成（已有缓存会跳过，无缺项时开销极小）
+                mediaScanner.ensureThumbnailsGenerated()
             }
         }
     }

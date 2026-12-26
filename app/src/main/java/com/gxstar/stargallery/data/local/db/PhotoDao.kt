@@ -27,6 +27,57 @@ interface PhotoDao {
     @Update
     suspend fun updateAll(photos: List<PhotoEntity>)
 
+    // ==================== 列级更新（后台任务并发安全） ====================
+
+    /** 仅写回 EXIF 相关列，避免覆盖缩略图路径等其它字段 */
+    @Query(
+        """UPDATE photos SET
+            width = :width, height = :height, size = :size,
+            cameraMake = :cameraMake, cameraModel = :cameraModel, lensModel = :lensModel,
+            isoEquivalent = :isoEquivalent, focalLength = :focalLength,
+            focalLength35mmEquiv = :focalLength35mmEquiv,
+            fNumber = :fNumber, shutterSpeed = :shutterSpeed,
+            exifImageWidth = :exifImageWidth, exifImageHeight = :exifImageHeight,
+            lut1 = :lut1, lut1opacity = :lut1opacity,
+            lut2 = :lut2, lut2opacity = :lut2opacity,
+            latitude = :latitude, longitude = :longitude, flash = :flash,
+            exposureCompensation = :exposureCompensation, meteringMode = :meteringMode,
+            photoStyle = :photoStyle, isHdr = :isHdr, dateTaken = :dateTaken
+        WHERE id = :id"""
+    )
+    suspend fun updateExifFields(
+        id: Long,
+        width: Int,
+        height: Int,
+        size: Long,
+        cameraMake: String?,
+        cameraModel: String?,
+        lensModel: String?,
+        isoEquivalent: Int?,
+        focalLength: Float?,
+        focalLength35mmEquiv: Int?,
+        fNumber: Float?,
+        shutterSpeed: Float?,
+        exifImageWidth: Int?,
+        exifImageHeight: Int?,
+        lut1: String?,
+        lut1opacity: Int?,
+        lut2: String?,
+        lut2opacity: Int?,
+        latitude: Double?,
+        longitude: Double?,
+        flash: Boolean?,
+        exposureCompensation: Float?,
+        meteringMode: String?,
+        photoStyle: String?,
+        isHdr: Boolean,
+        dateTaken: Long
+    )
+
+    /** 仅标记 HDR（旧数据修正用） */
+    @Query("UPDATE photos SET isHdr = 1 WHERE id = :photoId")
+    suspend fun markHdr(photoId: Long)
+
     @Query("DELETE FROM photos WHERE id = :photoId")
     suspend fun deleteById(photoId: Long)
 
@@ -68,6 +119,10 @@ interface PhotoDao {
 
     @Query("SELECT * FROM photos WHERE isTrashed = 0")
     suspend fun getAllPhotos(): List<PhotoEntity>
+
+    /** 与默认网格排序一致（dateTaken DESC）：缩略图后台生成按此顺序优先处理首屏可见照片 */
+    @Query("SELECT * FROM photos WHERE isTrashed = 0 ORDER BY dateTaken DESC")
+    suspend fun getAllPhotosByDateDesc(): List<PhotoEntity>
 
     // ==================== 手动分页查询 ====================
 

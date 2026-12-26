@@ -101,8 +101,10 @@ Kotlin 2.4.10，AGP 9.3.1，KSP 2.3.10，minSdk 35，compileSdk 37，targetSdk 3
 
 ## 缩略图缓存（ThumbnailManager）
 
-- `data/local/ThumbnailManager.kt`：通过 `ContentResolver.loadThumbnail()` 生成 512px JPEG 缩略图
-- 缓存目录：`cache/thumbnails/{photoId}.jpg`，首次生成后 Glide 优先加载本地缓存文件
+- `data/local/ThumbnailManager.kt`：Glide 解码 512px JPEG 缩略图（JXL/AVIF 走核心库直连）
+- 缓存目录：`cache/thumbnails_v2/{photoId}.jpg`（旧 `thumbnails/` 已弃用并自动清理），首次生成后 Glide 优先加载本地缓存文件
+- **首屏优先生成**：`generateThumbnailsForAllPhotos()` 按 `dateTaken DESC`（与默认网格一致）取缺缩略图的照片；前 32 张按 8 张/批并发生成且每批立即落库（首屏 ~1~2s 出图），其余按 4×50 并发生成、每组（200 张）合并写库一次
+- **缩略图只写 `thumbnailPath` 列**（`updateThumbnailPath`），EXIF 只写 EXIF 列（`updateExifFields`），并行跑互不覆盖
 - 支持：批量删除、孤儿清理（`cleanupOrphanedThumbnails()`）、数量统计
 - RAW 格式跳过缩略图生成（`image/x-*`）
 
@@ -221,14 +223,14 @@ data class ViewHolderConfig(
 ## 扫描机制
 
 - **MediaScanner**：全量扫描 + 增量扫描 + 精确同步 + 数量对账（约 1100 行）
-- **全量扫描**：查询 MediaStore → 批量写入 Room → 删除孤立记录 → 后台 EXIF 提取
+- **全量扫描**：查询 MediaStore → 分批写入 Room（首批 100 条立即提交，其余每 500 条提交一次，让界面尽早出内容）→ 删除孤立记录 → **立即启动缩略图生成 + EXIF 提取并行后台**（不再等 EXIF 完成才生成缩略图）；扫描阶段不逐张读文件做 HDR 检测（`isHdr` 沿用快照，首次由 EXIF 阶段的 `ExifExtractor` 写入）
 - **增量扫描**：按 lastScanTime 查询变更 → 写入 Room → 双向同步（清理孤立 + 补充缺失记录）→ EXIF 提取
   - 时间戳仅在全流程成功后推进到「最大 dateModified+1」，异常不推进（避免漏扫），边界秒不重扫
 - **双向同步**：差集用「含回收站」的 MediaStore ID 集合，移入回收站的照片不算永久删除（保留本地状态）
 - **数量对账**（`reconcileMediaStore`）：对比 MediaStore 与 Room 数量，缺则分批补回（每批 200）；权限升级为完整访问后自动触发，不再只靠「每 50 次增量」的删除检查
-- **EXIF 批量提取**：`EXIF_BATCH_SIZE = 20`，跳过已有 EXIF 数据，失败 5 秒后重试
+- **EXIF 批量提取**：`EXIF_BATCH_SIZE = 50`，跳过已有 EXIF 数据，失败 5 秒后重试；HDR 标记也由 `ExifExtractor` 写入；旧数据 HDR 补标 `fixLegacyHdrLabels()` 仅当有照片因已有完整 EXIF 被跳过时执行
 - **ScanState**（SharedFlow）：`Idle` / `Scanning(current, total, progress)` / `Completed` / `Error`
-- 初始化触发：`PhotosViewModel.init` 先判权限（`MediaAccessHelper.hasAnyAccess`），无权限不扫描；再按 `!scanPreferences.isScanCompleted` → 全量扫描，或 `isCompleted=true 但 isExifExtractionCompleted=false` → 恢复 EXIF 提取
+- 初始化触发：`PhotosViewModel.init` 先判权限（`MediaAccessHelper.hasAnyAccess`），无权限不扫描；`!scanPreferences.isScanCompleted` → 全量扫描，否则恢复未完成的 EXIF 提取并调用 `ensureThumbnailsGenerated()` 补齐被杀进程中断的缩略图
 
 ## ScanPreferences 键
 
