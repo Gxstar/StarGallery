@@ -1447,6 +1447,8 @@ class PhotosFragment : Fragment() {
         gridSpacingItemDecoration = null
         gridScrollHelper = null
         fastScrollerReady = false
+        // 释放对 FragmentPhotosBinding（含根视图）的引用，避免 onDestroyView 后整棵视图被 Fragment 字段泄漏
+        overflowMenu = null
         _binding = null
         super.onDestroyView()
     }
