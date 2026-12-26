@@ -175,6 +175,19 @@
     <string name="filter_chip_dimension">%1$s：%2$s</string>
     <string name="filter_chip_excluded_albums">已排除 %1$d 个相册</string>
 <string name="filter_excluded_albums_hint">相册排除在相册页管理</string>
+    <string name="filter_summary_total">共 %1$s 张照片</string>
+    <string name="filter_summary_filtered">筛选出 %1$s 张照片</string>
+    <string name="filter_group_quick">快速筛选</string>
+    <string name="filter_group_device">按拍摄设备筛选</string>
+    <string name="filter_not_set">未设置</string>
+    <string name="filter_multiple_summary">已选 %1$d 项 · %2$s</string>
+    <string name="filter_more_selected">%1$s 等 %2$d 项</string>
+    <string name="filter_list_default_subtitle">可多选 · 实时生效</string>
+    <string name="filter_search_hint">搜索%1$s</string>
+    <string name="filter_search_clear">清除搜索</string>
+    <string name="filter_empty_options">没有可选项</string>
+    <string name="filter_empty_search">没有匹配的选项</string>
+    <string name="filter_unrecognized">未识别</string>
     <string name="privacy_section_9_title">六、政策更新</string>
     <string name="privacy_section_9_content">我们可能会不时更新本隐私政策。更新时，我们会在应用内发布更新通知。建议您定期查看本政策以了解最新内容。重大变更将通过应用更新日志通知您。</string>
 

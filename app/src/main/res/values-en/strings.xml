@@ -178,6 +178,19 @@
     <string name="filter_chip_dimension">%1$s: %2$s</string>
     <string name="filter_chip_excluded_albums">%1$d albums excluded</string>
 <string name="filter_excluded_albums_hint">Manage excluded albums on the Albums tab</string>
+    <string name="filter_summary_total">%1$s photos</string>
+    <string name="filter_summary_filtered">%1$s matching photos</string>
+    <string name="filter_group_quick">Quick filter</string>
+    <string name="filter_group_device">By capture device</string>
+    <string name="filter_not_set">Not set</string>
+    <string name="filter_multiple_summary">%1$d selected · %2$s</string>
+    <string name="filter_more_selected">%1$s +%2$d more</string>
+    <string name="filter_list_default_subtitle">Multi-select · applies instantly</string>
+    <string name="filter_search_hint">Search %1$s</string>
+    <string name="filter_search_clear">Clear search</string>
+    <string name="filter_empty_options">No options</string>
+    <string name="filter_empty_search">No matching options</string>
+    <string name="filter_unrecognized">Unrecognized</string>
 
     <!-- Photo Info Bottom Sheet -->
 <string name="photo_info_iso">ISO</string>

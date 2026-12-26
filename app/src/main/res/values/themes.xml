@@ -66,6 +66,18 @@
         <item name="backgroundTint">@color/transparent</item>
     </style>
 
+    <!-- 筛选面板专用：启用 Material 的 edge-to-edge 行为，并关掉 sheet 自带的导航栏 padding。
+         否则 BottomSheet 内容止于导航栏之上，底部露出主题浅色底形成横向色差；
+         底部安全间距改由面板内部的 insets listener 统一分配。 -->
+    <style name="FilterSheetStyle" parent="@style/CustomBottomSheetStyle">
+        <item name="paddingBottomSystemWindowInsets">false</item>
+    </style>
+
+    <style name="FilterSheetDialogTheme" parent="@style/CustomBottomSheetDialogTheme">
+        <item name="enableEdgeToEdge">true</item>
+        <item name="bottomSheetStyle">@style/FilterSheetStyle</item>
+    </style>
+
     <style name="DialogAnimation">
         <item name="android:windowEnterAnimation">@android:anim/fade_in</item>
         <item name="android:windowExitAnimation">@android:anim/fade_out</item>

@@ -27,8 +27,20 @@ import kotlin.math.roundToInt
  */
 class FrostedBackdropDrawable(
     private val host: View,
-    private val cornerRadius: Float
+    private val cornerRadius: Float,
+    /** 底部圆角：底部贴屏幕边的 sheet 面板传 0（只保留顶部圆角） */
+    private val bottomCornerRadius: Float = cornerRadius
 ) : Drawable() {
+
+    /** 8 值圆角表（tl, tr, br, bl 各 x/y），支持四角与底部不同 */
+    private val radii = floatArrayOf(
+        cornerRadius, cornerRadius,
+        cornerRadius, cornerRadius,
+        bottomCornerRadius, bottomCornerRadius,
+        bottomCornerRadius, bottomCornerRadius
+    )
+    private val borderRadii = FloatArray(8)
+    private val borderPath = Path()
 
     private var backdrop: Bitmap? = null
     private var backdropScale = 1f
@@ -71,7 +83,7 @@ class FrostedBackdropDrawable(
 
         boundsF.set(bounds)
         clipPath.reset()
-        clipPath.addRoundRect(boundsF, cornerRadius, cornerRadius, Path.Direction.CW)
+        clipPath.addRoundRect(boundsF, radii, Path.Direction.CW)
 
         canvas.withClip(clipPath) {
             val bmp = backdrop
@@ -108,7 +120,12 @@ class FrostedBackdropDrawable(
             borderPaint.strokeWidth = borderWidth
             val inset = borderWidth / 2f
             boundsF.inset(inset, inset)
-            canvas.drawRoundRect(boundsF, cornerRadius - inset, cornerRadius - inset, borderPaint)
+            for (i in 0 until 8) {
+                borderRadii[i] = (radii[i] - inset).coerceAtLeast(0f)
+            }
+            borderPath.reset()
+            borderPath.addRoundRect(boundsF, borderRadii, Path.Direction.CW)
+            canvas.drawPath(borderPath, borderPaint)
         }
     }
 

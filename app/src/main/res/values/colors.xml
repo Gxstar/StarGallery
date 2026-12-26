@@ -76,4 +76,18 @@
     <color name="info_card_dim">#4D000000</color>
     <color name="info_card_tint">#C2FFFFFF</color>
     <color name="info_card_border">#73FFFFFF</color>
+
+    <!-- 筛选面板（iOS 分组列表：浅灰面板底 + 白卡片 + 胶囊选项） -->
+    <color name="filter_sheet_bg">#FFF2F2F7</color>
+    <color name="filter_card_bg">#FFFFFFFF</color>
+    <color name="filter_icon_bg">#FFF2F2F7</color>
+    <color name="filter_chip_bg">#FFFFFFFF</color>
+    <color name="filter_chip_stroke">#FFE2E2E7</color>
+    <color name="filter_ripple">#14000000</color>
+    <color name="filter_handle">#FFC9C9CE</color>
+    <color name="filter_switch_track_off">#FFE9E9EB</color>
+    <!-- 筛选面板轻磨砂：底层模糊照片只留 ~10% 色彩氛围，90% 面板色保可读性 -->
+    <color name="filter_frost_tint">#E6F2F2F7</color>
+    <color name="filter_frost_dim">#0F000000</color>
+    <color name="filter_frost_border">#66FFFFFF</color>
 </resources>

@@ -70,4 +70,18 @@
     <color name="info_card_dim">#4D000000</color>
     <color name="info_card_tint">#C21C1C1E</color>
     <color name="info_card_border">#26FFFFFF</color>
+
+    <!-- 筛选面板（夜间）：深色面板底 + 稍亮卡片，层次与日间对称 -->
+    <color name="filter_sheet_bg">#FF1C1C1E</color>
+    <color name="filter_card_bg">#FF2C2C2E</color>
+    <color name="filter_icon_bg">#FF3A3A3C</color>
+    <color name="filter_chip_bg">#FF2C2C2E</color>
+    <color name="filter_chip_stroke">#FF3A3A3C</color>
+    <color name="filter_ripple">#1FFFFFFF</color>
+    <color name="filter_handle">#FF5A5A5E</color>
+    <color name="filter_switch_track_off">#FF39393D</color>
+    <!-- 筛选面板轻磨砂（夜间）：深色面板 90% 遮罩 + 冷调边缘高光 -->
+    <color name="filter_frost_tint">#E61C1C1E</color>
+    <color name="filter_frost_dim">#26000000</color>
+    <color name="filter_frost_border">#26FFFFFF</color>
 </resources>
