@@ -1,6 +1,5 @@
 package com.gxstar.stargallery.ui.photos
 
-import android.net.Uri
 import com.bumptech.glide.ListPreloader
 import com.bumptech.glide.RequestBuilder
 import com.bumptech.glide.RequestManager
@@ -15,15 +14,15 @@ import java.io.File
 class PhotoPreloadModelProvider(
     private val requestManager: RequestManager,
     private val getItemAt: (Int) -> PhotoModel.PhotoItem?,
-    private val itemSize: Int
+    private val itemSize: Int,
+    private val cachedThumbnail: (Long) -> File?
 ) : ListPreloader.PreloadModelProvider<Any> {
 
     override fun getPreloadItems(position: Int): MutableList<Any> {
         val item = getItemAt(position) ?: return mutableListOf()
-        val thumbFile = item.photo.thumbnailPath?.let { File(it) }
-        return mutableListOf(
-            if (thumbFile?.exists() == true) thumbFile else item.photo.uri
-        )
+        // 只预加载已生成的缩略图缓存；无缓存交给网格按需生成，避免预加载与原图解码抢资源
+        val thumbFile = cachedThumbnail(item.photo.id) ?: return mutableListOf()
+        return mutableListOf(thumbFile)
     }
 
     override fun getPreloadRequestBuilder(item: Any): RequestBuilder<*> {

@@ -102,9 +102,10 @@ Kotlin 2.4.10，AGP 9.3.1，KSP 2.3.10，minSdk 35，compileSdk 37，targetSdk 3
 ## 缩略图缓存（ThumbnailManager）
 
 - `data/local/ThumbnailManager.kt`：Glide 解码 512px JPEG 缩略图（JXL/AVIF 走核心库直连）
-- 缓存目录：`cache/thumbnails_v2/{photoId}.jpg`（旧 `thumbnails/` 已弃用并自动清理），首次生成后 Glide 优先加载本地缓存文件
-- **首屏优先生成**：`generateThumbnailsForAllPhotos()` 按 `dateTaken DESC`（与默认网格一致）取缺缩略图的照片；前 32 张按 8 张/批并发生成且每批立即落库（首屏 ~1~2s 出图），其余按 4×50 并发生成、每组（200 张）合并写库一次
-- **缩略图只写 `thumbnailPath` 列**（`updateThumbnailPath`），EXIF 只写 EXIF 列（`updateExifFields`），并行跑互不覆盖
+- 缓存目录：`cache/thumbnails_v2/{photoId}.jpg`（旧 `thumbnails/` 已弃用并自动清理）；**路径按 photoId 确定性推导**（`ThumbnailManager.cachedFile(context, id)`），UI/胶片条/预加载/详情缩略图预热都直接判断缓存文件是否存在，不再读数据库 `thumbnailPath` 列（该列已闲置）。缩略图生成**不写 DB** → 不触发 Room Flow 全表重算
+- **首屏优先生成**：`generateThumbnailsForAllPhotos()` 按 `dateTaken DESC`（与默认网格一致）取缺缩略图的照片；前 32 张按 8 张/批并发生成（首屏 ~1~2s 出图），其余按 4×50 并发生成
+- **按需生成（网格）**：`PhotoGridViewHolder.loadImage` 无缓存时先显示 `ic_photo_placeholder` 并调用 `thumbnailManager().generateThumbnailForUi(...)`（全局并发 2 `uiGate`，与后台生成共用 per-id `Mutex` + 已存在直接复用），生成后只替换当前格；不再直接 Glide 解原图（消除 HEIC/HDR 失败占位）；RAW（`image/x-*`）仍走原图加载
+- **EXIF 只写 EXIF 列**（`updateExifFields` 列级 UPDATE），避免与缩略图并发生成时整行覆盖
 - 支持：批量删除、孤儿清理（`cleanupOrphanedThumbnails()`）、数量统计
 - RAW 格式跳过缩略图生成（`image/x-*`）
 
@@ -154,7 +155,7 @@ Kotlin 2.4.10，AGP 9.3.1，KSP 2.3.10，minSdk 35，compileSdk 37，targetSdk 3
   - 已知取舍：压在深色照片上时黑字图标对比度会下降（深色主题下自动白字）；旧「首页导航 clear + 80% 白纱另一套配方」已作废，两处现在同配方
 - **底栏不再有文字标签**（iOS 是纯图标）：图标 24dp、`android:tint="@color/nav_item_active"`；收藏态实心红心在 `updateFavoriteIcon()` 单独回染 `@color/heart_red`
 - **inset 只加在容器上**：`topOverlay.paddingTop = systemBars.top`、`bottomOverlay.paddingBottom = 12dp + systemBars.bottom`。绝不要把 inset 塞进玻璃内部 padding，否则圆角与外形失配
-- **胶片条 `DetailFilmstripAdapter`**：单项高 44dp、宽按宽高比（clamp 0.62~1.55）自适应，`orientation` 90/270 交换宽高；当前项只用 2dp 描边定位；缩略图优先 `thumbnailPath` 缓存文件、否则 content uri；点击 `setCurrentItem`，翻页回调里 `syncFilmstripToPager()` 换描边并把当前项滚到中央
+- **胶片条 `DetailFilmstripAdapter`**：单项高 44dp、宽按宽高比（clamp 0.62~1.55）自适应，`orientation` 90/270 交换宽高；当前项只用 2dp 描边定位；缩略图优先 `ThumbnailManager.cachedFile` 缓存文件、否则 content uri；点击 `setCurrentItem`，翻页回调里 `syncFilmstripToPager()` 换描边并把当前项滚到中央
 - **玻璃上的次级文字**（tvInfo 时间）用 `detail_glass_text_secondary`（亮 #3C3C3E / 暗 #D1D1D6）+ bold——普通 `text_secondary` 压在透底玻璃上会融掉（2026-11 实机教训）
 - **全屏切换**：单点切换，Alpha 动画 200ms，淡入淡出的是 `topOverlay` / `bottomOverlay` 两个容器；退出全屏后补一次 `syncFilmstripToPager()`（全屏期间胶片条 GONE、宽度 0，居中会被跳过）
 - **下滑关闭**：垂直滑动 > 200px 触发 navigateUp()，透明度跟随滑动距离
@@ -223,7 +224,7 @@ data class ViewHolderConfig(
 ## 扫描机制
 
 - **MediaScanner**：全量扫描 + 增量扫描 + 精确同步 + 数量对账（约 1100 行）
-- **全量扫描**：查询 MediaStore → 分批写入 Room（首批 100 条立即提交，其余每 500 条提交一次，让界面尽早出内容）→ 删除孤立记录 → **立即启动缩略图生成 + EXIF 提取并行后台**（不再等 EXIF 完成才生成缩略图）；扫描阶段不逐张读文件做 HDR 检测（`isHdr` 沿用快照，首次由 EXIF 阶段的 `ExifExtractor` 写入）
+- **全量扫描**：查询 MediaStore → 分批写入 Room（首批 100 条立即提交，其余每 500 条提交一次，让界面尽早出内容）→ 删除孤立记录 → **立即启动缩略图生成（只写缓存文件不写 DB）+ EXIF 提取并行后台**（不再等 EXIF 完成才生成缩略图）；扫描阶段不逐张读文件做 HDR 检测（`isHdr` 沿用快照，首次由 EXIF 阶段的 `ExifExtractor` 写入）
 - **增量扫描**：按 lastScanTime 查询变更 → 写入 Room → 双向同步（清理孤立 + 补充缺失记录）→ EXIF 提取
   - 时间戳仅在全流程成功后推进到「最大 dateModified+1」，异常不推进（避免漏扫），边界秒不重扫
 - **双向同步**：差集用「含回收站」的 MediaStore ID 集合，移入回收站的照片不算永久删除（保留本地状态）

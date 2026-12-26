@@ -502,7 +502,8 @@ class PhotosFragment : Fragment() {
             PhotoPreloadModelProvider(
                 glideRequest,
                 { position -> photoAdapter?.currentList?.getOrNull(position) as? PhotoModel.PhotoItem },
-                itemSize
+                itemSize,
+                { id -> com.gxstar.stargallery.data.local.ThumbnailManager.cachedFile(requireContext().applicationContext, id) }
             ),
             preloadSizeProvider,
             preloadCount

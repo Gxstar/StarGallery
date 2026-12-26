@@ -5,10 +5,19 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.util.Log
 import com.bumptech.glide.Glide
+import dagger.hilt.EntryPoint
+import dagger.hilt.InstallIn
+import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -23,6 +32,15 @@ class ThumbnailManager @Inject constructor(
         private const val THUMBNAIL_DIR = "thumbnails_v2"
         private const val THUMBNAIL_SIZE = 512   // 长边目标尺寸（保持原图比例，不再压成正方形）
         private const val THUMBNAIL_QUALITY = 85
+
+        /**
+         * 按 photoId 确定性推导缓存文件（存在才返回）。
+         * 供 UI 层（网格/胶片条/预加载）直接判断缩略图是否已就绪，不再依赖数据库 thumbnailPath 列。
+         */
+        fun cachedFile(context: Context, photoId: Long): File? {
+            val file = File(File(context.cacheDir, THUMBNAIL_DIR), "$photoId.jpg")
+            return if (file.exists()) file else null
+        }
     }
 
     init {
@@ -48,55 +66,86 @@ class ThumbnailManager @Inject constructor(
     /** 当前版本下某照片的缩略图文件（不论是否存在），用于判断是否需要重新生成 */
     fun thumbnailFileFor(photoId: Long): File = File(cacheDir, "$photoId.jpg")
 
-    suspend fun generateThumbnail(uri: Uri, photoId: Long, mimeType: String, displayName: String? = null): String? =
-        withContext(Dispatchers.IO) {
-            val ext = displayName?.substringAfterLast('.', "")?.lowercase() ?: ""
-            // 使用与 Photo.isJxl 一致的双重判断：MIME + 扩展名兜底
-            // MediaStore 不识别 .jxl，其 MIME 可能为 null/"image/*"/"image/x-jxl"，必须扩展名兜底
-            val isJxl = mimeType == "image/jxl" || ext == "jxl"
-            // AVIF 直连 libavif（原生/Glide 对 4:2:2/4:4:4 与 12-bit 失败，同 JXL 模式）
-            val isAvif = mimeType == "image/avif" || ext == "avif"
-            // 仅跳过 RAW 格式（image/x-*）；JXL/AVIF 例外（避免 image/x-jxl 被误拦）
-            if (!isJxl && !isAvif && mimeType.startsWith("image/x-")) {
-                return@withContext null
-            }
+    /** 同一 photoId 的生成互斥（后台批量与 UI 按需可能同时命中同一张） */
+    private val generationLocks = ConcurrentHashMap<Long, Mutex>()
 
-            try {
-                val bitmap = when {
-                    isJxl -> decodeJxlThumbnail(uri)
-                    isAvif -> decodeAvifThumbnail(uri)
-                    else -> {
-                        // 统一走 Glide 解码，使缩略图生成与图片加载共用同一解码链
-                        Glide.with(context)
-                            .asBitmap()
-                            .load(uri)
-                            .submit(THUMBNAIL_SIZE, THUMBNAIL_SIZE)
-                            .get()
-                    }
-                }
+    /** UI 按需生成的并发上限（快速滑动时避免大量解码同时开跑） */
+    private val uiGate = Semaphore(2)
 
-                if (bitmap == null) return@withContext null
-
-                Log.d(TAG, "genThumb $uri config=${bitmap.config} w=${bitmap.width} h=${bitmap.height} cs=${bitmap.colorSpace}")
-
-                val file = thumbnailFileFor(photoId)
-                val ok = file.outputStream().use { out ->
-                    bitmap.compress(Bitmap.CompressFormat.JPEG, THUMBNAIL_QUALITY, out)
-                }
-                Log.d(TAG, "genThumb compressOk=$ok size=${file.length()}")
-                bitmap.recycle()
-
-                if (!ok) {
-                    file.delete()
-                    null
-                } else {
-                    file.absolutePath
-                }
-            } catch (e: Exception) {
-                Log.e(TAG, "Failed to generate thumbnail for $uri", e)
-                null
-            }
+    /**
+     * 生成缩略图缓存（已存在直接复用；同一 photoId 串行，避免重复解码与并发写同一文件）
+     */
+    suspend fun generateThumbnail(
+        uri: Uri,
+        photoId: Long,
+        mimeType: String,
+        displayName: String? = null
+    ): String? = withContext(Dispatchers.IO) {
+        val existing = thumbnailFileFor(photoId)
+        if (existing.exists()) return@withContext existing.absolutePath
+        val lock = generationLocks.computeIfAbsent(photoId) { Mutex() }
+        lock.withLock {
+            if (existing.exists()) return@withLock existing.absolutePath
+            generateThumbnailLocked(uri, photoId, mimeType, displayName)
         }
+    }
+
+    /**
+     * UI（网格/胶片条）按需生成：无缓存时优先补齐当前可见照片。
+     * 并发上限 2，等待闸门期间可随本次绑定取消；与后台批量生成共用 per-id 互斥。
+     */
+    suspend fun generateThumbnailForUi(
+        uri: Uri,
+        photoId: Long,
+        mimeType: String,
+        displayName: String? = null
+    ): String? = uiGate.withPermit {
+        generateThumbnail(uri, photoId, mimeType, displayName)
+    }
+
+    private fun generateThumbnailLocked(uri: Uri, photoId: Long, mimeType: String, displayName: String?): String? {
+        val ext = displayName?.substringAfterLast('.', "")?.lowercase() ?: ""
+        // 使用与 Photo.isJxl 一致的双重判断：MIME + 扩展名兜底
+        // MediaStore 不识别 .jxl，其 MIME 可能为 null/"image/*"/"image/x-jxl"，必须扩展名兜底
+        val isJxl = mimeType == "image/jxl" || ext == "jxl"
+        // AVIF 直连 libavif（原生/Glide 对 4:2:2/4:4:4 与 12-bit 失败，同 JXL 模式）
+        val isAvif = mimeType == "image/avif" || ext == "avif"
+        // 仅跳过 RAW 格式（image/x-*）；JXL/AVIF 例外（避免 image/x-jxl 被误拦）
+        if (!isJxl && !isAvif && mimeType.startsWith("image/x-")) {
+            return null
+        }
+
+        return try {
+            val bitmap = when {
+                isJxl -> decodeJxlThumbnail(uri)
+                isAvif -> decodeAvifThumbnail(uri)
+                else -> {
+                    // 统一走 Glide 解码，使缩略图生成与图片加载共用同一解码链
+                    Glide.with(context)
+                        .asBitmap()
+                        .load(uri)
+                        .submit(THUMBNAIL_SIZE, THUMBNAIL_SIZE)
+                        .get()
+                }
+            } ?: return null
+
+            val file = thumbnailFileFor(photoId)
+            val ok = file.outputStream().use { out ->
+                bitmap.compress(Bitmap.CompressFormat.JPEG, THUMBNAIL_QUALITY, out)
+            }
+            bitmap.recycle()
+
+            if (!ok) {
+                file.delete()
+                null
+            } else {
+                file.absolutePath
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to generate thumbnail for $uri", e)
+            null
+        }
+    }
 
     @androidx.annotation.WorkerThread
     private fun decodeJxlThumbnail(uri: Uri): android.graphics.Bitmap? {
@@ -179,3 +228,13 @@ class ThumbnailManager @Inject constructor(
         return cacheDir.listFiles()?.size ?: 0
     }
 }
+
+/** 无注入点的 UI 层（网格 ViewHolder 等）获取 ThumbnailManager 的 Hilt 入口 */
+@EntryPoint
+@InstallIn(SingletonComponent::class)
+interface ThumbnailEntryPoint {
+    fun thumbnailManager(): ThumbnailManager
+}
+
+fun Context.thumbnailManager(): ThumbnailManager =
+    EntryPointAccessors.fromApplication(applicationContext, ThumbnailEntryPoint::class.java).thumbnailManager()

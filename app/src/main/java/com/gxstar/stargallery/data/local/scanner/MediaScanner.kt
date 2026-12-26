@@ -204,7 +204,7 @@ class MediaScanner @Inject constructor(
             scanPreferences.isExifExtractionCompleted = false
 
             // 扫描完成立即启动缩略图生成（dateTaken DESC 首屏优先），EXIF 提取随后并行；
-            // 两个后台任务各自只写自己的列（thumbnailPath / EXIF 列），互不覆盖
+            // 缩略图只写缓存文件，EXIF 只写 EXIF 列，互不干扰（不再写数据库 thumbnailPath 列）
             generateThumbnailsForAllPhotos()
             extractExifForAllPhotos()
         } catch (e: Exception) {
@@ -807,10 +807,9 @@ class MediaScanner @Inject constructor(
 
                 Log.i(TAG, "Starting thumbnail generation for ${allPhotos.size} photos")
 
-                // 过滤出需要生成缩略图的照片
+                // 过滤出需要生成缩略图的照片（缓存文件按 id 确定性推导，不依赖数据库 thumbnailPath 列）
                 val photosNeedingThumbnail = allPhotos.filter { photo ->
-                    val expected = thumbnailManager.thumbnailFileFor(photo.id)
-                    photo.thumbnailPath != expected.absolutePath || !expected.exists()
+                    !thumbnailManager.thumbnailFileFor(photo.id).exists()
                 }
 
                 val totalToProcess = photosNeedingThumbnail.size
@@ -831,31 +830,29 @@ class MediaScanner @Inject constructor(
                     _thumbnailProgress.value = (current.toFloat() / totalToProcess).coerceIn(0f, 1f)
                 }
 
-                // 阶段一：首屏优先。小批并发生成，单批完成立刻落库，首屏照片最快出图
+                // 阶段一：首屏优先。小批并发生成，首屏照片最快出图
                 val firstCount = minOf(totalToProcess, THUMBNAIL_FIRST_SCREEN_COUNT)
                 coroutineScope {
                     photosNeedingThumbnail.subList(0, firstCount)
                         .chunked(THUMBNAIL_FIRST_BATCH_SIZE)
                         .map { batch ->
                             async {
-                                val updates = generateThumbnailsForBatch(batch)
-                                if (updates.isNotEmpty()) updateThumbnailPaths(updates)
+                                generateThumbnailsForBatch(batch)
                                 updateProgress(batch.size)
                             }
                         }.awaitAll()
                 }
 
-                // 阶段二：其余照片按较大批次并发生成，每组完成合并写库一次
+                // 阶段二：其余照片按较大批次并发生成
                 if (firstCount < totalToProcess) {
                     coroutineScope {
                         photosNeedingThumbnail.subList(firstCount, totalToProcess)
                             .chunked(THUMBNAIL_BULK_BATCH_SIZE)
                             .chunked(concurrency)
                             .forEach { group ->
-                                val updates = group.map { batch ->
+                                group.map { batch ->
                                     async { generateThumbnailsForBatch(batch) }
-                                }.awaitAll().flatten()
-                                if (updates.isNotEmpty()) updateThumbnailPaths(updates)
+                                }.awaitAll()
                                 updateProgress(group.sumOf { it.size })
                             }
                     }
@@ -875,29 +872,16 @@ class MediaScanner @Inject constructor(
     }
 
     /**
-     * 生成一批缩略图，返回需要回写的实体（仅 thumbnailPath 有变化）。
+     * 生成一批缩略图：只写缓存文件，不写数据库（UI 直接按 id 读缓存文件，避免整表 Flow 重算）
      */
-    private suspend fun generateThumbnailsForBatch(batch: List<PhotoEntity>): List<PhotoEntity> {
-        val batchUpdates = mutableListOf<PhotoEntity>()
+    private suspend fun generateThumbnailsForBatch(batch: List<PhotoEntity>) {
         batch.forEach { photo ->
             val uri = try {
                 photo.uri.toUri()
             } catch (e: Exception) {
                 return@forEach
             }
-            val path = thumbnailManager.generateThumbnail(uri, photo.id, photo.mimeType, photo.displayName)
-            if (path != null) {
-                batchUpdates.add(photo.copy(thumbnailPath = path))
-            }
-        }
-        return batchUpdates
-    }
-
-    /** 仅写 thumbnailPath 列（事务内批量执行），避免覆盖并行的 EXIF 更新 */
-    private suspend fun updateThumbnailPaths(updates: List<PhotoEntity>) {
-        if (updates.isEmpty()) return
-        appDatabase.withTransaction {
-            updates.forEach { photoDao.updateThumbnailPath(it.id, it.thumbnailPath) }
+            thumbnailManager.generateThumbnail(uri, photo.id, photo.mimeType, photo.displayName)
         }
     }
 
@@ -911,10 +895,9 @@ class MediaScanner @Inject constructor(
                 // 批量查询照片（避免N+1查询）
                 val allPhotos = photoDao.getPhotosByIds(photoIds)
 
-                // 过滤出需要生成缩略图的照片
+                // 过滤出需要生成缩略图的照片（按确定性缓存文件判断）
                 val photosNeedingThumbnail = allPhotos.filter { photo ->
-                    val expected = thumbnailManager.thumbnailFileFor(photo.id)
-                    photo.thumbnailPath != expected.absolutePath || !expected.exists()
+                    !thumbnailManager.thumbnailFileFor(photo.id).exists()
                 }
 
                 if (photosNeedingThumbnail.isEmpty()) {
@@ -924,14 +907,13 @@ class MediaScanner @Inject constructor(
 
                 Log.i(TAG, "Incremental thumbnail generation for ${photosNeedingThumbnail.size} photos")
 
-                val updates = coroutineScope {
+                coroutineScope {
                     photosNeedingThumbnail.chunked(10).map { batch ->
                         async {
                             generateThumbnailsForBatch(batch)
                         }
-                    }.awaitAll().flatten()
+                    }.awaitAll()
                 }
-                updateThumbnailPaths(updates)
 
                 Log.i(TAG, "Incremental thumbnail generation completed")
             } catch (e: Exception) {

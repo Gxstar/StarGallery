@@ -3,7 +3,6 @@ package com.gxstar.stargallery.ui.common
 import android.graphics.Bitmap
 import android.util.Log
 import android.view.View
-import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import com.awxkee.jxlcoder.JxlCoder
 import com.awxkee.jxlcoder.JxlResizeFilter
@@ -11,9 +10,9 @@ import com.awxkee.jxlcoder.PreferredColorConfig
 import com.awxkee.jxlcoder.ScaleMode
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.engine.DiskCacheStrategy
-import com.bumptech.glide.request.RequestListener
-import com.bumptech.glide.request.target.Target
 import com.gxstar.stargallery.R
+import com.gxstar.stargallery.data.local.ThumbnailManager
+import com.gxstar.stargallery.data.local.thumbnailManager
 import com.gxstar.stargallery.data.model.Photo
 import com.gxstar.stargallery.databinding.ItemPhotoBinding
 import com.radzivon.bartoshyk.avif.coder.HeifCoder
@@ -22,6 +21,7 @@ import com.radzivon.bartoshyk.avif.coder.ScaleMode as AvifScaleMode
 import com.radzivon.bartoshyk.avif.coder.ScalingQuality as AvifScalingQuality
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -50,9 +50,11 @@ class PhotoGridViewHolder(
     private var currentPhoto: Photo? = null
     private var isClickProcessing = false
     private var directThumbJob: Job? = null
+    private var thumbRequestJob: Job? = null
 
     fun bind(photo: Photo, position: Int) {
         directThumbJob?.cancel()
+        thumbRequestJob?.cancel()
         currentPhoto = photo
         isClickProcessing = false
 
@@ -96,58 +98,82 @@ class PhotoGridViewHolder(
     }
 
     private fun loadImage(photo: Photo) {
+        thumbRequestJob?.cancel()
         val itemSize = itemSizeProvider()
         val ctx = binding.ivPhoto.context
 
-        val thumbFile = photo.thumbnailPath?.let { File(it) }
-
-        // JXL/AVIF 且无缩略图缓存：Glide 的 content:// 路径对这两种格式不可靠
-        // （BitmapFactory 不认领 4:4:4/16-bit；avif-coder-glide 集成在 Glide 5 不生效，
-        // 会被 BitmapFactory 先认领且失败不回退）→ 核心库直连解码小图兜底
-        if (thumbFile?.exists() != true && (photo.isJxl || photo.isAvif)) {
-            loadDirectThumbnail(photo, itemSize)
+        // 缩略图缓存按 id 确定性推导（不依赖数据库 thumbnailPath），存在即直接加载
+        val thumbFile = ThumbnailManager.cachedFile(ctx, photo.id)
+        if (thumbFile != null) {
+            loadThumbFile(thumbFile, itemSize)
             return
         }
 
-        val loadUri = if (thumbFile?.exists() == true) thumbFile else photo.uri
+        // RAW（image/x-*）不生成缩略图，沿用原图加载
+        if (!photo.isJxl && !photo.isAvif && photo.mimeType.startsWith("image/x-")) {
+            loadOriginal(photo, itemSize)
+            return
+        }
 
+        // 无缓存：先占位（不再直接解码原图——HEIC/HDR 原图慢且可能失败显示错图），
+        // 按需生成缩略图，完成后只替换当前这一格
+        Glide.with(ctx).clear(binding.ivPhoto)
+        binding.ivPhoto.setImageResource(R.drawable.ic_photo_placeholder)
+        thumbRequestJob = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob()).launch {
+            val path = try {
+                withContext(Dispatchers.IO) {
+                    ctx.thumbnailManager().generateThumbnailForUi(
+                        photo.uri, photo.id, photo.mimeType, photo.displayName
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("PhotoGrid", "on-demand thumbnail failed ${photo.uri}", e)
+                null
+            }
+            if (currentPhoto?.id != photo.id || bindingAdapterPosition == RecyclerView.NO_POSITION) {
+                return@launch
+            }
+            val file = path?.let { File(it) }
+            when {
+                file != null && file.exists() -> loadThumbFile(file, itemSize)
+                photo.isJxl || photo.isAvif -> loadDirectThumbnail(photo, itemSize)
+                else -> Unit
+            }
+        }
+    }
+
+    private fun loadThumbFile(file: File, itemSize: Int) {
+        val ctx = binding.ivPhoto.context
         val requestBuilder = Glide.with(ctx)
-            .load(loadUri)
+            .load(file)
+            .placeholder(R.drawable.ic_photo_placeholder)
+            .error(R.drawable.ic_photo_placeholder)
+            .centerCrop()
+            .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
+            .skipMemoryCache(false)
+            .dontAnimate()
+        if (itemSize > 0) {
+            requestBuilder.override(itemSize, itemSize)
+        }
+        requestBuilder.into(binding.ivPhoto)
+    }
+
+    private fun loadOriginal(photo: Photo, itemSize: Int) {
+        val ctx = binding.ivPhoto.context
+        val requestBuilder = Glide.with(ctx)
+            .load(photo.uri)
             .placeholder(R.drawable.ic_photo_placeholder)
             .error(R.drawable.ic_photo_error)
             .centerCrop()
             .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
             .skipMemoryCache(false)
             .dontAnimate()
-
         if (itemSize > 0) {
             requestBuilder.override(itemSize, itemSize)
         }
-
-        requestBuilder
-            .addListener(object : RequestListener<android.graphics.drawable.Drawable> {
-                override fun onLoadFailed(
-                    e: com.bumptech.glide.load.engine.GlideException?,
-                    model: Any?,
-                    target: Target<android.graphics.drawable.Drawable>,
-                    isFirstResource: Boolean
-                ): Boolean {
-                    Log.e("PhotoGrid", "JXL/thumb load failed for ${photo.uri} mime=${photo.mimeType}", e)
-                    return false
-                }
-
-                override fun onResourceReady(
-                    resource: android.graphics.drawable.Drawable,
-                    model: Any?,
-                    target: Target<android.graphics.drawable.Drawable>,
-                    dataSource: com.bumptech.glide.load.DataSource,
-                    isFirstResource: Boolean
-                ): Boolean {
-                    Log.d("PhotoGrid", "JXL/thumb loaded OK ${photo.uri} mime=${photo.mimeType} from=$dataSource")
-                    return false
-                }
-            })
-            .into(binding.ivPhoto)
+        requestBuilder.into(binding.ivPhoto)
     }
 
     /**

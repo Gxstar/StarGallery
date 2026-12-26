@@ -8,9 +8,9 @@ import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.engine.DiskCacheStrategy
 import com.gxstar.stargallery.R
+import com.gxstar.stargallery.data.local.ThumbnailManager
 import com.gxstar.stargallery.data.model.Photo
 import com.gxstar.stargallery.databinding.ItemDetailFilmstripBinding
-import java.io.File
 import kotlin.math.roundToInt
 
 /**
@@ -81,8 +81,8 @@ class DetailFilmstripAdapter(
             binding.selectionRing.visibility =
                 if (selected) android.view.View.VISIBLE else android.view.View.INVISIBLE
 
-            val thumbFile = photo.thumbnailPath?.let { File(it) }
-            val model: Any = if (thumbFile?.exists() == true) thumbFile else photo.uri
+            val thumbFile = ThumbnailManager.cachedFile(ctx, photo.id)
+            val model: Any = thumbFile ?: photo.uri
 
             Glide.with(ctx)
                 .load(model)

@@ -554,9 +554,7 @@ class PhotoPageViewHolder(
      * 近乎即时可显示；整图解码期间由它顶住页面，避免「空白/黑底转圈 → 突然出图」的闪变。
      */
     private fun quickThumbnailRequest(ctx: Context, photo: Photo): com.bumptech.glide.RequestBuilder<android.graphics.drawable.Drawable>? {
-        val path = photo.thumbnailPath ?: return null
-        val file = java.io.File(path)
-        if (!file.exists()) return null
+        val file = com.gxstar.stargallery.data.local.ThumbnailManager.cachedFile(ctx, photo.id) ?: return null
         return Glide.with(ctx)
             .load(file)
             .centerCrop()
