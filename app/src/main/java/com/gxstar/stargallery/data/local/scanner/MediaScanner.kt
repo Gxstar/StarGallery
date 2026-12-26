@@ -15,7 +15,6 @@ import com.gxstar.stargallery.data.local.ThumbnailManager
 import com.gxstar.stargallery.data.local.exif.ExifExtractor
 import com.gxstar.stargallery.data.local.hdr.HdrDetector
 import com.gxstar.stargallery.data.local.preferences.ScanPreferences
-import com.gxstar.stargallery.data.model.Photo
 import com.gxstar.stargallery.util.MediaAccessHelper
 import androidx.room.withTransaction
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -873,34 +872,79 @@ class MediaScanner @Inject constructor(
 
     // ==================== MediaStore 查询 ====================
 
-    private fun queryAllMediaFromMediaStore(): List<MediaStoreItem> {
-        val items = mutableListOf<MediaStoreItem>()
-        val uri = MediaStore.Files.getContentUri("external")
-
-        val selection = "(${MediaStore.Files.FileColumns.MEDIA_TYPE} = ${MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE} " +
+    /** 图片/视频 + 非 pending 的公共筛选前缀 */
+    private val baseMediaSelection =
+        "(${MediaStore.Files.FileColumns.MEDIA_TYPE} = ${MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE} " +
                 "OR ${MediaStore.Files.FileColumns.MEDIA_TYPE} = ${MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO}) " +
                 "AND ${MediaStore.MediaColumns.IS_PENDING} = 0"
 
-        val projection = arrayOf(
-            MediaStore.Files.FileColumns._ID,
-            MediaStore.MediaColumns.DISPLAY_NAME,
-            MediaStore.Files.FileColumns.MIME_TYPE,
-            MediaStore.Files.FileColumns.DATE_TAKEN,
-            MediaStore.Files.FileColumns.DATE_MODIFIED,
-            MediaStore.Files.FileColumns.DATE_ADDED,
-            MediaStore.Files.FileColumns.WIDTH,
-            MediaStore.Files.FileColumns.HEIGHT,
-            MediaStore.Files.FileColumns.SIZE,
-            MediaStore.Files.FileColumns.BUCKET_ID,
-            MediaStore.Files.FileColumns.BUCKET_DISPLAY_NAME,
-            MediaStore.Files.FileColumns.ORIENTATION,
-            MediaStore.Files.FileColumns.IS_FAVORITE,
-            MediaStore.Files.FileColumns.MEDIA_TYPE
-        )
+    private val mediaProjection = arrayOf(
+        MediaStore.Files.FileColumns._ID,
+        MediaStore.MediaColumns.DISPLAY_NAME,
+        MediaStore.Files.FileColumns.MIME_TYPE,
+        MediaStore.Files.FileColumns.DATE_TAKEN,
+        MediaStore.Files.FileColumns.DATE_MODIFIED,
+        MediaStore.Files.FileColumns.DATE_ADDED,
+        MediaStore.Files.FileColumns.WIDTH,
+        MediaStore.Files.FileColumns.HEIGHT,
+        MediaStore.Files.FileColumns.SIZE,
+        MediaStore.Files.FileColumns.BUCKET_ID,
+        MediaStore.Files.FileColumns.BUCKET_DISPLAY_NAME,
+        MediaStore.Files.FileColumns.ORIENTATION,
+        MediaStore.Files.FileColumns.IS_FAVORITE,
+        MediaStore.Files.FileColumns.MEDIA_TYPE
+    )
 
+    /** 三段查询共用的 cursor → MediaStoreItem 映射；MediaStore 对 .jxl/.avif 可能返回 null MIME，兜底为 image 通配 MIME */
+    private fun readMediaStoreItems(cursor: android.database.Cursor): List<MediaStoreItem> {
+        val items = mutableListOf<MediaStoreItem>()
+        while (cursor.moveToNext()) {
+            val id = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns._ID))
+            val mediaType = cursor.getInt(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.MEDIA_TYPE))
+            val mimeType = cursor.getString(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.MIME_TYPE))
+                ?: "image/*"
+            val isVideo = mediaType == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO
+            val photoUri: Uri = if (isVideo) {
+                ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id)
+            } else {
+                ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id)
+            }
+            val dateTaken = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.DATE_TAKEN))
+            val dateModified = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.DATE_MODIFIED))
+            val dateAdded = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.DATE_ADDED))
+            val finalDateTaken = when {
+                dateTaken > 0 -> dateTaken
+                dateModified > 0 -> dateModified * 1000L
+                dateAdded > 0 -> dateAdded * 1000L
+                else -> System.currentTimeMillis()
+            }
+            items.add(
+                MediaStoreItem(
+                    id = id,
+                    uri = photoUri.toString(),
+                    displayName = cursor.getString(cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)),
+                    mimeType = mimeType,
+                    dateTaken = finalDateTaken,
+                    dateModified = dateModified,
+                    dateAdded = dateAdded,
+                    width = cursor.getInt(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.WIDTH)),
+                    height = cursor.getInt(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.HEIGHT)),
+                    size = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.SIZE)),
+                    bucketId = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.BUCKET_ID)),
+                    bucketName = cursor.getString(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.BUCKET_DISPLAY_NAME)) ?: "Unknown",
+                    orientation = cursor.getInt(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.ORIENTATION)),
+                    isFavorite = cursor.getInt(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.IS_FAVORITE)) == 1,
+                    isVideo = isVideo
+                )
+            )
+        }
+        return items
+    }
+
+    private fun queryAllMediaFromMediaStore(): List<MediaStoreItem> {
         val bundle = Bundle().apply {
             putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_EXCLUDE)
-            putString(ContentResolver.QUERY_ARG_SQL_SELECTION, selection)
+            putString(ContentResolver.QUERY_ARG_SQL_SELECTION, baseMediaSelection)
             putStringArray(
                 ContentResolver.QUERY_ARG_SORT_COLUMNS,
                 arrayOf(MediaStore.Files.FileColumns.DATE_MODIFIED)
@@ -910,222 +954,31 @@ class MediaScanner @Inject constructor(
                 ContentResolver.QUERY_SORT_DIRECTION_DESCENDING
             )
         }
-
-        context.contentResolver.query(uri, projection, bundle, null)?.use { cursor ->
-            while (cursor.moveToNext()) {
-                val id = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns._ID))
-                val mediaType = cursor.getInt(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.MEDIA_TYPE))
-                // MediaStore 对 .jxl/.avif 等新格式可能返回 null MIME，不能直接跳过。
-                // 保留 displayName，后续通过扩展名在 Photo.isJxl/isAvif 中兜底识别。
-                val mimeType = cursor.getString(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.MIME_TYPE))
-                    ?: "image/*"
-
-                val isVideo = mediaType == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO
-
-                val photoUri: Uri = if (isVideo) {
-                    ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id)
-                } else {
-                    ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id)
-                }
-
-                val dateTaken = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.DATE_TAKEN))
-                val dateModified = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.DATE_MODIFIED))
-                val dateAdded = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.DATE_ADDED))
-
-                val finalDateTaken = when {
-                    dateTaken > 0 -> dateTaken
-                    dateModified > 0 -> dateModified * 1000L
-                    dateAdded > 0 -> dateAdded * 1000L
-                    else -> System.currentTimeMillis()
-                }
-
-                items.add(
-                    MediaStoreItem(
-                        id = id,
-                        uri = photoUri.toString(),
-                        displayName = cursor.getString(cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)),
-                        mimeType = mimeType,
-                        dateTaken = finalDateTaken,
-                        dateModified = dateModified,
-                        dateAdded = dateAdded,
-                        width = cursor.getInt(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.WIDTH)),
-                        height = cursor.getInt(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.HEIGHT)),
-                        size = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.SIZE)),
-                        bucketId = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.BUCKET_ID)),
-                        bucketName = cursor.getString(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.BUCKET_DISPLAY_NAME)) ?: "Unknown",
-                        orientation = cursor.getInt(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.ORIENTATION)),
-                        isFavorite = cursor.getInt(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.IS_FAVORITE)) == 1,
-                        isVideo = isVideo
-                    )
-                )
-            }
-        }
-
-        return items
+        return context.contentResolver.query(
+            MediaStore.Files.getContentUri("external"), mediaProjection, bundle, null
+        )?.use { readMediaStoreItems(it) } ?: emptyList()
     }
 
     private fun queryMediaModifiedAfter(modifiedAfter: Long): List<MediaStoreItem> {
-        val items = mutableListOf<MediaStoreItem>()
-        val uri = MediaStore.Files.getContentUri("external")
-
-        val selection = "(${MediaStore.Files.FileColumns.MEDIA_TYPE} = ${MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE} " +
-                "OR ${MediaStore.Files.FileColumns.MEDIA_TYPE} = ${MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO}) " +
-                "AND ${MediaStore.Files.FileColumns.DATE_MODIFIED} >= $modifiedAfter " +
-                "AND ${MediaStore.MediaColumns.IS_PENDING} = 0"
-
-        val projection = arrayOf(
-            MediaStore.Files.FileColumns._ID,
-            MediaStore.MediaColumns.DISPLAY_NAME,
-            MediaStore.Files.FileColumns.MIME_TYPE,
-            MediaStore.Files.FileColumns.DATE_TAKEN,
-            MediaStore.Files.FileColumns.DATE_MODIFIED,
-            MediaStore.Files.FileColumns.DATE_ADDED,
-            MediaStore.Files.FileColumns.WIDTH,
-            MediaStore.Files.FileColumns.HEIGHT,
-            MediaStore.Files.FileColumns.SIZE,
-            MediaStore.Files.FileColumns.BUCKET_ID,
-            MediaStore.Files.FileColumns.BUCKET_DISPLAY_NAME,
-            MediaStore.Files.FileColumns.ORIENTATION,
-            MediaStore.Files.FileColumns.IS_FAVORITE,
-            MediaStore.Files.FileColumns.MEDIA_TYPE
-        )
-
+        val selection = "$baseMediaSelection " +
+                "AND ${MediaStore.Files.FileColumns.DATE_MODIFIED} >= $modifiedAfter"
         val bundle = Bundle().apply {
             putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_EXCLUDE)
             putString(ContentResolver.QUERY_ARG_SQL_SELECTION, selection)
         }
-
-        context.contentResolver.query(uri, projection, bundle, null)?.use { cursor ->
-            while (cursor.moveToNext()) {
-                val id = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns._ID))
-                val mediaType = cursor.getInt(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.MEDIA_TYPE))
-                // MediaStore 对 .jxl/.avif 等新格式可能返回 null MIME，不能直接跳过
-                val mimeType = cursor.getString(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.MIME_TYPE))
-                    ?: "image/*"
-
-                val isVideo = mediaType == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO
-
-                val photoUri: Uri = if (isVideo) {
-                    ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id)
-                } else {
-                    ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id)
-                }
-
-                val dateTaken = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.DATE_TAKEN))
-                val dateModified = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.DATE_MODIFIED))
-                val dateAdded = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.DATE_ADDED))
-
-                val finalDateTaken = when {
-                    dateTaken > 0 -> dateTaken
-                    dateModified > 0 -> dateModified * 1000L
-                    dateAdded > 0 -> dateAdded * 1000L
-                    else -> System.currentTimeMillis()
-                }
-
-                items.add(
-                    MediaStoreItem(
-                        id = id,
-                        uri = photoUri.toString(),
-                        displayName = cursor.getString(cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)),
-                        mimeType = mimeType,
-                        dateTaken = finalDateTaken,
-                        dateModified = dateModified,
-                        dateAdded = dateAdded,
-                        width = cursor.getInt(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.WIDTH)),
-                        height = cursor.getInt(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.HEIGHT)),
-                        size = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.SIZE)),
-                        bucketId = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.BUCKET_ID)),
-                        bucketName = cursor.getString(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.BUCKET_DISPLAY_NAME)) ?: "Unknown",
-                        orientation = cursor.getInt(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.ORIENTATION)),
-                        isFavorite = cursor.getInt(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.IS_FAVORITE)) == 1,
-                        isVideo = isVideo
-                    )
-                )
-            }
-        }
-
-        return items
+        return context.contentResolver.query(
+            MediaStore.Files.getContentUri("external"), mediaProjection, bundle, null
+        )?.use { readMediaStoreItems(it) } ?: emptyList()
     }
 
     private fun queryMediaByIds(photoIds: List<Long>): List<MediaStoreItem> {
         if (photoIds.isEmpty()) return emptyList()
-        val items = mutableListOf<MediaStoreItem>()
-        val uri = MediaStore.Files.getContentUri("external")
-
-        val idList = photoIds.joinToString(",")
-        val selection = "(${MediaStore.Files.FileColumns.MEDIA_TYPE} = ${MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE} " +
-                "OR ${MediaStore.Files.FileColumns.MEDIA_TYPE} = ${MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO}) " +
-                "AND ${MediaStore.Files.FileColumns._ID} IN ($idList) " +
-                "AND ${MediaStore.MediaColumns.IS_TRASHED} = 0 " +
-                "AND ${MediaStore.MediaColumns.IS_PENDING} = 0"
-
-        val projection = arrayOf(
-            MediaStore.Files.FileColumns._ID,
-            MediaStore.MediaColumns.DISPLAY_NAME,
-            MediaStore.Files.FileColumns.MIME_TYPE,
-            MediaStore.Files.FileColumns.DATE_TAKEN,
-            MediaStore.Files.FileColumns.DATE_MODIFIED,
-            MediaStore.Files.FileColumns.DATE_ADDED,
-            MediaStore.Files.FileColumns.WIDTH,
-            MediaStore.Files.FileColumns.HEIGHT,
-            MediaStore.Files.FileColumns.SIZE,
-            MediaStore.Files.FileColumns.BUCKET_ID,
-            MediaStore.Files.FileColumns.BUCKET_DISPLAY_NAME,
-            MediaStore.Files.FileColumns.ORIENTATION,
-            MediaStore.Files.FileColumns.IS_FAVORITE,
-            MediaStore.Files.FileColumns.MEDIA_TYPE
-        )
-
-        context.contentResolver.query(uri, projection, selection, null, null)?.use { cursor ->
-            while (cursor.moveToNext()) {
-                val id = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns._ID))
-                val mediaType = cursor.getInt(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.MEDIA_TYPE))
-                // MediaStore 对 .jxl/.avif 等新格式可能返回 null MIME，不能直接跳过
-                val mimeType = cursor.getString(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.MIME_TYPE))
-                    ?: "image/*"
-
-                val isVideo = mediaType == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO
-
-                val photoUri: Uri = if (isVideo) {
-                    ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id)
-                } else {
-                    ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id)
-                }
-
-                val dateTaken = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.DATE_TAKEN))
-                val dateModified = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.DATE_MODIFIED))
-                val dateAdded = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.DATE_ADDED))
-
-                val finalDateTaken = when {
-                    dateTaken > 0 -> dateTaken
-                    dateModified > 0 -> dateModified * 1000L
-                    dateAdded > 0 -> dateAdded * 1000L
-                    else -> System.currentTimeMillis()
-                }
-
-                items.add(
-                    MediaStoreItem(
-                        id = id,
-                        uri = photoUri.toString(),
-                        displayName = cursor.getString(cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)),
-                        mimeType = mimeType,
-                        dateTaken = finalDateTaken,
-                        dateModified = dateModified,
-                        dateAdded = dateAdded,
-                        width = cursor.getInt(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.WIDTH)),
-                        height = cursor.getInt(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.HEIGHT)),
-                        size = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.SIZE)),
-                        bucketId = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.BUCKET_ID)),
-                        bucketName = cursor.getString(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.BUCKET_DISPLAY_NAME)) ?: "Unknown",
-                        orientation = cursor.getInt(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.ORIENTATION)),
-                        isFavorite = cursor.getInt(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.IS_FAVORITE)) == 1,
-                        isVideo = isVideo
-                    )
-                )
-            }
-        }
-
-        return items
+        val selection = "$baseMediaSelection " +
+                "AND ${MediaStore.Files.FileColumns._ID} IN (${photoIds.joinToString(",")}) " +
+                "AND ${MediaStore.MediaColumns.IS_TRASHED} = 0"
+        return context.contentResolver.query(
+            MediaStore.Files.getContentUri("external"), mediaProjection, selection, null, null
+        )?.use { readMediaStoreItems(it) } ?: emptyList()
     }
 
     /**

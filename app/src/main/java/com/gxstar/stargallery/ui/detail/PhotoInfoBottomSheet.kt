@@ -47,7 +47,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import android.location.Geocoder
 import java.io.IOException
-import java.text.DecimalFormat
 import java.util.Locale
 import javax.inject.Inject
 import androidx.lifecycle.lifecycleScope
@@ -268,22 +267,19 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
         binding.tvTitle.text = fileName
 
         // 格式徽章
-        val formatName = resolveFormatName(photo.mimeType)
-        setupFormatBadge(formatName)
+        setupFormatBadge(PhotoInfoFormatter.resolveFormatName(photo.mimeType))
 
         // HDR 徽章
         setupHdrBadge(photo.isHdr)
 
         // 日期
         val dateMs = if (photo.dateTaken > 0) photo.dateTaken else System.currentTimeMillis()
-        val sizeStr = formatFileSize(photo.size)
+        val sizeStr = PhotoInfoFormatter.formatFileSize(photo.size)
         binding.tvDate.text = "${DateUtils.formatDate(dateMs)}  ${DateUtils.formatTime(dateMs)}  •  $sizeStr"
 
         // 分辨率
         if (photo.width > 0 && photo.height > 0) {
-            val mp = (photo.width.toLong() * photo.height.toLong()) / 1_000_000.0
-            val mpStr = DecimalFormat("0.0").format(mp)
-            binding.tvResolutionValue.text = "${photo.width} × ${photo.height}  •  ${mpStr} MP"
+            binding.tvResolutionValue.text = PhotoInfoFormatter.formatResolution(photo.width, photo.height)
             binding.tvResolutionValue.visibility = View.VISIBLE
         }
 
@@ -344,7 +340,7 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
 
                 if (exifData != null) {
                     // 仅更新 UI，不写数据库
-                    bindExifDataToUi(exifData)
+                    bindExifDataToUi(exifData, photo)
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "实时 EXIF 提取失败: photoId=${photo.id}", e)
@@ -353,243 +349,128 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
     }
 
     /**
-     * 将实时提取的 EXIF 数据绑定到 UI（仅展示）
+     * 统一 EXIF 展示字段：数据库实体与实时 EXIF 提取结果字段一一对应，
+     * 由 [bindExifFields] 共用同一套渲染逻辑，避免两套绑定代码漂移。
      */
-    private fun bindExifDataToUi(exifData: com.gxstar.stargallery.data.local.exif.ExifExtractor.ExifData) {
-        // 拍摄设备
-        val make = exifData.cameraMake?.trim()
-        val model = exifData.cameraModel?.trim()
-        val cameraDisplay = when {
-            model.isNullOrBlank() && make.isNullOrBlank() -> null
-            model.isNullOrBlank() -> make
-            model?.contains(make ?: "", ignoreCase = true) == true -> model
-            !make.isNullOrBlank() -> "$make $model"
-            else -> model
-        }
-        if (!cameraDisplay.isNullOrBlank()) {
-            binding.tvCameraValue.text = cameraDisplay
-            binding.tvCameraValue.visibility = View.VISIBLE
-        }
+    private data class ExifFields(
+        val cameraMake: String?,
+        val cameraModel: String?,
+        val lensModel: String?,
+        val exifWidth: Int?,
+        val exifHeight: Int?,
+        val iso: Int?,
+        val fNumber: Float?,
+        val shutterSpeed: Float?,
+        val focalLength: Float?,
+        val equivFocal: Int?,
+        val exposureComp: Float?,
+        val meteringMode: String?,
+        val latitude: Double?,
+        val longitude: Double?,
+        val photoStyle: String?,
+        val lut1: String?,
+        val lut1opacity: Int?,
+        val lut2: String?,
+        val lut2opacity: Int?,
+        val flash: Boolean?
+    ) {
+        companion object {
+            fun from(entity: com.gxstar.stargallery.data.local.db.PhotoEntity) = ExifFields(
+                cameraMake = entity.cameraMake, cameraModel = entity.cameraModel,
+                lensModel = entity.lensModel, exifWidth = entity.exifImageWidth,
+                exifHeight = entity.exifImageHeight, iso = entity.isoEquivalent,
+                fNumber = entity.fNumber, shutterSpeed = entity.shutterSpeed,
+                focalLength = entity.focalLength, equivFocal = entity.focalLength35mmEquiv,
+                exposureComp = entity.exposureCompensation, meteringMode = entity.meteringMode,
+                latitude = entity.latitude, longitude = entity.longitude,
+                photoStyle = entity.photoStyle, lut1 = entity.lut1,
+                lut1opacity = entity.lut1opacity, lut2 = entity.lut2,
+                lut2opacity = entity.lut2opacity, flash = entity.flash
+            )
 
-        // 镜头
-        val lens = exifData.lensModel?.trim()
-        if (!lens.isNullOrBlank()) {
-            binding.tvLensValue.text = lens
-            binding.tvLensValue.visibility = View.VISIBLE
+            fun from(exif: com.gxstar.stargallery.data.local.exif.ExifExtractor.ExifData) = ExifFields(
+                cameraMake = exif.cameraMake, cameraModel = exif.cameraModel,
+                lensModel = exif.lensModel, exifWidth = exif.exifImageWidth,
+                exifHeight = exif.exifImageHeight, iso = exif.isoEquivalent,
+                fNumber = exif.fNumber, shutterSpeed = exif.shutterSpeed,
+                focalLength = exif.focalLength, equivFocal = exif.focalLength35mmEquiv,
+                exposureComp = exif.exposureCompensation, meteringMode = exif.meteringMode,
+                latitude = exif.latitude, longitude = exif.longitude,
+                photoStyle = exif.photoStyle, lut1 = exif.lut1,
+                lut1opacity = exif.lut1opacity, lut2 = exif.lut2,
+                lut2opacity = exif.lut2opacity, flash = exif.flash
+            )
         }
-
-        // 分辨率
-        val width = exifData.exifImageWidth ?: 0
-        val height = exifData.exifImageHeight ?: 0
-        if (width > 0 && height > 0) {
-            val mp = (width.toLong() * height.toLong()) / 1_000_000.0
-            val mpStr = DecimalFormat("0.0").format(mp)
-            binding.tvResolutionValue.text = "$width × $height  •  ${mpStr} MP"
-            binding.tvResolutionValue.visibility = View.VISIBLE
-        }
-        // 拍摄参数
-        val iso = exifData.isoEquivalent
-        val fNumber = exifData.fNumber
-        val shutterSpeed = exifData.shutterSpeed
-        val focalLength = exifData.focalLength
-        val equivFocal = exifData.focalLength35mmEquiv
-        val exposureComp = exifData.exposureCompensation
-        val meteringMode = exifData.meteringMode
-
-        if (iso != null && iso > 0) {
-            binding.tvIsoValue.text = iso.toString()
-        }
-
-        if (fNumber != null && fNumber > 0f) {
-            binding.tvApertureValue.text = "f/${String.format("%.1f", fNumber)}"
-        }
-
-        if (shutterSpeed != null && shutterSpeed > 0f) {
-            binding.tvShutterValue.text = ShutterSpeedFormatter.format(shutterSpeed)
-        }
-
-        // 焦距
-        var showPhysicalFocal = false
-        if (focalLength != null && focalLength > 0f) {
-            val hasEquiv = equivFocal != null && equivFocal > 0 && focalLength.toInt() != equivFocal
-            fun updateFocalDisplay() {
-                if (showPhysicalFocal) {
-                    binding.tvFocalLabel.text = "物理焦距"
-                    binding.tvFocalValue.text = "${focalLength.toInt()} mm"
-                } else if (hasEquiv) {
-                    binding.tvFocalLabel.text = "等效焦距"
-                    binding.tvFocalValue.text = "${equivFocal} mm"
-                } else {
-                    binding.tvFocalLabel.text = "焦距"
-                    binding.tvFocalValue.text = "${focalLength.toInt()} mm"
-                }
-            }
-            updateFocalDisplay()
-            binding.tvFocalValue.setOnClickListener {
-                showPhysicalFocal = !showPhysicalFocal
-                updateFocalDisplay()
-            }
-        }
-
-        if (exposureComp != null) {
-            val sign = if (exposureComp >= 0f) "+" else ""
-            binding.tvExposureCompValue.text = "${sign}${String.format("%.2f", exposureComp)} EV"
-        }
-
-        if (!meteringMode.isNullOrBlank()) {
-            binding.tvMeteringModeValue.text = resolveMeteringMode(meteringMode)
-        }
-
-        // 显示曝光参数卡片
-        val hasExposure = (iso != null && iso > 0) ||
-                (fNumber != null && fNumber > 0f) ||
-                (shutterSpeed != null && shutterSpeed > 0f) ||
-                (focalLength != null && focalLength > 0f) ||
-                exposureComp != null ||
-                !meteringMode.isNullOrBlank()
-        if (hasExposure) {
-            binding.cardExposure.visibility = View.VISIBLE
-        }
-
-        // 位置信息（逆地理编码优先）
-        val lat = exifData.latitude
-        val lng = exifData.longitude
-        if (lat != null && lng != null && lat != 0.0 && lng != 0.0) {
-            displayLocation(lat, lng, cachedAddress = null)
-        }
-
-        // 照片风格 + LUT
-        val photoStyle = exifData.photoStyle?.trim()?.takeIf { it.isNotBlank() }
-        val lut1Text = formatLutText(exifData.lut1, exifData.lut1opacity)
-        val lut2Text = formatLutText(exifData.lut2, exifData.lut2opacity)
-        val hasPhotoStyle = photoStyle != null
-        val hasLut = lut1Text != null || lut2Text != null
-        if (hasPhotoStyle || hasLut) {
-            binding.cardPhotoStyle.visibility = View.VISIBLE
-            if (photoStyle != null) {
-                binding.styleRow.visibility = View.VISIBLE
-                binding.tvPhotoStyleLabel.visibility = View.VISIBLE
-                binding.tvPhotoStyleValue.visibility = View.VISIBLE
-                binding.tvPhotoStyleValue.text = photoStyle
-            } else {
-                binding.styleRow.visibility = View.GONE
-                binding.tvPhotoStyleValue.visibility = View.GONE
-                binding.tvPhotoStyleValue.text = null
-            }
-            if (hasLut) {
-                binding.rowLuts.visibility = View.VISIBLE
-                if (lut1Text != null) {
-                    binding.chipLut1.text = lut1Text
-                    binding.chipLut1.visibility = View.VISIBLE
-                    applyTintedPill(binding.chipLut1, 0xFFAF52DE.toInt())
-                } else {
-                    binding.chipLut1.visibility = View.GONE
-                }
-                if (lut2Text != null) {
-                    binding.chipLut2.text = lut2Text
-                    binding.chipLut2.visibility = View.VISIBLE
-                    applyTintedPill(binding.chipLut2, 0xFFFF9500.toInt())
-                } else {
-                    binding.chipLut2.visibility = View.GONE
-                }
-            }
-        }
-
-        // 闪光灯
-        if (exifData.flash == true) {
-            val currentText = binding.tvDate.text
-            if (!currentText.contains("⚡")) {
-                binding.tvDate.text = "$currentText  •  ⚡"
-            }
-        }
-        syncSplitVisibility()
     }
 
-    private fun bindData(photo: Photo, entity: com.gxstar.stargallery.data.local.db.PhotoEntity) {
-        // 文件名
-        binding.tvTitle.text = entity.displayName ?: ""
-
-        // 格式徽章
-        val formatName = resolveFormatName(entity.mimeType)
-        setupFormatBadge(formatName)
-
-        // HDR 徽章
-        setupHdrBadge(entity.isHdr)
-
-        // 日期（优先使用数据库中最新值，而非传入的快照对象）
-        val dateMs = when {
-            entity.dateTaken > 0 -> entity.dateTaken
-            entity.dateModified > 0 -> entity.dateModified * 1000L
-            else -> System.currentTimeMillis()
-        }
-        val sizeStr = formatFileSize(photo.size)
-        val flashStr = if (entity.flash == true) "  •  ⚡" else ""
-        binding.tvDate.text = "${DateUtils.formatDate(dateMs)}  ${DateUtils.formatTime(dateMs)}  •  $sizeStr$flashStr"
-
+    /**
+     * 渲染 EXIF 字段到 UI。
+     *
+     * @param clearEmpty 完整绑定（数据库）时显式清空无值的字段；实时 EXIF 增量更新时保留已有值
+     * @param readExactShutter 是否异步从 EXIF 读取精确快门描述覆盖浮点换算值
+     */
+    private fun bindExifFields(
+        fields: ExifFields,
+        fallbackWidth: Int,
+        fallbackHeight: Int,
+        cachedAddress: String?,
+        photo: Photo,
+        clearEmpty: Boolean,
+        readExactShutter: Boolean
+    ) {
         // 拍摄设备
-        val make = entity.cameraMake?.trim()
-        val model = entity.cameraModel?.trim()
-        val cameraDisplay = when {
-            model.isNullOrBlank() && make.isNullOrBlank() -> null
-            model.isNullOrBlank() -> make
-            model?.contains(make ?: "", ignoreCase = true) == true -> model
-            !make.isNullOrBlank() -> "$make $model"
-            else -> model
-        }
+        val cameraDisplay = PhotoInfoFormatter.formatCameraDisplay(fields.cameraMake, fields.cameraModel)
         if (!cameraDisplay.isNullOrBlank()) {
             binding.tvCameraValue.text = cameraDisplay
             binding.tvCameraValue.visibility = View.VISIBLE
-        } else {
+        } else if (clearEmpty) {
             binding.tvCameraValue.visibility = View.GONE
         }
 
-        val lens = entity.lensModel?.trim()
+        // 镜头
+        val lens = fields.lensModel?.trim()
         if (!lens.isNullOrBlank()) {
             binding.tvLensValue.text = lens
             binding.tvLensValue.visibility = View.VISIBLE
-        } else {
+        } else if (clearEmpty) {
             binding.tvLensValue.visibility = View.GONE
         }
 
-        // 分辨率 + 文件大小
-        val exifWidth = entity.exifImageWidth ?: 0
-        val exifHeight = entity.exifImageHeight ?: 0
-        val dispWidth = if (exifWidth > 0) exifWidth else photo.width
-        val dispHeight = if (exifHeight > 0) exifHeight else photo.height
+        // 分辨率（EXIF 尺寸优先，回退到媒体库尺寸）
+        val dispWidth = fields.exifWidth?.takeIf { it > 0 } ?: fallbackWidth
+        val dispHeight = fields.exifHeight?.takeIf { it > 0 } ?: fallbackHeight
         if (dispWidth > 0 && dispHeight > 0) {
-            val mp = (dispWidth.toLong() * dispHeight.toLong()) / 1_000_000.0
-            val mpStr = DecimalFormat("0.0").format(mp)
-            binding.tvResolutionValue.text = "${dispWidth} × ${dispHeight}  •  ${mpStr} MP"
+            binding.tvResolutionValue.text = PhotoInfoFormatter.formatResolution(dispWidth, dispHeight)
             binding.tvResolutionValue.visibility = View.VISIBLE
-        } else {
+        } else if (clearEmpty) {
             binding.tvResolutionValue.visibility = View.GONE
         }
+
         // 拍摄参数
-        val iso = entity.isoEquivalent
-        val fNumber = entity.fNumber
-        val shutterSpeed = entity.shutterSpeed
-        val focalLength = entity.focalLength
-        val equivFocal = entity.focalLength35mmEquiv
-        val exposureComp = entity.exposureCompensation
-        val meteringMode = entity.meteringMode
+        val iso = fields.iso
+        val fNumber = fields.fNumber
+        val shutterSpeed = fields.shutterSpeed
+        val focalLength = fields.focalLength
+        val equivFocal = fields.equivFocal
+        val exposureComp = fields.exposureComp
+        val meteringMode = fields.meteringMode
 
         if (iso != null && iso > 0) {
             binding.tvIsoValue.text = iso.toString()
-        } else {
+        } else if (clearEmpty) {
             binding.tvIsoValue.text = null
         }
 
         if (fNumber != null && fNumber > 0f) {
-            binding.tvApertureValue.text = "f/${String.format("%.1f", fNumber)}"
-        } else {
+            binding.tvApertureValue.text = PhotoInfoFormatter.formatAperture(fNumber)
+        } else if (clearEmpty) {
             binding.tvApertureValue.text = null
         }
 
         if (shutterSpeed != null && shutterSpeed > 0f) {
             binding.tvShutterValue.text = ShutterSpeedFormatter.format(shutterSpeed)
-            // 从 EXIF 读取精确的描述字符串覆盖浮点换算值
-            readExposureTimeFromExif(photo)
-        } else {
+            if (readExactShutter) readExposureTimeFromExif(photo)
+        } else if (clearEmpty) {
             binding.tvShutterValue.text = null
         }
 
@@ -614,49 +495,48 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
                 showPhysicalFocal = !showPhysicalFocal
                 updateFocalDisplay()
             }
-        } else {
+        } else if (clearEmpty) {
             binding.tvFocalLabel.text = "焦距"
             binding.tvFocalValue.text = null
             binding.tvFocalValue.setOnClickListener(null)
         }
 
         if (exposureComp != null) {
-            val sign = if (exposureComp >= 0f) "+" else ""
-            binding.tvExposureCompValue.text = "${sign}${String.format("%.2f", exposureComp)} EV"
-        } else {
+            binding.tvExposureCompValue.text = PhotoInfoFormatter.formatExposureCompensation(exposureComp)
+        } else if (clearEmpty) {
             binding.tvExposureCompValue.text = null
         }
 
         if (!meteringMode.isNullOrBlank()) {
-            binding.tvMeteringModeValue.text = resolveMeteringMode(meteringMode)
-        } else {
+            binding.tvMeteringModeValue.text = PhotoInfoFormatter.resolveMeteringMode(meteringMode, isChineseLocale())
+        } else if (clearEmpty) {
             binding.tvMeteringModeValue.text = null
         }
 
-        // 如果没有任何曝光参数，隐藏整个卡片
         val hasExposure = (iso != null && iso > 0) ||
                 (fNumber != null && fNumber > 0f) ||
                 (shutterSpeed != null && shutterSpeed > 0f) ||
                 (focalLength != null && focalLength > 0f) ||
                 exposureComp != null ||
                 !meteringMode.isNullOrBlank()
-        if (!hasExposure) {
-            binding.cardExposure.visibility = View.GONE
+        when {
+            hasExposure -> binding.cardExposure.visibility = View.VISIBLE
+            clearEmpty -> binding.cardExposure.visibility = View.GONE
         }
 
         // 位置信息（逆地理编码优先）
-        val lat = entity.latitude
-        val lng = entity.longitude
+        val lat = fields.latitude
+        val lng = fields.longitude
         if (lat != null && lng != null && lat != 0.0 && lng != 0.0) {
-            displayLocation(lat, lng, entity.locationAddress)
-        } else {
+            displayLocation(lat, lng, cachedAddress)
+        } else if (clearEmpty) {
             binding.cardLocation.visibility = View.GONE
         }
 
         // 照片风格 + LUT
-        val photoStyle = entity.photoStyle?.trim()?.takeIf { it.isNotBlank() }
-        val lut1Text = formatLutText(entity.lut1, entity.lut1opacity)
-        val lut2Text = formatLutText(entity.lut2, entity.lut2opacity)
+        val photoStyle = fields.photoStyle?.trim()?.takeIf { it.isNotBlank() }
+        val lut1Text = PhotoInfoFormatter.formatLutText(fields.lut1, fields.lut1opacity)
+        val lut2Text = PhotoInfoFormatter.formatLutText(fields.lut2, fields.lut2opacity)
         val hasPhotoStyle = photoStyle != null
         val hasLut = lut1Text != null || lut2Text != null
         if (hasPhotoStyle || hasLut) {
@@ -666,7 +546,7 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
                 binding.tvPhotoStyleLabel.visibility = View.VISIBLE
                 binding.tvPhotoStyleValue.visibility = View.VISIBLE
                 binding.tvPhotoStyleValue.text = photoStyle
-            } else {
+            } else if (clearEmpty) {
                 binding.styleRow.visibility = View.GONE
                 binding.tvPhotoStyleValue.visibility = View.GONE
                 binding.tvPhotoStyleValue.text = null
@@ -687,24 +567,65 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
                 } else {
                     binding.chipLut2.visibility = View.GONE
                 }
-            } else {
+            } else if (clearEmpty) {
                 binding.rowLuts.visibility = View.GONE
             }
-        } else {
+        } else if (clearEmpty) {
             binding.rowLuts.visibility = View.GONE
             binding.cardPhotoStyle.visibility = View.GONE
         }
+
         syncSplitVisibility()
     }
 
     /**
-     * 组合 LUT 名称与透明度（0-100 百分比）显示文本
-     * 仅有名称时返回原名，名称缺省时返回 null
+     * 将实时提取的 EXIF 数据绑定到 UI（仅展示，增量更新）
      */
-    private fun formatLutText(name: String?, opacity: Int?): String? {
-        val trimmed = name?.trim()?.takeIf { it.isNotBlank() } ?: return null
-        val percent = opacity?.takeIf { it in 0..100 }
-        return if (percent != null) "$trimmed ($percent%)" else trimmed
+    private fun bindExifDataToUi(exifData: com.gxstar.stargallery.data.local.exif.ExifExtractor.ExifData, photo: Photo) {
+        bindExifFields(
+            fields = ExifFields.from(exifData),
+            fallbackWidth = photo.width,
+            fallbackHeight = photo.height,
+            cachedAddress = null,
+            photo = photo,
+            clearEmpty = false,
+            readExactShutter = false
+        )
+        // 闪光灯：实时提取到时追加到日期行（判重，避免重复追加）
+        if (exifData.flash == true) {
+            val currentText = binding.tvDate.text
+            if (!currentText.contains("⚡")) {
+                binding.tvDate.text = "$currentText  •  ⚡"
+            }
+        }
+    }
+
+    /**
+     * 完整绑定数据库数据（含文件基本信息 + EXIF 展示字段）
+     */
+    private fun bindData(photo: Photo, entity: com.gxstar.stargallery.data.local.db.PhotoEntity) {
+        binding.tvTitle.text = entity.displayName ?: ""
+        setupFormatBadge(PhotoInfoFormatter.resolveFormatName(entity.mimeType))
+        setupHdrBadge(entity.isHdr)
+
+        val dateMs = when {
+            entity.dateTaken > 0 -> entity.dateTaken
+            entity.dateModified > 0 -> entity.dateModified * 1000L
+            else -> System.currentTimeMillis()
+        }
+        val flashStr = if (entity.flash == true) "  •  ⚡" else ""
+        binding.tvDate.text =
+            "${DateUtils.formatDate(dateMs)}  ${DateUtils.formatTime(dateMs)}  •  ${PhotoInfoFormatter.formatFileSize(photo.size)}$flashStr"
+
+        bindExifFields(
+            fields = ExifFields.from(entity),
+            fallbackWidth = photo.width,
+            fallbackHeight = photo.height,
+            cachedAddress = entity.locationAddress,
+            photo = photo,
+            clearEmpty = true,
+            readExactShutter = true
+        )
     }
 
     private fun isChineseLocale(): Boolean {
@@ -734,44 +655,6 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
             tv,
             ColorStateList.valueOf(ColorUtils.setAlphaComponent(baseColor, alpha))
         )
-    }
-
-    private fun resolveMeteringMode(mode: String): String {
-        if (!isChineseLocale()) return mode
-        return when (mode) {
-            "Unknown" -> "未知"
-            "Average" -> "平均"
-            "Center weighted average" -> "中央重点"
-            "Spot" -> "点"
-            "Multi-spot" -> "多点"
-            "Multi-segment" -> "多分区"
-            "Partial" -> "局部"
-            "(Other)" -> "其他"
-            else -> mode
-        }
-    }
-
-    private fun resolveFormatName(mimeType: String): String {
-        return when {
-            mimeType == "image/jpeg" -> "JPG"
-            mimeType == "image/png" -> "PNG"
-            mimeType == "image/gif" -> "GIF"
-            mimeType == "image/webp" -> "WebP"
-            mimeType == "image/avif" -> "AVIF"
-            mimeType == "image/heic" -> "HEIC"
-            mimeType == "image/heif" -> "HEIF"
-            mimeType == "image/bmp" || mimeType == "image/x-ms-bmp" -> "BMP"
-            mimeType == "image/x-adobe-dng" -> "DNG"
-            mimeType == "image/x-sony-arw" -> "ARW"
-            mimeType == "image/x-canon-cr2" -> "CR2"
-            mimeType == "image/x-canon-cr3" -> "CR3"
-            mimeType == "image/x-nikon-nef" -> "NEF"
-            mimeType == "image/x-olympus-orf" -> "ORF"
-            mimeType == "image/x-panasonic-rw2" -> "RW2"
-            mimeType.startsWith("video/") -> "视频"
-            mimeType.startsWith("image/x-") -> "RAW"
-            else -> mimeType.substringAfterLast("/").uppercase()
-        }
     }
 
     private fun setupFormatBadge(format: String) {
@@ -829,25 +712,11 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
         }
     }
 
-    private fun decimalToDms(decimal: Double): String {
-        val degrees = decimal.toInt()
-        val minutesFull = (decimal - degrees) * 60
-        val minutes = minutesFull.toInt()
-        val seconds = (minutesFull - minutes) * 60
-        return "${degrees}°${minutes}'${String.format("%.1f", seconds)}\""
-    }
-
     private fun showLocationText(text: String, lat: Double, lng: Double) {
         binding.tvLocationCoords.text = text
         val openMap = View.OnClickListener { openInMap(lat, lng) }
         binding.tvLocationCoords.setOnClickListener(openMap)
         binding.cardLocation.setOnClickListener(openMap)
-    }
-
-    private fun buildDmsText(lat: Double, lng: Double): String {
-        val latStr = decimalToDms(lat) + if (lat >= 0) " N" else " S"
-        val lngStr = decimalToDms(lng) + if (lng >= 0) " E" else " W"
-        return "$latStr  $lngStr"
     }
 
     private suspend fun resolveAddress(lat: Double, lng: Double): String? {
@@ -867,7 +736,7 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
         if (!cachedAddress.isNullOrBlank()) {
             showLocationText(cachedAddress, lat, lng)
         } else {
-            showLocationText(buildDmsText(lat, lng), lat, lng)
+            showLocationText(PhotoInfoFormatter.buildDmsText(lat, lng), lat, lng)
 
             viewLifecycleOwner.lifecycleScope.launch {
                 val address = resolveAddress(lat, lng)
@@ -925,13 +794,6 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
         } catch (_: Exception) {
             // 没有地图应用
         }
-    }
-
-    private fun formatFileSize(size: Long): String {
-        if (size <= 0) return "0 B"
-        val units = arrayOf("B", "KB", "MB", "GB", "TB")
-        val digitGroups = (Math.log10(size.toDouble()) / Math.log10(1024.0)).toInt()
-        return DecimalFormat("#,##0.#").format(size / Math.pow(1024.0, digitGroups.toDouble())) + " " + units[digitGroups]
     }
 
     /**
