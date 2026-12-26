@@ -175,6 +175,7 @@ class PhotoEditorFragment : Fragment() {
     }
 
     private fun setupSliders() {
+        sliderRows.clear()
         for (param in AdjustParam.values()) {
             val row = ViewEditorSliderRowBinding.inflate(layoutInflater, binding.slidersContainer, false)
             row.tvSliderLabel.setText(labelResOf(param))
@@ -210,6 +211,7 @@ class PhotoEditorFragment : Fragment() {
             RatioChip("9:16", R.string.editor_crop_ratio_9_16, 9f / 16f)
         )
         val ctx = requireContext()
+        ratioChips.clear()
         for (chip in chips) {
             val tv = TextView(ctx).apply {
                 text = getString(chip.labelRes)
@@ -847,6 +849,13 @@ class PhotoEditorFragment : Fragment() {
     override fun onDestroyView() {
         thumbsJob?.cancel()
         currentCropBitmap = null
+        // 释放对旧视图/位图的引用：sliderRows/ratioChips 持有 View，lutThumbs/lutAdapter 持有 LUT 缩略图
+        sliderRows.clear()
+        ratioChips.clear()
+        lutThumbs.clear()
+        lastLoadedThumbKey = null
+        _binding?.lutRecycler?.adapter = null
+        if (::lutAdapter.isInitialized) lutAdapter.release()
         _binding = null
         super.onDestroyView()
     }

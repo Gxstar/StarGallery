@@ -47,6 +47,13 @@ class PhotoEditorLutAdapter(
         notifyDataSetChanged()
     }
 
+    /** 视图销毁时释放列表项与缩略图引用（Fragment 字段仍持有 adapter 时不滞留 Bitmap） */
+    fun release() {
+        tiles.clear()
+        thumbs = emptyMap()
+        selectedId = null
+    }
+
     override fun getItemCount(): Int = tiles.size
 
     override fun getItemViewType(position: Int): Int = when (tiles[position]) {

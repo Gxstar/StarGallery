@@ -36,7 +36,7 @@ class HiddenFragment : Fragment() {
 
     private val viewModel: HiddenViewModel by viewModels()
     private lateinit var adapter: HiddenAdapter
-    private lateinit var gridLayoutManager: GridLayoutManager
+    private var gridLayoutManager: GridLayoutManager? = null
     private lateinit var selectionManager: HiddenSelectionManager
 
     @Inject
@@ -231,6 +231,8 @@ class HiddenFragment : Fragment() {
 
     override fun onDestroyView() {
         selectionManager.clear()
+        gridLayoutManager?.spanSizeLookup = null
+        gridLayoutManager = null
         binding.rvPhotos.adapter = null
         binding.rvPhotos.layoutManager = null
         _binding = null

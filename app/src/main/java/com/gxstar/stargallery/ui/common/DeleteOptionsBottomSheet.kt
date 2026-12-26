@@ -50,6 +50,9 @@ class DeleteOptionsBottomSheet : BottomSheetDialogFragment() {
     }
 
     override fun onDestroyView() {
+        // 释放调用方回调，避免弹窗销毁后仍间接引用发起页面
+        onDeletePermanently = null
+        onMoveToTrash = null
         super.onDestroyView()
         _binding = null
     }

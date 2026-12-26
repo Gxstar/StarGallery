@@ -39,7 +39,7 @@ class TrashFragment : Fragment() {
 
     private val viewModel: TrashViewModel by viewModels()
     private lateinit var adapter: TrashAdapter
-    private lateinit var gridLayoutManager: GridLayoutManager
+    private var gridLayoutManager: GridLayoutManager? = null
     private lateinit var selectionManager: TrashSelectionManager
 
     @Inject
@@ -278,6 +278,8 @@ class TrashFragment : Fragment() {
 
     override fun onDestroyView() {
         selectionManager.clear()
+        gridLayoutManager?.spanSizeLookup = null
+        gridLayoutManager = null
         binding.rvPhotos.adapter = null
         binding.rvPhotos.layoutManager = null
         _binding = null
