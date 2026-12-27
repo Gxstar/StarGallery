@@ -156,7 +156,7 @@ class HeaderViewHolder(
 
     fun bind(dateText: String, count: Int) {
         binding.tvDate.text = dateText
-        binding.tvCount.text = " ${count}张"
+        binding.tvCount.text = "${count}张"
         binding.tvCount.visibility = if (count > 0) View.VISIBLE else View.GONE
     }
 }

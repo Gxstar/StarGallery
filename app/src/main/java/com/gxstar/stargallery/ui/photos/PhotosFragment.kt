@@ -430,6 +430,10 @@ class PhotosFragment : Fragment() {
             val decoration = GridSpacingItemDecoration(currentSpanCount, spacing, true)
             gridSpacingItemDecoration = decoration
             addItemDecoration(decoration)
+            // 网格内容左右各内缩至距屏边 12dp，与日期分组头/顶栏胶囊对齐
+            // （item_date_header 自身 paddingStart=2dp，加上这里的 10dp 恰为 12dp）
+            val sideInset = GridSpanCalculator.dpToPx(12, resources.displayMetrics) - spacing
+            updatePadding(left = sideInset, right = sideInset)
 
             // 悬浮玻璃导航条会盖住列表底部，按导航条 + 手势条实时预留内边距
             applyFloatingNavBottomInset()
