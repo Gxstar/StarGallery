@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 日期分组头：日期 + 「N张」小字，基线对齐（仿 iOS 分组标题）。
-     网格已内缩 12dp（RV 水平 padding 10dp + 此处 paddingStart 2dp），标题与照片左缘对齐 -->
+     边到边网格 + 缩进标题：网格贴边（距屏边 2dp），标题内缩 12dp 作分节标签，偏移是有意的 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:baselineAligned="true"
     android:orientation="horizontal"
     android:background="?attr/colorSurface"
-    android:paddingStart="2dp"
+    android:paddingStart="12dp"
     android:paddingTop="14dp"
     android:paddingBottom="8dp">
 

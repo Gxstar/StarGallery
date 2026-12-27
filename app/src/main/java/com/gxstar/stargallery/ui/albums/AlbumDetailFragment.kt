@@ -430,9 +430,6 @@ class AlbumDetailFragment : Fragment() {
             val decoration = GridSpacingItemDecoration(currentSpanCount, spacing, true)
             gridSpacingItemDecoration = decoration
             addItemDecoration(decoration)
-            // 网格内容左右各内缩至距屏边 12dp，与日期分组头对齐（与首页同一规则）
-            val sideInset = GridSpanCalculator.dpToPx(12, resources.displayMetrics) - spacing
-            updatePadding(left = sideInset, right = sideInset)
             setHasFixedSize(true)
             setItemViewCacheSize(24)
             isNestedScrollingEnabled = false

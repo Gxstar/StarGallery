@@ -111,7 +111,7 @@ Kotlin 2.4.10，AGP 9.3.1，KSP 2.3.10，minSdk 35，compileSdk 37，targetSdk 3
 
 ## RecyclerView 网格
 
-- **左右内缩 12dp 对齐规则（2026-12）**：Photos/AlbumDetail 的 RV 设水平 padding `12dp - spacing`（10dp），配合 `item_date_header` 的 `paddingStart=2dp`，使照片左缘与日期标题/顶栏胶囊统一在距屏边 12dp。`PhotoGridFastScrollHelper.gridWidth = width - paddingLeft - paddingRight` 天然兼容；Trash/Hidden 无日期头、未内缩（不受影响）。改内缩值时两处必须同步改
+- **边到边网格 + 缩进标题（2026-12 实机定稿）**：照片网格贴边（距屏边仅 2dp，由 includeEdge decoration 产生），日期分组头/顶栏胶囊内缩 12dp 作分节标签——偏移是**有意设计**（Google Photos 风格），不是错位。**不要给 RV 加水平 padding**：曾试过网格内缩 12dp 与标题对齐，实机被否（侧边空隙明显、显空）
 - 分组头（`item_date_header`）：日期 + 右侧「N张」小字（`SeparatorItem.count`，基线对齐 12sp text_secondary），首页/相册详情两处共用；缩略图角标（HDR/RAW/过期）统一用 `bg_thumb_tag`（4dp 圆角 + 60% 黑）
 - `GridLayoutManager` 3-8 列可配置（`GridSpanCalculator` 支持 3-10 列，UI 限制 3-8），`spanSizeLookup` 控制 SeparatorItem 占整行
 - `setHasFixedSize(true)` + `setItemViewCacheSize(8)`
