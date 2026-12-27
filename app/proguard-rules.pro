@@ -28,6 +28,12 @@
 -keepnames class kotlinx.coroutines.internal.MainDispatcherFactory {}
 -keepnames class kotlinx.coroutines.CoroutineExceptionHandler {}
 
+# androidx.fragment 退出动画包装类（ExitAnimationFlashGuard 依赖类名字符串匹配）
+# R8 会把 FragmentAnim$EndViewTransitionAnimation 混淆改名（如 g90），导致
+# ui/common/ExitAnimationFlashGuard 的 contains("EndViewTransitionAnimation") 失效，
+# release 构建下详情页/列表转场退出动画最后一帧闪回旧页面。必须保留该类名。
+-keepnames class androidx.fragment.app.FragmentAnim$EndViewTransitionAnimation
+
 # Keep line numbers for crash tracing
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
