@@ -1,5 +1,8 @@
 package com.gxstar.stargallery.ui.detail
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.content.res.Configuration
@@ -9,6 +12,7 @@ import android.graphics.Outline
 import android.os.Handler
 import android.os.Looper
 import android.view.PixelCopy
+import androidx.core.view.doOnLayout
 import androidx.core.net.toUri
 import android.os.Bundle
 import android.provider.MediaStore
@@ -69,6 +73,16 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
     private var sheetCallback: BottomSheetBehavior.BottomSheetCallback? = null
     private var sheetPreDrawListener: ViewTreeObserver.OnPreDrawListener? = null
 
+    /** 是否由详情页「上滑手势」以跟手交互方式打开（区别于点信息按钮的常规弹出） */
+    private var interactiveEntry = false
+
+    /** 跟手拖拽进度 0..1：0 = 完全藏在屏幕下方，1 = 完全展开 */
+    private var dragProgress = 1f
+    private var defaultDimAmount = 0.32f
+    private var lastAppliedDim = -1f
+    private var settleAnimator: ValueAnimator? = null
+    private var pendingDismiss = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // 从 arguments 恢复：切换系统深浅色 / 进程重建时 FragmentManager 会重建弹窗，
@@ -76,6 +90,78 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
         @Suppress("DEPRECATION")
         photo = savedInstanceState?.getParcelable(ARG_PHOTO)
             ?: arguments?.getParcelable(ARG_PHOTO)
+        interactiveEntry = arguments?.getBoolean(ARG_INTERACTIVE) == true
+    }
+
+    /**
+     * 由详情页上滑手势驱动卡片跟手位移。
+     * [progress] 0..1，越小越贴近屏幕底部之外。
+     */
+    fun setDragProgress(progress: Float) {
+        pendingDismiss = false
+        settleAnimator?.cancel()
+        applyDragVisual(progress)
+        // 首帧 panel 可能还没测量高度，布局完成后按当前进度再校准一次，避免「闪一下全展开」
+        if (_binding != null && binding.infoPanel.height == 0) {
+            binding.infoPanel.doOnLayout { applyDragVisual(dragProgress) }
+        }
+    }
+
+    /** 松手判定为展开：平滑归位到完全可见 */
+    fun settleExpanded() {
+        animateDragTo(1f, dismissAtEnd = false)
+    }
+
+    /** 松手判定为取消：平滑滑回屏幕下方并关闭卡片 */
+    fun settleDismiss() {
+        animateDragTo(0f, dismissAtEnd = true)
+    }
+
+    private fun animateDragTo(target: Float, dismissAtEnd: Boolean) {
+        val start = dragProgress
+        settleAnimator?.cancel()
+        pendingDismiss = dismissAtEnd
+        settleAnimator = ValueAnimator.ofFloat(start, target).apply {
+            duration = if (dismissAtEnd) 180L else 240L
+            interpolator = DecelerateInterpolator()
+            addUpdateListener { applyDragVisual(it.animatedValue as Float) }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationCancel(animation: Animator) {
+                    pendingDismiss = false
+                }
+
+                override fun onAnimationEnd(animation: Animator) {
+                    if (pendingDismiss) {
+                        pendingDismiss = false
+                        dismiss()
+                    }
+                }
+            })
+            start()
+        }
+    }
+
+    /**
+     * 按进度同步卡片位移、透明度与背景压暗。
+     * 只平移内容层 infoPanel（不动 design_bottom_sheet），避免与 BottomSheetBehavior 抢位置；
+     * FrostedBackdropDrawable 会随新坐标重采样底层画面，卡片始终与照片对齐。
+     */
+    private fun applyDragVisual(progress: Float) {
+        val panel = _binding?.infoPanel ?: return
+        val p = progress.coerceIn(0f, 1f)
+        dragProgress = p
+        val height = panel.height.takeIf { it > 0 } ?: return
+        panel.translationY = height * (1f - p)
+        panel.alpha = (p * 1.6f).coerceIn(0f, 1f)
+        panel.invalidate()
+
+        val targetDim = defaultDimAmount * p
+        if (kotlin.math.abs(targetDim - lastAppliedDim) < 0.01f) return
+        lastAppliedDim = targetDim
+        val window = dialog?.window ?: return
+        val lp = window.attributes
+        lp.dimAmount = targetDim
+        window.attributes = lp
     }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
@@ -143,15 +229,20 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
         panel.elevation = 10f * density
 
         // 入场动画（view 层级，不用 window 动画）
-        panel.alpha = 0f
-        panel.translationY = 28f * density
-        panel.post {
-            panel.animate()
-                .alpha(1f)
-                .translationY(0f)
-                .setDuration(260L)
-                .setInterpolator(DecelerateInterpolator())
-                .start()
+        // 交互上滑时位置与透明度由手指进度驱动，禁用默认入场动画以免「先弹全再跳回手指处」
+        if (interactiveEntry) {
+            panel.post { applyDragVisual(dragProgress) }
+        } else {
+            panel.alpha = 0f
+            panel.translationY = 28f * density
+            panel.post {
+                panel.animate()
+                    .alpha(1f)
+                    .translationY(0f)
+                    .setDuration(260L)
+                    .setInterpolator(DecelerateInterpolator())
+                    .start()
+            }
         }
 
         captureBlurredBackdrop(backdropDrawable)
@@ -841,6 +932,9 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
         // BottomSheetDialog 有独立 window：把 window 背景、动画与 sheet 各层底色全部清空，
         // 悬浮胶囊外只应露出 dim 后的照片，不能有一层白色底板
         dlg.window?.setWindowAnimations(0)
+        // 记下主题默认压暗值，交互上滑时按拖拽进度从 0 渐变到它
+        defaultDimAmount = dlg.window?.attributes?.dimAmount?.takeIf { it > 0f } ?: 0.32f
+        lastAppliedDim = -1f
         clearSheetBackgrounds()
 
         // 平板限宽居中，避免参数卡片被拉伸到全宽；横屏单独收窄
@@ -870,9 +964,15 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
             sheetCallback = callback
             behavior.addBottomSheetCallback(callback)
         }
+
+        // 交互打开时第一帧就落在手指对应的位置，避免露出完整卡片再跳回去
+        if (interactiveEntry) applyDragVisual(dragProgress)
     }
 
     override fun onDestroyView() {
+        pendingDismiss = false
+        settleAnimator?.cancel()
+        settleAnimator = null
         sheetPreDrawListener?.let { listener ->
             _binding?.infoSheetRoot?.viewTreeObserver?.removeOnPreDrawListener(listener)
         }
@@ -889,14 +989,18 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
     companion object {
         const val TAG = "PhotoInfoBottomSheet"
         private const val ARG_PHOTO = "arg_photo"
+        private const val ARG_INTERACTIVE = "arg_interactive"
 
         /** 卡片最大宽度（dp）：竖屏保持原样，横屏收窄以免横贯屏幕 */
         private const val PORTRAIT_SHEET_MAX_WIDTH_DP = 640
         private const val LANDSCAPE_SHEET_MAX_WIDTH_DP = 520
 
-        fun newInstance(photo: Photo): PhotoInfoBottomSheet {
+        fun newInstance(photo: Photo, interactive: Boolean = false): PhotoInfoBottomSheet {
             return PhotoInfoBottomSheet().apply {
-                arguments = Bundle().apply { putParcelable(ARG_PHOTO, photo) }
+                arguments = Bundle().apply {
+                    putParcelable(ARG_PHOTO, photo)
+                    putBoolean(ARG_INTERACTIVE, interactive)
+                }
             }
         }
     }

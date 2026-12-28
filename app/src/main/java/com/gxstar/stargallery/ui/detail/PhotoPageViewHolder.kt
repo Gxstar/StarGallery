@@ -222,8 +222,9 @@ class PhotoPageViewHolder(
 
         val coverRequest = Glide.with(binding.root.context)
             .load(photo.uri)
-            .placeholder(android.R.color.black)
-        // 视频封面解码期间先用缩略图顶住，避免整屏黑色占位
+            // 同图片路径：透明占位透出页面底色，缩略图未就绪时不闪纯黑
+            .placeholder(android.R.color.transparent)
+        // 视频封面解码期间先用缩略图顶住，避免空白等待
         quickThumbnailRequest(binding.root.context, photo)?.let { coverRequest.thumbnail(it) }
         coverRequest.into(binding.ivVideoCover)
 
@@ -552,12 +553,17 @@ class PhotoPageViewHolder(
     /**
      * 缩略图预热请求：加载网格页同源的缩略图文件（ThumbnailManager 生成的小图），
      * 近乎即时可显示；整图解码期间由它顶住页面，避免「空白/黑底转圈 → 突然出图」的闪变。
+     *
+     * 缩放模式必须与整图路径一致用 fitCenter：GlideZoomImageView 把 ScaleType 映射成 ZoomImage 的
+     * ContentScale（CENTER_CROP → Crop 铺满裁切，FIT_CENTER → Fit 等比留边）。
+     * 若预热用 centerCrop 而整图用 fitCenter，整图到位时 ContentScale 从 Crop 突变为 Fit，
+     * 表现为「缩略图撑满全屏闪一下才正常」。统一 fitCenter 后构图/留白完全对齐，只剩清晰度渐变。
      */
     private fun quickThumbnailRequest(ctx: Context, photo: Photo): com.bumptech.glide.RequestBuilder<android.graphics.drawable.Drawable>? {
         val file = com.gxstar.stargallery.data.local.ThumbnailManager.cachedFile(ctx, photo.id) ?: return null
         return Glide.with(ctx)
             .load(file)
-            .centerCrop()
+            .fitCenter()
     }
 
     /**
@@ -583,13 +589,17 @@ class PhotoPageViewHolder(
         configureSubsampling(photo)
         val request = Glide.with(ctx)
             .load(photo.uri)
-            .placeholder(android.R.color.black)
+            // 不用纯黑占位：清数据后 / 首次点开时缩略图缓存可能尚未生成，
+            // 纯黑 ColorDrawable 会铺满全屏闪一下才被整图替换。透明占位透出
+            // rootContainer 原本的 ?attr/colorSurface 底色 + 转圈，与页面融为一体无闪变；
+            // 缩略图缓存存在时则由下面的 thumbnail() 顶住，两条路径都不跳变。
+            .placeholder(android.R.color.transparent)
             .error(android.R.color.darker_gray)
             .fitCenter()
             // 详情页大图不占内存缓存：一张全屏图就能把首页网格的缩略图缓存整批挤出，
             // 返回列表时所有可见格重新解码 → 占位图闪一下
             .skipMemoryCache(true)
-        // 整图解码期间先用网格缩略图顶住，避免占位黑屏闪变
+        // 整图解码期间先用网格缩略图顶住，避免空白等待
         quickThumbnailRequest(ctx, photo)?.let { request.thumbnail(it) }
         request
             .addListener(imageLoadListener("loadFullImage", photo))
@@ -605,7 +615,8 @@ class PhotoPageViewHolder(
         configureSubsampling(photo)
         val request = Glide.with(ctx)
             .load(photo.uri)
-            .placeholder(android.R.color.black)
+            // 同 loadFullImage：透明占位透出页面底色，避免缩略图未就绪时纯黑闪屏
+            .placeholder(android.R.color.transparent)
             .error(android.R.color.darker_gray)
             .fitCenter()
             .diskCacheStrategy(DiskCacheStrategy.RESOURCE)

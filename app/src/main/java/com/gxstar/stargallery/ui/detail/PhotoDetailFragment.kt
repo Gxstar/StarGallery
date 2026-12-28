@@ -11,7 +11,9 @@ import android.os.Bundle
 import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.MotionEvent
+import android.view.VelocityTracker
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
 import android.widget.Toast
@@ -70,9 +72,18 @@ class PhotoDetailFragment : Fragment() {
     @Inject
     lateinit var hdrDisplayManager: HdrDisplayManager
 
+    private var startX = 0f
     private var startY = 0f
     private var isDragging = false
     private var imageWasZoomedOnDown = false
+
+    /** 纵向手势模式：下滑退出详情页 / 上滑跟手唤出图片信息卡 */
+    private enum class VerticalGestureMode { NONE, DISMISS, INFO }
+    private var gestureMode = VerticalGestureMode.NONE
+    private var velocityTracker: VelocityTracker? = null
+    private var interactiveInfoSheet: PhotoInfoBottomSheet? = null
+    private var infoPullDistancePx = 0f
+    private var infoDragProgress = 0f
 
     // 是否处于全屏（沉浸）模式：topOverlay / bottomOverlay / 系统栏一并隐藏
     private var isFullscreen = false
@@ -154,7 +165,7 @@ class PhotoDetailFragment : Fragment() {
         setupFilmstrip()
         setupViews()
         updateBottomVisibility()
-        setupSwipeToDismiss()
+        setupVerticalGestures()
         applyDetailOverlayWidth()
         observeData()
 
@@ -651,46 +662,197 @@ class PhotoDetailFragment : Fragment() {
         }
     }
     
-    // 下拉关闭是自定义纵向手势，点击/翻页语义仍由 ViewPager2 内部处理，不适用 performClick
-    @SuppressLint("ClickableViewAccessibility")
-    private fun setupSwipeToDismiss() {
-        binding.viewPager.setOnTouchListener { _, event ->
-            when (event.action) {
-                MotionEvent.ACTION_DOWN -> {
-                    startY = event.rawY
-                    isDragging = false
-                    val pos = binding.viewPager.currentItem
-                    imageWasZoomedOnDown = pagerAdapter.getViewHolder(pos)?.isImageZoomed() == true
+    /**
+     * 纵向手势分流（仿 iOS 相册）：
+     * - 下滑：拖动照片淡出，超过阈值退出详情页（原有行为）
+     * - 上滑：信息卡从底部跟手升起，松手按距离/速度决定展开或回弹
+     * 图片处于放大态、或信息卡已打开时不接管，交给缩放 / BottomSheet 自己处理。
+     *
+     * 挂载点是 ViewPager2 内部的 RecyclerView：ViewPager2 是 final 的 ViewGroup，
+     * 直接 setOnTouchListener 在子 View 消费 DOWN 后收不到后续 MOVE；
+     * 用 [RecyclerView.OnItemTouchListener] 才能在分发最上游可靠接管，
+     * 拦截时 RecyclerView 还会自动给子 View 补 CANCEL，清掉缩放控件的按下态。
+     */
+    private fun setupVerticalGestures() {
+        val touchSlop = ViewConfiguration.get(requireContext()).scaledTouchSlop
+        val density = resources.displayMetrics.density
+        val infoTriggerPx = 12f * density
+
+        val pagerRecyclerView = binding.viewPager.getChildAt(0) as? RecyclerView ?: return
+        pagerRecyclerView.addOnItemTouchListener(object : RecyclerView.OnItemTouchListener {
+            override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean {
+                return handleVerticalGesture(e, touchSlop, density, infoTriggerPx)
+            }
+
+            override fun onTouchEvent(rv: RecyclerView, e: MotionEvent) {
+                handleVerticalGesture(e, touchSlop, density, infoTriggerPx)
+            }
+
+            override fun onRequestDisallowInterceptTouchEvent(disallowIntercept: Boolean) = Unit
+        })
+    }
+
+    /** 同一事件可能先经 onInterceptTouchEvent 再经 onTouchEvent，去重避免重复喂进度/速度 */
+    private var lastHandledEventTime = -1L
+    private var lastHandledAction = -1
+
+    /** @return true 表示本次纵向手势由我们消费，不再传给翻页/缩放/点击 */
+    private fun handleVerticalGesture(
+        event: MotionEvent,
+        touchSlop: Int,
+        density: Float,
+        infoTriggerPx: Float
+    ): Boolean {
+        if (event.eventTime == lastHandledEventTime && event.action == lastHandledAction) {
+            return gestureMode == VerticalGestureMode.INFO
+        }
+        lastHandledEventTime = event.eventTime
+        lastHandledAction = event.action
+
+        when (event.action) {
+            MotionEvent.ACTION_DOWN -> {
+                startX = event.rawX
+                startY = event.rawY
+                isDragging = false
+                gestureMode = VerticalGestureMode.NONE
+                infoDragProgress = 0f
+                infoPullDistancePx = 0f
+                val pos = binding.viewPager.currentItem
+                imageWasZoomedOnDown = pagerAdapter.getViewHolder(pos)?.isImageZoomed() == true
+                velocityTracker?.recycle()
+                velocityTracker = VelocityTracker.obtain().also { it.addMovement(event) }
+                return false
+            }
+
+            MotionEvent.ACTION_MOVE -> {
+                velocityTracker?.addMovement(event)
+                if (imageWasZoomedOnDown) return false
+                // 信息卡展示期间由它的独立 window / BottomSheetBehavior 接管触摸
+                if (childFragmentManager.findFragmentByTag(PhotoInfoBottomSheet.TAG) != null) return false
+
+                val deltaY = event.rawY - startY
+                val deltaX = event.rawX - startX
+                if (gestureMode == VerticalGestureMode.NONE &&
+                    kotlin.math.abs(deltaY) > touchSlop &&
+                    kotlin.math.abs(deltaY) > kotlin.math.abs(deltaX) * 1.2f
+                ) {
+                    gestureMode = if (deltaY < 0) VerticalGestureMode.INFO else VerticalGestureMode.DISMISS
                 }
-                MotionEvent.ACTION_MOVE -> {
-                    if (imageWasZoomedOnDown) return@setOnTouchListener false
-                    val deltaY = event.rawY - startY
-                    if (kotlin.math.abs(deltaY) > 50) isDragging = true
-                    if (isDragging) {
-                        val alpha = 1f - kotlin.math.abs(deltaY) / 500f
-                        binding.viewPager.alpha = alpha.coerceIn(0.3f, 1f)
-                        binding.viewPager.translationY = deltaY * 0.5f
-                    }
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    if (!imageWasZoomedOnDown && isDragging) {
-                        val deltaY = event.rawY - startY
-                        if (kotlin.math.abs(deltaY) > 200) {
-                            findNavController().navigateUp()
-                        } else {
-                            binding.viewPager.animate()
-                                .translationY(0f)
-                                .alpha(1f)
-                                .setDuration(200)
-                                .start()
+
+                return when (gestureMode) {
+                    VerticalGestureMode.INFO -> {
+                        val pull = -deltaY
+                        if (pull > infoTriggerPx) ensureInteractiveInfoSheet()
+                        if (infoPullDistancePx == 0f) {
+                            infoPullDistancePx = minOf(binding.root.height * 0.45f, 380f * density)
                         }
+                        infoDragProgress = (pull / infoPullDistancePx).coerceIn(0f, 1f)
+                        interactiveInfoSheet?.setDragProgress(infoDragProgress)
+
+                        // 照片轻微缩小退后，给升起的信息卡让位（iOS 观感）
+                        val scale = 1f - 0.04f * infoDragProgress
+                        binding.viewPager.scaleX = scale
+                        binding.viewPager.scaleY = scale
+                        binding.viewPager.alpha = 1f - 0.10f * infoDragProgress
+                        // 消费事件，避免 ZoomImageView / ViewPager 把同一段拖动当成缩放或翻页
+                        true
                     }
-                    isDragging = false
-                    imageWasZoomedOnDown = false
+                    VerticalGestureMode.DISMISS -> {
+                        if (deltaY > 50) isDragging = true
+                        if (isDragging) {
+                            val alpha = 1f - deltaY / 500f
+                            binding.viewPager.alpha = alpha.coerceIn(0.3f, 1f)
+                            binding.viewPager.translationY = deltaY * 0.5f
+                        }
+                        false
+                    }
+                    VerticalGestureMode.NONE -> false
                 }
             }
-            false
+
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                velocityTracker?.computeCurrentVelocity(1000)
+                val velocityY = velocityTracker?.yVelocity ?: 0f
+                val totalDeltaY = event.rawY - startY
+                val totalDeltaX = event.rawX - startX
+
+                // 快速甩动时 MOVE 事件可能稀疏，甚至在判定模式前就到了 UP；
+                // 用起点到终点的总位移补一次模式判定与进度，避免轻甩被漏掉
+                if (event.action == MotionEvent.ACTION_UP &&
+                    gestureMode == VerticalGestureMode.NONE &&
+                    kotlin.math.abs(totalDeltaY) > touchSlop &&
+                    kotlin.math.abs(totalDeltaY) > kotlin.math.abs(totalDeltaX) * 1.2f
+                ) {
+                    gestureMode = if (totalDeltaY < 0) VerticalGestureMode.INFO else VerticalGestureMode.DISMISS
+                }
+                if (gestureMode == VerticalGestureMode.INFO && event.action == MotionEvent.ACTION_UP) {
+                    if (infoPullDistancePx == 0f) {
+                        infoPullDistancePx = minOf(binding.root.height * 0.45f, 380f * density)
+                    }
+                    val pull = -totalDeltaY
+                    if (pull > infoTriggerPx) ensureInteractiveInfoSheet()
+                    infoDragProgress = maxOf(infoDragProgress, (pull / infoPullDistancePx).coerceIn(0f, 1f))
+                }
+
+                val consumed = gestureMode == VerticalGestureMode.INFO
+
+                when (gestureMode) {
+                    VerticalGestureMode.INFO -> {
+                        // 拖过约 1/3 或快速上甩即展开，否则回弹收起
+                        val shouldExpand = infoDragProgress >= 0.32f || velocityY < -650f
+                        if (shouldExpand) {
+                            interactiveInfoSheet?.settleExpanded()
+                        } else {
+                            interactiveInfoSheet?.settleDismiss()
+                        }
+                        interactiveInfoSheet = null
+                        binding.viewPager.animate()
+                            .scaleX(1f).scaleY(1f).alpha(1f)
+                            .setDuration(220)
+                            .start()
+                    }
+                    VerticalGestureMode.DISMISS -> {
+                        if (!imageWasZoomedOnDown && isDragging) {
+                            val deltaY = event.rawY - startY
+                            if (deltaY > 200) {
+                                findNavController().navigateUp()
+                            } else {
+                                binding.viewPager.animate()
+                                    .translationY(0f)
+                                    .alpha(1f)
+                                    .setDuration(200)
+                                    .start()
+                            }
+                        }
+                    }
+                    VerticalGestureMode.NONE -> Unit
+                }
+
+                isDragging = false
+                imageWasZoomedOnDown = false
+                gestureMode = VerticalGestureMode.NONE
+                infoDragProgress = 0f
+                infoPullDistancePx = 0f
+                velocityTracker?.recycle()
+                velocityTracker = null
+                return consumed
+            }
+            else -> return false
         }
+    }
+
+    /** 首次跨过上滑触发距离时同步创建信息卡，后续拖动直接喂进度给它 */
+    private fun ensureInteractiveInfoSheet() {
+        if (interactiveInfoSheet?.isAdded == true ||
+            childFragmentManager.findFragmentByTag(PhotoInfoBottomSheet.TAG) != null
+        ) return
+        val photo = viewModel.currentPhoto.value ?: return
+        val sheet = PhotoInfoBottomSheet.newInstance(photo, interactive = true)
+        interactiveInfoSheet = sheet
+        childFragmentManager.beginTransaction()
+            .add(sheet, PhotoInfoBottomSheet.TAG)
+            .commitNowAllowingStateLoss()
+        sheet.setDragProgress(infoDragProgress.coerceAtLeast(0.06f))
     }
     
     private fun observeData() {
@@ -916,6 +1078,9 @@ class PhotoDetailFragment : Fragment() {
             colorModeController.release()
         }
         ExoPlayerManager.release()
+        velocityTracker?.recycle()
+        velocityTracker = null
+        interactiveInfoSheet = null
         _binding = null
         super.onDestroyView()
     }
