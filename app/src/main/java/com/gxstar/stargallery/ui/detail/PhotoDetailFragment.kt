@@ -77,6 +77,10 @@ class PhotoDetailFragment : Fragment() {
     // 是否处于全屏（沉浸）模式：topOverlay / bottomOverlay / 系统栏一并隐藏
     private var isFullscreen = false
 
+    // 当前沉浸态是否由视频自动触发（区别于用户单击手动进入的全屏）。
+    // 只有自动沉浸态在切到非视频页时才自动恢复 chrome；用户主动进入的全屏应跨翻页保持。
+    private var isAutoImmersiveForVideo = false
+
     // 底部系统手势条高度（px）。hide 系统栏后 insets 可能归零，这里记住最后一次有效值，
     // 供沉浸模式下把视频进度条抬到手势条上方。
     private var systemBarsBottomPx = 0
@@ -392,8 +396,11 @@ class PhotoDetailFragment : Fragment() {
                 // 胶片条跟着翻页：换描边 + 把当前项滚到屏幕中央
                 syncFilmstripToPager()
 
-                // 切到非视频页时退出视频沉浸态，恢复 chrome；视频页由 onVideoStarted 接管
-                if (isFullscreen && pagerAdapter.getPhoto(position)?.isVideo != true) {
+                // 仅「视频自动沉浸」在切到非视频页时恢复 chrome；
+                // 用户单击进入的全屏必须跨翻页保持，否则左右切图会被误当成退出视频沉浸
+                if (isFullscreen && isAutoImmersiveForVideo &&
+                    pagerAdapter.getPhoto(position)?.isVideo != true
+                ) {
                     setFullscreen(false)
                 }
                 // 翻页后新页面的 PlayerView 控制器边距需要按当前 chrome 状态就位
@@ -407,7 +414,8 @@ class PhotoDetailFragment : Fragment() {
      * 已经在沉浸态时不重复切换，只校准控制器边距。
      */
     private fun onVideoPlaybackStarted() {
-        if (!isFullscreen) setFullscreen(true)
+        // 已处于用户手动全屏时不接管，保留其跨翻页的语义
+        if (!isFullscreen) setFullscreen(true, autoForVideo = true)
         syncVideoControllerInsets()
     }
 
@@ -578,15 +586,18 @@ class PhotoDetailFragment : Fragment() {
     /**
      * 设置全屏（沉浸）模式，采用平滑 Alpha 动画切换工具栏可见性。
      *
-     * 视频播放开始时会自动进入沉浸态；之后单击画面可在沉浸/普通间切换。
+     * 视频播放开始时会自动进入沉浸态（[autoForVideo] = true），切离视频页时自动恢复 chrome；
+     * 用户单击画面进入的全屏不标记来源，翻页时保持沉浸，直至用户再次单击退出。
      * 每次状态切换后同步视频控制器边距，保证进度条始终落在 chrome 的上方或贴底。
      */
-    private fun setFullscreen(immersive: Boolean) {
+    private fun setFullscreen(immersive: Boolean, autoForVideo: Boolean = false) {
         if (isFullscreen == immersive) {
             syncVideoControllerInsets()
             return
         }
         isFullscreen = immersive
+        // 用户一旦亲自切换全屏（无论进出），后续翻页都不再自动恢复 chrome
+        isAutoImmersiveForVideo = immersive && autoForVideo
 
         val controller = WindowCompat.getInsetsController(requireActivity().window, requireActivity().window.decorView)
 
@@ -892,9 +903,11 @@ class PhotoDetailFragment : Fragment() {
     }
 
     override fun onDestroyView() {
-        // 退出时确保恢复系统栏显示
+        // 退出时确保恢复系统栏显示，并复位沉浸状态（视图重建后 overlay 默认为可见）
         val controller = WindowCompat.getInsetsController(requireActivity().window, requireActivity().window.decorView)
         controller.show(WindowInsetsCompat.Type.systemBars())
+        isFullscreen = false
+        isAutoImmersiveForVideo = false
 
         pagerAdapter.clear()
         // 退出转场结束后详情页已不可见，此时才复位窗口色彩模式并重建玻璃渲染器：
