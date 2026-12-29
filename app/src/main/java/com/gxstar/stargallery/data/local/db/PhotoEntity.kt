@@ -69,6 +69,12 @@ data class PhotoEntity(
     val meteringMode: String? = null,
     val photoStyle: String? = null,
 
+    // EXIF 提取是否已尝试过（无论文件本身是否含 EXIF）。
+    // 0 = 尚未尝试（需补提）；1 = 已尝试过提取并落库。
+    // 这是数据驱动补提的唯一依据：只补 exifAttempted=0 的照片，
+    // 既能在中断后自愈，又不会把本就没有 EXIF 的截图/视频每次启动全库重提。
+    val exifAttempted: Boolean = false,
+
     // 缩略图缓存路径（扫描时填充）
     val thumbnailPath: String? = null,
 

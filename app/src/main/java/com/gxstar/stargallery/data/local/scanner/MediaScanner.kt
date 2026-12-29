@@ -175,6 +175,7 @@ class MediaScanner @Inject constructor(
                             exposureCompensation = exif?.exposureCompensation,
                             meteringMode = exif?.meteringMode,
                             photoStyle = exif?.photoStyle,
+                            exifAttempted = exif?.exifAttempted ?: false,
                             // HDR 标记由 EXIF 提取阶段（ExifExtractor）异步写入；全量扫描不再逐张读文件，
                             // 否则 6281 次 open+读 128KB 会把首次扫描拖到 20 秒以上
                             isHdr = exif?.isHdr ?: false
@@ -206,7 +207,7 @@ class MediaScanner @Inject constructor(
             // 扫描完成立即启动缩略图生成（dateTaken DESC 首屏优先），EXIF 提取随后并行；
             // 缩略图只写缓存文件，EXIF 只写 EXIF 列，互不干扰（不再写数据库 thumbnailPath 列）
             generateThumbnailsForAllPhotos()
-            extractExifForAllPhotos()
+            extractExifForAllPhotos(runLegacyHdrFix = true)
         } catch (e: Exception) {
             Log.e(TAG, "Full scan failed", e)
             _scanState.emit(ScanState.Error(e.message ?: "Unknown error"))
@@ -220,45 +221,45 @@ class MediaScanner @Inject constructor(
      * 在全量扫描完成后异步执行
      * 使用托管 Job 避免多次全量扫描并发，且不被 ViewModel 生命周期打断
      */
-    private fun extractExifForAllPhotos() {
+    private fun extractExifForAllPhotos(runLegacyHdrFix: Boolean = false) {
         exifJob?.cancel()
         _exifProgress.value = 0f
         _isExtractingExif.value = true
         exifJob = CoroutineScope(Dispatchers.IO).launch {
+            var completedNormally = false
             var needLegacyHdrFix = false
             try {
                 val allPhotoIds = photoDao.getVisiblePhotoIds()
                 if (allPhotoIds.isEmpty()) {
                     _exifProgress.value = 1f
-                    _isExtractingExif.value = false
-                    scanPreferences.isExifExtractionCompleted = true
+                    completedNormally = true
                     return@launch
                 }
 
                 Log.i(TAG, "Starting EXIF extraction for ${allPhotoIds.size} photos")
 
-                // 批量预加载照片，过滤已有完整EXIF的照片（修复N+1查询）
+                // 只补 exifAttempted = 0 的照片：既覆盖中断遗留的 NULL / 部分字段，
+                // 又避免把本就无 EXIF 的截图/视频每次全库重提。
+                // 旧条件 (!hasCameraData || !hasGpsData) 会让绝大多数无 GPS 的相机照片
+                // 每轮都被重提，是大库恢复极慢、反复中断的放大器。
                 val photosNeedingExif = mutableListOf<PhotoEntity>()
                 allPhotoIds.chunked(100).forEach { batchIds ->
                     val photos = photoDao.getPhotosByIds(batchIds)
                     photos.forEach { photo ->
-                        val hasCameraData = photo.cameraMake != null || photo.cameraModel != null
-                        val hasGpsData = photo.latitude != null || photo.longitude != null
-                        if (!hasCameraData || !hasGpsData) {
+                        if (!photo.exifAttempted) {
                             photosNeedingExif.add(photo)
                         }
                     }
                 }
 
                 // 只有存在「已有完整 EXIF 被跳过」的照片时才需要旧数据 HDR 补标；
-                // 全新安装所有照片都会走本次 EXIF（ExifExtractor 已写 isHdr），跳过 4695 次重复文件读取
-                needLegacyHdrFix = photosNeedingExif.size < allPhotoIds.size
+                // 全新安装所有照片都会走本次 EXIF（ExifExtractor 已写 isHdr），跳过重复文件读取
+                needLegacyHdrFix = runLegacyHdrFix && photosNeedingExif.size < allPhotoIds.size
 
                 val totalToProcess = photosNeedingExif.size
                 if (totalToProcess == 0) {
                     _exifProgress.value = 1f
-                    _isExtractingExif.value = false
-                    scanPreferences.isExifExtractionCompleted = true
+                    completedNormally = true
                     return@launch
                 }
 
@@ -284,13 +285,21 @@ class MediaScanner @Inject constructor(
                 }
 
                 _exifProgress.value = 1f
+                completedNormally = true
                 Log.i(TAG, "EXIF extraction completed")
+            } catch (e: CancellationException) {
+                Log.i(TAG, "EXIF extraction cancelled")
+                throw e   // 取消即中断，绝不置完成标记
             } catch (e: Exception) {
+                // 异常即中断：不置 isExifExtractionCompleted，
+                // 由下次启动的数据驱动补提接手尚未完成的照片
                 Log.e(TAG, "EXIF extraction failed", e)
             } finally {
                 _isExtractingExif.value = false
-                scanPreferences.isExifExtractionCompleted = true
-                if (needLegacyHdrFix) fixLegacyHdrLabels()
+                if (completedNormally) {
+                    scanPreferences.isExifExtractionCompleted = true
+                    if (needLegacyHdrFix) fixLegacyHdrLabels()
+                }
             }
         }
     }
@@ -301,12 +310,14 @@ class MediaScanner @Inject constructor(
      */
     private suspend fun processExifBatch(batch: List<PhotoEntity>): Int {
         val batchUpdates = mutableListOf<PhotoEntity>()
+        val attemptedIds = mutableListOf<Long>()
         var processed = 0
 
         batch.forEach { photo ->
             val uri = try {
                 photo.uri.toUri()
             } catch (e: Exception) {
+                attemptedIds.add(photo.id)
                 processed++
                 return@forEach
             }
@@ -315,11 +326,18 @@ class MediaScanner @Inject constructor(
             if (exifData != null) {
                 batchUpdates.add(ExifExtractor.applyToEntity(photo, exifData))
             }
+            // 无论文件本身是否含 EXIF，都已尝试过提取；标记后不再每轮重提
+            attemptedIds.add(photo.id)
             processed++
         }
 
         if (batchUpdates.isNotEmpty()) {
             updateExifColumns(batchUpdates)
+        }
+        val updatedIds = batchUpdates.map { it.id }.toSet()
+        val noExifIds = attemptedIds.filter { it !in updatedIds }
+        if (noExifIds.isNotEmpty()) {
+            photoDao.markExifAttempted(noExifIds)
         }
 
         return processed
@@ -344,7 +362,8 @@ class MediaScanner @Inject constructor(
                     latitude = p.latitude, longitude = p.longitude, flash = p.flash,
                     exposureCompensation = p.exposureCompensation,
                     meteringMode = p.meteringMode, photoStyle = p.photoStyle,
-                    isHdr = p.isHdr, dateTaken = p.dateTaken
+                    isHdr = p.isHdr, dateTaken = p.dateTaken,
+                    exifAttempted = true
                 )
             }
         }
@@ -358,22 +377,18 @@ class MediaScanner @Inject constructor(
     }
 
     /**
-     * 恢复被中断的 EXIF 提取
-     * 当 isScanCompleted = true 但 isExifExtractionCompleted = false 时由 ViewModel 调用
+     * 启动时补齐尚未完成 EXIF 提取的照片（数据驱动，不依赖布尔标记）。
+     *
+     * 旧逻辑仅在 !isExifExtractionCompleted 时调用，而该标记在异常/取消时会被 finally
+     * 误置为 true，导致恢复永不触发。现在直接以数据库 exifAttempted = 0 的记录为准：
+     * 无论标记如何，中断遗留的 EXIF 缺失都会在下次启动时被补齐；无缺项时快速返回。
      */
     fun recoverExifExtraction() {
         if (_isExtractingExif.value) {
             Log.i(TAG, "EXIF extraction already in progress, skipping recovery")
             return
         }
-        exifJob?.cancel()
-        exifJob = CoroutineScope(Dispatchers.IO).launch {
-            try {
-                extractExifForAllPhotos()
-            } catch (e: Exception) {
-                Log.e(TAG, "EXIF recovery failed", e)
-            }
-        }
+        extractExifForAllPhotos()
     }
 
     /**
@@ -440,14 +455,16 @@ class MediaScanner @Inject constructor(
                         exposureCompensation = exif?.exposureCompensation,
                         meteringMode = exif?.meteringMode,
                         photoStyle = exif?.photoStyle,
+                        exifAttempted = exif?.exifAttempted ?: false,
                         isHdr = HdrDetector.detectJpegGainmap(context, item.uri)
                     )
                 }
                 photoDao.insertAll(entities)
 
-                CoroutineScope(Dispatchers.IO).launch {
-                    extractExifForPhotos(changedMedia.map { it.id })
-                }
+                // 关键：必须等 EXIF 落库后才推进 lastScanTime（见下方 H2/M1 修复）。
+                // 若 fire-and-forget，进程在提取完成前被杀，时间戳已越过、标记仍为 true，
+                // 这批媒体将永远不会被任何路径重新提取 → EXIF 永久缺失。
+                extractExifForPhotos(changedMedia.map { it.id })
 
                 generateThumbnailsForPhotos(changedMedia.map { it.id })
             }
@@ -547,6 +564,7 @@ class MediaScanner @Inject constructor(
                     exposureCompensation = exif?.exposureCompensation,
                     meteringMode = exif?.meteringMode,
                     photoStyle = exif?.photoStyle,
+                    exifAttempted = exif?.exifAttempted ?: false,
                     // HDR 由随后的 extractExifForPhotos 补写
                     isHdr = exif?.isHdr ?: false
                 )
@@ -559,9 +577,9 @@ class MediaScanner @Inject constructor(
         if (withPostProcess) {
             val ids = items.map { it.id }
             generateThumbnailsForPhotos(ids)
-            CoroutineScope(Dispatchers.IO).launch {
-                extractExifForPhotos(ids)
-            }
+            // 同步等待 EXIF 落库：进程若在提取完成前被杀，新记录 exifAttempted 仍为 0，
+            // 下次启动的数据驱动补提会重新覆盖它，不会留下永久 NULL。
+            extractExifForPhotos(ids)
         }
     }
 
@@ -712,12 +730,19 @@ class MediaScanner @Inject constructor(
         val failedIds = mutableListOf<Long>()
 
         photoIds.forEach { id ->
-            val photo = photoDao.getPhotoById(id) ?: return@forEach
-            val uri = photo.uri.toUri()
-            val exifData = exifExtractor.extractExif(uri)
-            if (exifData != null) {
-                batchUpdates.add(ExifExtractor.applyToEntity(photo, exifData))
-            } else {
+            try {
+                val photo = photoDao.getPhotoById(id) ?: return@forEach
+                val uri = photo.uri.toUri()
+                val exifData = exifExtractor.extractExif(uri)
+                if (exifData != null) {
+                    batchUpdates.add(ExifExtractor.applyToEntity(photo, exifData))
+                } else {
+                    failedIds.add(id)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to extract EXIF for photo $id", e)
                 failedIds.add(id)
             }
         }
@@ -740,19 +765,58 @@ class MediaScanner @Inject constructor(
     private suspend fun retryExtractExif(photoIds: List<Long>) = withContext(Dispatchers.IO) {
         val batchUpdates = mutableListOf<PhotoEntity>()
         photoIds.forEach { id ->
-            val photo = photoDao.getPhotoById(id) ?: return@forEach
-            val uri = photo.uri.toUri()
-            val exifData = exifExtractor.extractExif(uri)
-            if (exifData != null) {
-                batchUpdates.add(ExifExtractor.applyToEntity(photo, exifData))
+            try {
+                val photo = photoDao.getPhotoById(id) ?: return@forEach
+                val uri = photo.uri.toUri()
+                val exifData = exifExtractor.extractExif(uri)
+                if (exifData != null) {
+                    batchUpdates.add(ExifExtractor.applyToEntity(photo, exifData))
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Retry EXIF failed for photo $id", e)
             }
         }
         if (batchUpdates.isNotEmpty()) {
             Log.i(TAG, "Retry EXIF succeeded for ${batchUpdates.size}/${photoIds.size} photos")
             updateExifColumns(batchUpdates)
-        } else {
-            Log.w(TAG, "Retry EXIF still failed for all ${photoIds.size} photos")
         }
+        // 重试后仍无 EXIF 的照片（多为截图/视频或不可读文件）标记已尝试，
+        // 避免每次启动或打开卡片反复重提；文件后续若变化，增量扫描会重置 exifAttempted 并重新提取
+        val succeededIds = batchUpdates.map { it.id }.toSet()
+        val stillFailed = photoIds.filter { it !in succeededIds }
+        if (stillFailed.isNotEmpty()) {
+            photoDao.markExifAttempted(stillFailed)
+            Log.w(TAG, "Marked ${stillFailed.size} photos as EXIF attempted (no EXIF or unreadable)")
+        }
+    }
+
+    /**
+     * 信息卡片实时兜底：提取单张照片 EXIF 并立即写回数据库，返回提取结果供 UI 展示。
+     *
+     * 兜底只是临时补救：写库成功后 exifAttempted=1，下次打开卡片或 EXIF 筛选面板
+     * 可直接从数据库读取，不再重复实时提取；确认无 EXIF 也标记已尝试，避免每次打开都重读文件。
+     */
+    suspend fun extractExifForDisplay(photoId: Long): ExifExtractor.ExifData? = withContext(Dispatchers.IO) {
+        val photo = photoDao.getPhotoById(photoId) ?: return@withContext null
+        val uri = try {
+            photo.uri.toUri()
+        } catch (e: Exception) {
+            return@withContext null
+        }
+        var exifData = exifExtractor.extractExif(uri)
+        if (exifData == null) {
+            // 单次短暂重试，覆盖相机后处理尚未完成的场景
+            delay(1500)
+            exifData = exifExtractor.extractExif(uri)
+        }
+        if (exifData != null) {
+            updateExifColumns(listOf(ExifExtractor.applyToEntity(photo, exifData)))
+        } else {
+            photoDao.markExifAttempted(listOf(photoId))
+        }
+        exifData
     }
 
     /**

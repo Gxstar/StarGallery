@@ -42,7 +42,8 @@ interface PhotoDao {
             lut2 = :lut2, lut2opacity = :lut2opacity,
             latitude = :latitude, longitude = :longitude, flash = :flash,
             exposureCompensation = :exposureCompensation, meteringMode = :meteringMode,
-            photoStyle = :photoStyle, isHdr = :isHdr, dateTaken = :dateTaken
+            photoStyle = :photoStyle, isHdr = :isHdr, dateTaken = :dateTaken,
+            exifAttempted = :exifAttempted
         WHERE id = :id"""
     )
     suspend fun updateExifFields(
@@ -71,8 +72,17 @@ interface PhotoDao {
         meteringMode: String?,
         photoStyle: String?,
         isHdr: Boolean,
-        dateTaken: Long
+        dateTaken: Long,
+        exifAttempted: Boolean
     )
+
+    /** 标记指定照片已完成一次 EXIF 提取尝试（含文件本身无 EXIF 的情况），避免反复重提 */
+    @Query("UPDATE photos SET exifAttempted = 1 WHERE id IN (:photoIds)")
+    suspend fun markExifAttempted(photoIds: List<Long>)
+
+    /** 查询尚未尝试过 EXIF 提取的可见照片 ID（数据驱动补提的依据） */
+    @Query("SELECT id FROM photos WHERE isTrashed = 0 AND exifAttempted = 0")
+    suspend fun getUnattemptedExifPhotoIds(): List<Long>
 
     /** 仅标记 HDR（旧数据修正用） */
     @Query("UPDATE photos SET isHdr = 1 WHERE id = :photoId")
@@ -205,10 +215,11 @@ interface PhotoDao {
         val exposureCompensation: Float?,
         val meteringMode: String?,
         val photoStyle: String?,
-        val isHdr: Boolean? = null
+        val isHdr: Boolean? = null,
+        val exifAttempted: Boolean = false
     )
 
-    @Query("SELECT id, cameraMake, cameraModel, lensModel, isoEquivalent, focalLength, focalLength35mmEquiv, fNumber, shutterSpeed, exifImageWidth, exifImageHeight, lut1, lut1opacity, lut2, lut2opacity, latitude, longitude, flash, exposureCompensation, meteringMode, photoStyle, isHdr FROM photos")
+    @Query("SELECT id, cameraMake, cameraModel, lensModel, isoEquivalent, focalLength, focalLength35mmEquiv, fNumber, shutterSpeed, exifImageWidth, exifImageHeight, lut1, lut1opacity, lut2, lut2opacity, latitude, longitude, flash, exposureCompensation, meteringMode, photoStyle, isHdr, exifAttempted FROM photos")
     suspend fun getExifSnapshots(): List<ExifSnapshot>
 
     // ==================== 缩略图 ====================

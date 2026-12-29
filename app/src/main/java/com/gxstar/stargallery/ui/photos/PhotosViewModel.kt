@@ -261,9 +261,9 @@ class PhotosViewModel @Inject constructor(
             if (!scanPreferences.isScanCompleted) {
                 runFullScan()
             } else {
-                if (!scanPreferences.isExifExtractionCompleted) {
-                    mediaScanner.recoverExifExtraction()
-                }
+                // 数据驱动补提：不再依赖 isExifExtractionCompleted 布尔标记（中断后可能失真），
+                // 直接以数据库 exifAttempted=0 的记录为准，无缺项时快速返回
+                mediaScanner.recoverExifExtraction()
                 // 补齐上次进程被杀中断的缩略图生成（已有缓存会跳过，无缺项时开销极小）
                 mediaScanner.ensureThumbnailsGenerated()
             }

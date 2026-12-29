@@ -36,7 +36,7 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.gxstar.stargallery.R
 import com.gxstar.stargallery.data.local.db.PhotoDao
-import com.gxstar.stargallery.data.local.exif.ExifExtractor
+import com.gxstar.stargallery.data.local.scanner.MediaScanner
 import com.gxstar.stargallery.data.model.Photo
 import com.gxstar.stargallery.databinding.LayoutPhotoInfoBottomSheetBinding
 import com.gxstar.stargallery.ui.common.FastBlur
@@ -64,7 +64,7 @@ import kotlin.math.roundToInt
 class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
 
     @Inject lateinit var photoDao: PhotoDao
-    @Inject lateinit var exifExtractor: ExifExtractor
+    @Inject lateinit var mediaScanner: MediaScanner
 
     private var _binding: LayoutPhotoInfoBottomSheetBinding? = null
     private val binding get() = _binding!!
@@ -188,11 +188,11 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
                 bindBasicInfo(p)
             }
 
-            // 3. 判断是否需要实时提取 EXIF（仅用于展示，不写数据库）
+            // 3. 判断是否需要实时兜底提取（结果会写回数据库，下次直接读取）
             val needsExif = entity == null || !hasCompleteExif(entity)
 
             if (needsExif) {
-                Log.i(TAG, "EXIF 数据不完整，启动实时提取（仅展示）: photoId=${p.id}")
+                Log.i(TAG, "EXIF 尚未提取，启动实时兜底并写回数据库: photoId=${p.id}")
                 extractExifForDisplay(p)
             }
         }
@@ -338,14 +338,14 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
     }
 
     /**
-     * 判断 EXIF 数据是否完整
-     * 只要相机品牌或型号任一存在即认为有足够信息展示
+     * 判断 EXIF 是否已提取完成，以数据库 exifAttempted 为准。
+     *
+     * 旧逻辑用 hasCameraData || hasGpsData 判定「完整」，只要残留任一字段就跳过兜底，
+     * 导致扫描中断造成的部分填充（如仅有 GPS、缺镜头/曝光）永远显示不出；
+     * 现在以「是否已完成一次提取尝试」为准，未尝试即触发兜底并写回数据库。
      */
     private fun hasCompleteExif(entity: com.gxstar.stargallery.data.local.db.PhotoEntity): Boolean {
-        val hasCameraData = !entity.cameraMake.isNullOrBlank() || !entity.cameraModel.isNullOrBlank()
-        val hasGpsData = entity.latitude != null || entity.longitude != null
-        // 只要有相机信息或 GPS 信息即认为足够
-        return hasCameraData || hasGpsData
+        return entity.exifAttempted
     }
 
     /**
@@ -418,21 +418,24 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
     }
 
     /**
-     * 实时提取 EXIF（仅用于展示，不写数据库）
-     * 在后台扫描进程之外独立运行，不影响扫描
+     * 实时兜底提取 EXIF，由 MediaScanner 提取并写回数据库后再渲染 UI。
+     * 兜底只是临时补救：一旦落库，下次打开卡片/EXIF 筛选面板可直接读取，不再实时提取。
      */
     private fun extractExifForDisplay(photo: Photo) {
         viewLifecycleOwner.lifecycleScope.launch {
             try {
                 val exifData = withContext(Dispatchers.IO) {
-                    // photo.uri 已经是 Uri 类型，无需再次 parse
-                    exifExtractor.extractExif(photo.uri)
+                    mediaScanner.extractExifForDisplay(photo.id)
                 }
 
                 if (exifData != null) {
-                    // 仅更新 UI，不写数据库
+                    Log.i(TAG, "实时 EXIF 兜底成功并已写回数据库: photoId=${photo.id}")
                     bindExifDataToUi(exifData, photo)
+                } else {
+                    Log.w(TAG, "实时 EXIF 兜底无结果（文件无 EXIF 或读取失败）: photoId=${photo.id}")
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e(TAG, "实时 EXIF 提取失败: photoId=${photo.id}", e)
             }
