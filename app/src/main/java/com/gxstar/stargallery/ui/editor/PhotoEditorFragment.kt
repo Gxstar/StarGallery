@@ -1,5 +1,7 @@
 package com.gxstar.stargallery.ui.editor
 
+import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.res.Configuration
 import android.graphics.Bitmap
@@ -9,6 +11,7 @@ import android.os.Bundle
 import android.provider.OpenableColumns
 import android.view.Gravity
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
@@ -88,6 +91,12 @@ class PhotoEditorFragment : Fragment() {
     private var gestureInsetLeft = 0
     private var gestureInsetRight = 0
 
+    /** 竖屏面板折叠档位：默认半开（3 行滑块），把画布还给预览；横屏始终全高 */
+    private enum class PanelDetent { COLLAPSED, HALF, FULL }
+    private var panelDetent = PanelDetent.HALF
+    private var panelHeightAnimator: ValueAnimator? = null
+    private var panelFadeAnimator: ValueAnimator? = null
+
     private val importLutLauncher =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             uri?.let { viewModel.importLut(it, queryDisplayName(it)) }
@@ -115,6 +124,7 @@ class PhotoEditorFragment : Fragment() {
         setupRatioChips()
         setupLutAdapter()
         setupViews()
+        setupPanelGrabber()
         setupObservers()
         applyOrientationLayout()
         updatePanelHeights()
@@ -451,6 +461,7 @@ class PhotoEditorFragment : Fragment() {
     }
 
     private fun onToolChanged(tool: EditorTool) {
+        val changed = currentTool != tool
         currentTool = tool
         binding.tabAdjust.isSelected = tool == EditorTool.ADJUST
         binding.tabLut.isSelected = tool == EditorTool.LUT
@@ -458,6 +469,26 @@ class PhotoEditorFragment : Fragment() {
         binding.lutPanel.visibility = if (tool == EditorTool.LUT) View.VISIBLE else View.GONE
         binding.tvPanelTitle.setText(if (tool == EditorTool.LUT) R.string.editor_tool_lut else R.string.editor_tool_adjust)
         if (tool == EditorTool.LUT) refreshLutTiles(viewModel.lutEntries.value)
+        // 收起态下点工具页签，自动展开到半开让用户看到内容
+        if (panelDetent == PanelDetent.COLLAPSED) {
+            panelDetent = PanelDetent.HALF
+        }
+        // 高度一次到位：LUT 是 RecyclerView，若在 0 高度下首布局会不填 item，
+        // 必须等滑动才触发重排（空列表 bug）。改用淡入做工具切换过渡，绝不压缩 RV 高度。
+        applyPanelDetent(animate = false)
+        if (changed && !isCropMode) {
+            // 先复位两块内容，避免上一次淡入被取消时 alpha 卡在中间值
+            binding.lutPanel.alpha = 1f
+            binding.adjustPanel.alpha = 1f
+            panelFadeAnimator?.cancel()
+            val content = if (tool == EditorTool.LUT) binding.lutPanel else binding.adjustPanel
+            content.alpha = 0f
+            panelFadeAnimator = ObjectAnimator.ofFloat(content, View.ALPHA, 0f, 1f).apply {
+                duration = 200L
+                interpolator = android.view.animation.DecelerateInterpolator()
+                start()
+            }
+        }
     }
 
     private fun onCategoryChanged(category: AdjustCategory) {
@@ -510,6 +541,8 @@ class PhotoEditorFragment : Fragment() {
         }
         updateDoneEnabled()
         applyPreviewEffect()
+        // 与折叠档位对齐（裁剪态由上面显式设置的可见性不受影响）
+        applyPanelDetent(animate = false)
     }
 
     private fun onCropDraftChanged(draft: com.gxstar.stargallery.ui.editor.model.EditGeometry?) {
@@ -794,26 +827,224 @@ class PhotoEditorFragment : Fragment() {
         }
     }
 
-    private fun updatePanelHeights() {
-        if (_binding == null) return
-        val dm = resources.displayMetrics
-        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+    private fun sliderContentHeightPx(): Int {
         // 面板高度随当前分类内容收缩：明度 6 行 / 色彩 4 行
         val rows = if (currentCategory == AdjustCategory.TONE) TONE_ROW_COUNT else COLOR_ROW_COUNT
-        val content = dp(SLIDER_ROW_HEIGHT_DP) * rows + dp(6)
-        val cap = if (landscape) {
-            // 横屏右侧面板占满整屏高度，扣掉页签/标题/分段/系统栏后的剩余给滑杆列表
-            max(dp(112), dm.heightPixels - dp(192))
+        return dp(SLIDER_ROW_HEIGHT_DP) * rows + dp(6)
+    }
+
+    private fun landscapeSliderCapPx(): Int {
+        val dm = resources.displayMetrics
+        // 横屏右侧面板占满整屏高度，扣掉页签/标题/分段/系统栏后的剩余给滑杆列表
+        return max(dp(112), dm.heightPixels - dp(192))
+    }
+
+    /** 竖屏三档滑块区高度上限：收起 0 / 半开约 3 行 / 全开至 40% 屏高 */
+    private fun halfSliderHeightPx(): Int {
+        val h = resources.displayMetrics.heightPixels
+        return max(dp(72), min(dp(SLIDER_ROW_HEIGHT_DP) * 3 + dp(6), (h * 0.18f).toInt()))
+    }
+
+    private fun fullSliderHeightPx(): Int =
+        min(sliderContentHeightPx(), (resources.displayMetrics.heightPixels * 0.40f).toInt())
+
+    private fun lutFullHeightPx(): Int =
+        if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) dp(88) else dp(104)
+
+    /** 滑块列表在给定档位下的高度 */
+    private fun sliderTargetHeightPx(): Int {
+        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        return when {
+            landscape -> min(sliderContentHeightPx(), landscapeSliderCapPx())
+            panelDetent == PanelDetent.COLLAPSED -> 0
+            panelDetent == PanelDetent.HALF -> min(sliderContentHeightPx(), halfSliderHeightPx())
+            else -> fullSliderHeightPx()
+        }
+    }
+
+    /** 测量 normalPanel 在 WRAP_CONTENT 下的自然高度（不改最终状态） */
+    private fun measureNormalPanelNaturalHeight(): Int {
+        val p = binding.normalPanel
+        val prevVis = p.visibility
+        val prevH = p.layoutParams.height
+        p.visibility = View.VISIBLE
+        p.layoutParams = p.layoutParams.apply { height = ViewGroup.LayoutParams.WRAP_CONTENT }
+        val w = binding.bottomPanel.width.coerceAtLeast(1)
+        p.measure(
+            View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        )
+        val measured = p.measuredHeight
+        p.layoutParams = p.layoutParams.apply { height = prevH }
+        p.visibility = prevVis
+        return measured
+    }
+
+    private fun setViewHeightNow(v: View, px: Int) {
+        v.layoutParams = v.layoutParams.apply { height = px }
+        v.requestLayout()
+    }
+
+    /** 通用高度动画：from→to，结束后收敛到自适应/隐藏状态 */
+    private fun animatePanelHeight(from: Int, to: Int, contentVisible: Boolean) {
+        panelHeightAnimator?.cancel()
+        if (!contentVisible && !isCropMode) binding.normalPanel.visibility = View.GONE
+        if (from == to) return
+        panelHeightAnimator = ValueAnimator.ofInt(from, to).apply {
+            duration = 220L
+            interpolator = android.view.animation.DecelerateInterpolator()
+            addUpdateListener { a ->
+                if (_binding != null) setViewHeightNow(animTargetView, a.animatedValue as Int)
+            }
+            addListener(object : android.animation.Animator.AnimatorListener {
+                override fun onAnimationStart(animation: android.animation.Animator) {}
+                override fun onAnimationCancel(animation: android.animation.Animator) {}
+                override fun onAnimationRepeat(animation: android.animation.Animator) {}
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    // 收敛到 WRAP_CONTENT / GONE，避免固定高度裁掉后续动态出现的行（如 LUT 强度行）
+                    if (_binding != null) applyPanelDetent(animate = false)
+                }
+            })
+            start()
+        }
+    }
+
+    /** 当前高度动画作用对象：LUT 折叠裁剪 normalPanel，调整折叠改 slidersScroll。
+     *  必须 lateinit，不能在字段初始化时访问 binding（Fragment 构造阶段 _binding 仍为 null） */
+    private lateinit var animTargetView: View
+
+    /** 按当前档位应用面板高度；animate=true 平滑过渡 */
+    private fun applyPanelDetent(animate: Boolean) {
+        if (_binding == null) return
+        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val contentVisible = landscape || panelDetent != PanelDetent.COLLAPSED
+        // 裁剪态的 normalPanel 可见性由 onCropModeChanged 接管，这里不碰
+        if (!isCropMode && contentVisible) binding.normalPanel.visibility = View.VISIBLE
+
+        if (currentTool == EditorTool.LUT) {
+            // LUT 是 RecyclerView：高度必须恒定，绝不能从 0 展开或压到 0，
+            // 否则 0 高度首布局不 fill item、拉高后不重排（卡片消失）。
+            // 折叠改为裁剪 normalPanel 高度，RV 自身始终完整高度。
+            setViewHeightNow(binding.lutRecycler, lutFullHeightPx())
+            setViewHeightNow(binding.slidersScroll, sliderTargetHeightPx())
+            val natural = measureNormalPanelNaturalHeight()
+            val target = if (contentVisible) natural else 0
+            animTargetView = binding.normalPanel
+            val start = if (binding.normalPanel.layoutParams.height == ViewGroup.LayoutParams.WRAP_CONTENT) {
+                natural
+            } else {
+                binding.normalPanel.layoutParams.height
+            }
+            if (!animate || start == target) {
+                panelHeightAnimator?.cancel()
+                setViewHeightNow(binding.normalPanel, if (contentVisible) ViewGroup.LayoutParams.WRAP_CONTENT else 0)
+                if (!isCropMode && !contentVisible) binding.normalPanel.visibility = View.GONE
+            } else {
+                animatePanelHeight(start, target, contentVisible)
+            }
         } else {
-            (dm.heightPixels * 0.40f).toInt()
+            // 调整面板：折叠滑块列表（ScrollView），normalPanel 恢复自适应高度
+            panelHeightAnimator?.cancel()
+            setViewHeightNow(binding.lutRecycler, lutFullHeightPx())
+            setViewHeightNow(binding.normalPanel, ViewGroup.LayoutParams.WRAP_CONTENT)
+            animTargetView = binding.slidersScroll
+            val target = sliderTargetHeightPx()
+            val start = binding.slidersScroll.layoutParams.height
+            if (!animate || start == target) {
+                setViewHeightNow(binding.slidersScroll, target)
+                if (!isCropMode && !contentVisible) binding.normalPanel.visibility = View.GONE
+            } else {
+                animatePanelHeight(start, target, contentVisible)
+            }
         }
-        binding.slidersScroll.layoutParams = binding.slidersScroll.layoutParams.apply {
-            height = min(content, cap)
+    }
+
+    private fun updatePanelHeights() = applyPanelDetent(animate = false)
+
+    /** 竖屏拖拽/轻点 grabber 切换面板档位；横屏与裁剪态不参与 */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun setupPanelGrabber() {
+        var downY = 0f
+        var startHeight = 0
+        var dragMax = 0
+        var lutNatural = 0
+        var dragging = false
+        var moved = false
+        binding.panelGrabber.setOnTouchListener { v, event ->
+            val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+            if (landscape || isCropMode) return@setOnTouchListener false
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    // 必须用屏幕绝对坐标 rawY：面板移动会带着 grabber 一起跑，
+                    // 若用相对 view 的 event.y，位移会被自身移动反向抵消，导致拖不动/过冲
+                    downY = event.rawY
+                    val isLut = currentTool == EditorTool.LUT
+                    if (isLut) {
+                        lutNatural = measureNormalPanelNaturalHeight()
+                        dragMax = lutNatural
+                        startHeight = if (panelDetent == PanelDetent.COLLAPSED) 0 else lutNatural
+                    } else {
+                        dragMax = min(sliderContentHeightPx(), (resources.displayMetrics.heightPixels * 0.40f).toInt())
+                        startHeight = binding.slidersScroll.layoutParams.height
+                    }
+                    dragging = true
+                    moved = false
+                    panelHeightAnimator?.cancel()
+                    v.parent.requestDisallowInterceptTouchEvent(true)
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (!dragging) return@setOnTouchListener false
+                    val dy = downY - event.rawY // 上滑为正 → 展开
+                    if (abs(dy) > dp(6)) moved = true
+                    val newH = (startHeight + dy).toInt().coerceIn(0, dragMax)
+                    if (binding.normalPanel.visibility != View.VISIBLE) {
+                        binding.normalPanel.visibility = View.VISIBLE
+                    }
+                    setViewHeightNow(if (currentTool == EditorTool.LUT) binding.normalPanel else binding.slidersScroll, newH)
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (!dragging) return@setOnTouchListener false
+                    dragging = false
+                    val draggedView = if (currentTool == EditorTool.LUT) binding.normalPanel else binding.slidersScroll
+                    if (!moved && event.actionMasked == MotionEvent.ACTION_UP) {
+                        if (currentTool == EditorTool.LUT) {
+                            // LUT 单行卡片：展开 ↔ 收起两态
+                            panelDetent = if (panelDetent == PanelDetent.COLLAPSED) {
+                                PanelDetent.HALF
+                            } else {
+                                PanelDetent.COLLAPSED
+                            }
+                        } else {
+                            // 调整面板三档循环：半开 → 全开 → 收起 → 半开
+                            panelDetent = when (panelDetent) {
+                                PanelDetent.HALF -> PanelDetent.FULL
+                                PanelDetent.FULL -> PanelDetent.COLLAPSED
+                                PanelDetent.COLLAPSED -> PanelDetent.HALF
+                            }
+                        }
+                    } else {
+                        val h = draggedView.layoutParams.height
+                        if (currentTool == EditorTool.LUT) {
+                            panelDetent = if (h < lutNatural * 0.45f) PanelDetent.COLLAPSED else PanelDetent.HALF
+                        } else {
+                            val halfH = min(sliderContentHeightPx(), halfSliderHeightPx())
+                            val fullH = min(sliderContentHeightPx(), (resources.displayMetrics.heightPixels * 0.40f).toInt())
+                            panelDetent = when {
+                                h < halfH * 0.45f -> PanelDetent.COLLAPSED
+                                h < (halfH + fullH) / 2f -> PanelDetent.HALF
+                                else -> PanelDetent.FULL
+                            }
+                        }
+                    }
+                    applyPanelDetent(animate = true)
+                    v.performClick()
+                    true
+                }
+                else -> false
+            }
         }
-        binding.lutRecycler.layoutParams = binding.lutRecycler.layoutParams.apply {
-            height = if (landscape) dp(88) else dp(104)
-        }
-        binding.slidersScroll.requestLayout()
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -823,6 +1054,11 @@ class PhotoEditorFragment : Fragment() {
         updatePanelHeights()
         applySystemBarStyle()
         binding.editorRoot.requestApplyInsets()
+        // 旋转到竖屏时回到半开默认档，避免保留横屏态的异常高度
+        if (resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE) {
+            panelDetent = PanelDetent.HALF
+            applyPanelDetent(animate = false)
+        }
         binding.canvasContainer.post {
             if (_binding != null && isCropMode) updateCropOverlayGeometry()
         }
@@ -848,6 +1084,10 @@ class PhotoEditorFragment : Fragment() {
 
     override fun onDestroyView() {
         thumbsJob?.cancel()
+        panelHeightAnimator?.cancel()
+        panelHeightAnimator = null
+        panelFadeAnimator?.cancel()
+        panelFadeAnimator = null
         currentCropBitmap = null
         // 释放对旧视图/位图的引用：sliderRows/ratioChips 持有 View，lutThumbs/lutAdapter 持有 LUT 缩略图
         sliderRows.clear()

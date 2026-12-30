@@ -189,13 +189,22 @@
             android:background="@drawable/bg_editor_panel"
             android:orientation="vertical">
 
-            <View
+            <!-- 全宽拖拽手柄：视觉横条仍是 36x4dp，负下边距抵消扩张，panel 占高不变 -->
+            <FrameLayout
                 android:id="@+id/panelGrabber"
-                android:layout_width="36dp"
-                android:layout_height="4dp"
-                android:layout_gravity="center_horizontal"
-                android:layout_marginTop="8dp"
-                android:background="@drawable/bg_editor_grabber" />
+                android:layout_width="match_parent"
+                android:layout_height="20dp"
+                android:layout_marginBottom="-8dp"
+                android:clickable="true"
+                android:focusable="true">
+
+                <View
+                    android:layout_width="36dp"
+                    android:layout_height="4dp"
+                    android:layout_gravity="center_horizontal|top"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/bg_editor_grabber" />
+            </FrameLayout>
 
             <!-- 常规模式：工具页签 + 面板头 + 调整/LUT -->
             <LinearLayout
