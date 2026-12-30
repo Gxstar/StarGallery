@@ -15,6 +15,7 @@ import com.gxstar.stargallery.StarGalleryApp
 import com.gxstar.stargallery.databinding.FragmentSettingsBinding
 import com.gxstar.stargallery.ui.common.constrainContentMaxWidth
 import com.gxstar.stargallery.util.ExcludedAlbumManager
+import com.gxstar.stargallery.util.FocalDisplayManager
 import com.gxstar.stargallery.util.HdrDisplayManager
 import com.gxstar.stargallery.util.LocaleManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -37,6 +38,9 @@ class SettingsFragment : Fragment() {
     lateinit var hdrDisplayManager: HdrDisplayManager
 
     @Inject
+    lateinit var focalDisplayManager: FocalDisplayManager
+
+    @Inject
     lateinit var sharedPreferences: SharedPreferences
 
     override fun onCreateView(
@@ -57,6 +61,7 @@ class SettingsFragment : Fragment() {
 
         updateThemeSummary()
         updateLanguageSummary()
+        updateFocalDisplaySummary()
         updateExcludedSummary()
         binding.tvAboutVersion.text = getString(R.string.version, BuildConfig.VERSION_NAME)
         setupHdrSwitch()
@@ -64,6 +69,7 @@ class SettingsFragment : Fragment() {
 
         binding.itemTheme.setOnClickListener { showThemeDialog() }
         binding.itemLanguage.setOnClickListener { showLanguageDialog() }
+        binding.itemFocalDisplay.setOnClickListener { showFocalDisplayDialog() }
         binding.itemExcludedAlbums.setOnClickListener {
             findNavController().navigate(R.id.action_settingsFragment_to_excludedAlbumsFragment)
         }
@@ -147,6 +153,31 @@ class SettingsFragment : Fragment() {
                 if (newLang != currentLang) {
                     localeManager.setLanguage(newLang)
                 }
+                dialog.dismiss()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun updateFocalDisplaySummary() {
+        binding.tvFocalDisplaySummary.text = if (focalDisplayManager.isShowEquivalentFocal) {
+            getString(R.string.settings_focal_equivalent)
+        } else {
+            getString(R.string.settings_focal_physical)
+        }
+    }
+
+    private fun showFocalDisplayDialog() {
+        val options = arrayOf(
+            getString(R.string.settings_focal_equivalent),
+            getString(R.string.settings_focal_physical)
+        )
+        val checkedIndex = if (focalDisplayManager.isShowEquivalentFocal) 0 else 1
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.settings_focal_display)
+            .setSingleChoiceItems(options, checkedIndex) { dialog, which ->
+                focalDisplayManager.setShowEquivalentFocal(which == 0)
+                updateFocalDisplaySummary()
                 dialog.dismiss()
             }
             .setNegativeButton(R.string.cancel, null)

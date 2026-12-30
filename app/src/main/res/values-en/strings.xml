@@ -224,6 +224,11 @@
 <string name="settings_hdr_display">Super Dynamic Display</string>
     <string name="settings_hdr_display_summary">Render HDR photos with high dynamic range when enabled</string>
 
+    <!-- Focal length display preference -->
+    <string name="settings_focal_display">Focal length</string>
+    <string name="settings_focal_equivalent">35mm equivalent</string>
+    <string name="settings_focal_physical">Physical focal length</string>
+
     <!-- Overflow menu groups and current values -->
     <string name="menu_group_browse">Browse</string>
     <string name="menu_group_library">Library</string>

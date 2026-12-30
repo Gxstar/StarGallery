@@ -68,8 +68,10 @@
     <!-- 图片信息玻璃面板：内嵌分组的浅色凹槽（在玻璃上用极低透明度黑，避免又变回白卡） -->
     <color name="info_divider">#1C000000</color>
     <color name="info_label">#99000000</color>
-<color name="info_text_secondary">#FF47474E</color>
+    <color name="info_text_secondary">#FF47474E</color>
     <color name="info_text_tertiary">#FF77777F</color>
+    <!-- 闪光灯徽章（圆环 + 闪电）：暖琥珀黄，浅色玻璃上清晰可读 -->
+    <color name="flash_badge">#FFB300</color>
     <color name="info_style_chip_bg">#12000000</color>
     <color name="info_style_chip_text">#FF4A4A52</color>
     <!-- 毛玻璃信息卡：底层画面高斯模糊 → 30% 压暗 → 76% 白染色。不再靠不透明衬底保清晰 -->

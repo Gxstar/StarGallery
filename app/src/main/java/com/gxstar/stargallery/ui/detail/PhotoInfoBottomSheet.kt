@@ -3,6 +3,7 @@ package com.gxstar.stargallery.ui.detail
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
+import android.app.Dialog
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.content.res.Configuration
@@ -22,6 +23,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
 import android.view.ViewTreeObserver
+import android.view.animation.AccelerateInterpolator
 import android.view.animation.DecelerateInterpolator
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
@@ -33,6 +35,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import com.google.android.material.bottomsheet.BottomSheetBehavior
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.gxstar.stargallery.R
 import com.gxstar.stargallery.data.local.db.PhotoDao
@@ -43,8 +46,8 @@ import com.gxstar.stargallery.ui.common.FastBlur
 import com.gxstar.stargallery.ui.common.FrostedBackdropDrawable
 import com.gxstar.stargallery.ui.common.constrainBottomSheetWidth
 import com.gxstar.stargallery.ui.util.CoordinateUtils
-import com.gxstar.stargallery.ui.util.DateUtils
 import com.gxstar.stargallery.ui.util.ShutterSpeedFormatter
+import com.gxstar.stargallery.util.FocalDisplayManager
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -65,6 +68,7 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
 
     @Inject lateinit var photoDao: PhotoDao
     @Inject lateinit var mediaScanner: MediaScanner
+    @Inject lateinit var focalDisplayManager: FocalDisplayManager
 
     private var _binding: LayoutPhotoInfoBottomSheetBinding? = null
     private val binding get() = _binding!!
@@ -82,6 +86,7 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
     private var lastAppliedDim = -1f
     private var settleAnimator: ValueAnimator? = null
     private var pendingDismiss = false
+    private var exitAnimating = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -115,6 +120,80 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
     /** 松手判定为取消：平滑滑回屏幕下方并关闭卡片 */
     fun settleDismiss() {
         animateDragTo(0f, dismissAtEnd = true)
+    }
+
+    override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
+        // 拦截对话框关闭：让卡片先「向下滑出 + 淡出 + 背景压暗退场」，动画结束后再真正关闭窗口
+        return object : BottomSheetDialog(requireContext(), theme) {
+            override fun cancel() {
+                if (playExitThen { performCancel() }) return
+                performCancel()
+            }
+
+            override fun dismiss() {
+                if (playExitThen { performDismiss() }) return
+                performDismiss()
+            }
+
+            fun performCancel() {
+                super.cancel()
+            }
+
+            fun performDismiss() {
+                super.dismiss()
+            }
+        }
+    }
+
+    override fun dismiss() {
+        if (playExitThen { performDismiss() }) return
+        performDismiss()
+    }
+
+    override fun dismissAllowingStateLoss() {
+        if (playExitThen { performDismissAllowingStateLoss() }) return
+        performDismissAllowingStateLoss()
+    }
+
+    private fun performDismiss() {
+        super.dismiss()
+    }
+
+    private fun performDismissAllowingStateLoss() {
+        super.dismissAllowingStateLoss()
+    }
+
+    /**
+     * 播放退出动画（卡片向下滑出 + 淡出 + 背景压暗淡出），结束后执行 [action] 真正关闭。
+     * 返回 true 表示已接管本次关闭；false 表示应立即关闭（无视图、已滑出到底、或正在退出中）。
+     */
+    private fun playExitThen(action: () -> Unit): Boolean {
+        if (exitAnimating) return true
+        val panel = _binding?.infoPanel ?: return false
+        if (!isAdded || panel.height <= 0) return false
+        // 拖拽收起动画已把卡片滑到底（dragProgress=0），无需再播一遍
+        if (dragProgress <= 0f) return false
+        exitAnimating = true
+        settleAnimator?.cancel()
+        panel.animate().cancel()
+        val start = dragProgress.coerceIn(0f, 1f)
+        settleAnimator = ValueAnimator.ofFloat(start, 0f).apply {
+            duration = 200L
+            interpolator = AccelerateInterpolator()
+            addUpdateListener { applyDragVisual(it.animatedValue as Float) }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationCancel(animation: Animator) {
+                    exitAnimating = false
+                }
+
+                override fun onAnimationEnd(animation: Animator) {
+                    exitAnimating = false
+                    action()
+                }
+            })
+            start()
+        }
+        return true
     }
 
     private fun animateDragTo(target: Float, dismissAtEnd: Boolean) {
@@ -355,7 +434,7 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
     private fun bindBasicInfo(photo: Photo) {
         // 文件名（从 URI 提取）
         val fileName = photo.uri.lastPathSegment?.substringAfterLast("/") ?: ""
-        binding.tvTitle.text = fileName
+        binding.tvFileName.text = fileName
 
         // 格式徽章
         setupFormatBadge(PhotoInfoFormatter.resolveFormatName(photo.mimeType))
@@ -363,10 +442,9 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
         // HDR 徽章
         setupHdrBadge(photo.isHdr)
 
-        // 日期
-        val dateMs = if (photo.dateTaken > 0) photo.dateTaken else System.currentTimeMillis()
-        val sizeStr = PhotoInfoFormatter.formatFileSize(photo.size)
-        binding.tvDate.text = "${DateUtils.formatDate(dateMs)}  ${DateUtils.formatTime(dateMs)}  •  $sizeStr"
+        // 文件大小（拍摄时间详情页顶部已有，卡片内不再重复）
+        binding.tvFileSize.text = PhotoInfoFormatter.formatFileSize(photo.size)
+        binding.ivFlash.visibility = View.GONE
 
         // 分辨率
         if (photo.width > 0 && photo.height > 0) {
@@ -384,37 +462,47 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
     }
 
     /**
-     * 按左右双栏实际有值的块，决定设备栏 / 竖发丝线 / 曝光矩阵的显隐：
-     * 无相机 EXIF 时不会露出空白的相机行，只剩分辨率时左栏只显示分辨率。
+     * 对齐 iOS 分组卡片结构：按各节实际有值的内容决定行与细分隔线的显隐，
+     * 避免出现孤立的空行或悬空的分隔线。
      */
     private fun syncSplitVisibility() {
         val hasCamera = binding.tvCameraValue.isVisible
+        val hasBadge = binding.badgeFormat.isVisible || binding.badgeHdr.isVisible
+        val hasDevice = hasCamera || hasBadge
+        binding.deviceRow.visibility = if (hasDevice) View.VISIBLE else View.GONE
+
         val hasLens = binding.tvLensValue.isVisible
         val hasResolution = binding.tvResolutionValue.isVisible
-        // 位置行已改为 split 下方的全宽行，不再计入左栏内容
-        val hasLeft = hasCamera || hasLens || hasResolution
-        binding.devNameRow.visibility = if (hasCamera) View.VISIBLE else View.GONE
-        binding.devColumn.visibility = if (hasLeft) View.VISIBLE else View.GONE
+        val hasSpec = hasLens || hasResolution
+        binding.devColumn.visibility = if (hasSpec) View.VISIBLE else View.GONE
 
         val hasExposure = binding.cardExposure.isVisible
-        binding.vline.visibility = if (hasLeft && hasExposure) View.VISIBLE else View.GONE
+        val hasBody = hasDevice || hasSpec || hasExposure
 
-        // 没有曝光矩阵时左栏独占整行；有曝光矩阵时固定 132dp（位置行已移出左栏，不再需要更宽），
-        // 把余量留给右栏，保证「中央重点」这类四字测光值不被截断
-        val density = resources.displayMetrics.density
-        val devLp = binding.devColumn.layoutParams
-        val desiredWidth =
-            if (hasExposure) (132 * density).roundToInt()
-            else ViewGroup.LayoutParams.MATCH_PARENT
-        if (devLp.width != desiredWidth) {
-            devLp.width = desiredWidth
-            binding.devColumn.layoutParams = devLp
-        }
+        // 每条分隔线仅在其下方仍有内容时出现
+        binding.dividerIdentity.visibility = if (hasBody) View.VISIBLE else View.GONE
+        binding.dividerDevice.visibility =
+            if (hasDevice && (hasSpec || hasExposure)) View.VISIBLE else View.GONE
+        binding.dividerLens.visibility =
+            if (hasSpec && hasExposure) View.VISIBLE else View.GONE
+        // 曝光五格与位置行之间：仅当两者都有内容时出现
+        binding.dividerExposureLocation.visibility =
+            if (hasExposure && binding.cardLocation.isVisible) View.VISIBLE else View.GONE
 
         // 底栏只剩风格/LUT 胶囊，没有就整段隐藏分隔线与留白
         val hasFooter = binding.cardPhotoStyle.isVisible
         binding.footDivider.visibility = if (hasFooter) View.VISIBLE else View.GONE
         binding.footerSection.visibility = if (hasFooter) View.VISIBLE else View.GONE
+
+        // 无位置行时 footDivider 直接位于曝光条下方：去掉其 5dp 上边距，让竖线抵拢横线
+        val footLp = binding.footDivider.layoutParams as ViewGroup.MarginLayoutParams
+        val desiredTopMargin =
+            if (hasExposure && !binding.cardLocation.isVisible) 0
+            else (5 * resources.displayMetrics.density).roundToInt()
+        if (footLp.topMargin != desiredTopMargin) {
+            footLp.topMargin = desiredTopMargin
+            binding.footDivider.layoutParams = footLp
+        }
     }
 
     /**
@@ -530,11 +618,27 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
             binding.tvLensValue.visibility = View.GONE
         }
 
-        // 分辨率（EXIF 尺寸优先，回退到媒体库尺寸）
+        // 闪光灯：统一矢量图标（放在文件名后），取代旧 emoji 文本
+        if (fields.flash == true) {
+            binding.ivFlash.visibility = View.VISIBLE
+        } else if (clearEmpty) {
+            binding.ivFlash.visibility = View.GONE
+        }
+
+        // 测光模式并入规格行末尾（无通用符号，不单独占行）
+        val meteringText = fields.meteringMode?.trim()?.takeIf { it.isNotBlank() }
+            ?.let { PhotoInfoFormatter.resolveMeteringMode(it, isChineseLocale()) }
+
+        // 分辨率（EXIF 尺寸优先，回退到媒体库尺寸）+ 末尾测光模式
         val dispWidth = fields.exifWidth?.takeIf { it > 0 } ?: fallbackWidth
         val dispHeight = fields.exifHeight?.takeIf { it > 0 } ?: fallbackHeight
         if (dispWidth > 0 && dispHeight > 0) {
-            binding.tvResolutionValue.text = PhotoInfoFormatter.formatResolution(dispWidth, dispHeight)
+            val resolutionText = PhotoInfoFormatter.formatResolution(dispWidth, dispHeight)
+            binding.tvResolutionValue.text = if (meteringText != null) {
+                "$resolutionText  •  $meteringText"
+            } else {
+                resolutionText
+            }
             binding.tvResolutionValue.visibility = View.VISIBLE
         } else if (clearEmpty) {
             binding.tvResolutionValue.visibility = View.GONE
@@ -547,7 +651,6 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
         val focalLength = fields.focalLength
         val equivFocal = fields.equivFocal
         val exposureComp = fields.exposureComp
-        val meteringMode = fields.meteringMode
 
         if (iso != null && iso > 0) {
             binding.tvIsoValue.text = iso.toString()
@@ -568,31 +671,16 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
             binding.tvShutterValue.text = null
         }
 
-        // 焦距：默认显示等效焦距，点击切换物理/等效
-        var showPhysicalFocal = false
+        // 焦距：由设置项决定显示等效/物理焦距，卡片内不再点击切换
         if (focalLength != null && focalLength > 0f) {
-            val hasEquiv = equivFocal != null && equivFocal > 0 && focalLength.toInt() != equivFocal
-            fun updateFocalDisplay() {
-                if (showPhysicalFocal) {
-                    binding.tvFocalLabel.text = "物理焦距"
-                    binding.tvFocalValue.text = "${focalLength.toInt()} mm"
-                } else if (hasEquiv) {
-                    binding.tvFocalLabel.text = "等效焦距"
-                    binding.tvFocalValue.text = "${equivFocal} mm"
-                } else {
-                    binding.tvFocalLabel.text = "焦距"
-                    binding.tvFocalValue.text = "${focalLength.toInt()} mm"
-                }
-            }
-            updateFocalDisplay()
-            binding.tvFocalValue.setOnClickListener {
-                showPhysicalFocal = !showPhysicalFocal
-                updateFocalDisplay()
+            val hasEquiv = equivFocal != null && equivFocal > 0
+            binding.tvFocalValue.text = if (focalDisplayManager.isShowEquivalentFocal && hasEquiv) {
+                "${equivFocal} mm"
+            } else {
+                "${focalLength.toInt()} mm"
             }
         } else if (clearEmpty) {
-            binding.tvFocalLabel.text = "焦距"
             binding.tvFocalValue.text = null
-            binding.tvFocalValue.setOnClickListener(null)
         }
 
         if (exposureComp != null) {
@@ -601,18 +689,11 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
             binding.tvExposureCompValue.text = null
         }
 
-        if (!meteringMode.isNullOrBlank()) {
-            binding.tvMeteringModeValue.text = PhotoInfoFormatter.resolveMeteringMode(meteringMode, isChineseLocale())
-        } else if (clearEmpty) {
-            binding.tvMeteringModeValue.text = null
-        }
-
         val hasExposure = (iso != null && iso > 0) ||
                 (fNumber != null && fNumber > 0f) ||
                 (shutterSpeed != null && shutterSpeed > 0f) ||
                 (focalLength != null && focalLength > 0f) ||
-                exposureComp != null ||
-                !meteringMode.isNullOrBlank()
+                exposureComp != null
         when {
             hasExposure -> binding.cardExposure.visibility = View.VISIBLE
             clearEmpty -> binding.cardExposure.visibility = View.GONE
@@ -685,31 +766,17 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
             clearEmpty = false,
             readExactShutter = false
         )
-        // 闪光灯：实时提取到时追加到日期行（判重，避免重复追加）
-        if (exifData.flash == true) {
-            val currentText = binding.tvDate.text
-            if (!currentText.contains("⚡")) {
-                binding.tvDate.text = "$currentText  •  ⚡"
-            }
-        }
     }
 
     /**
      * 完整绑定数据库数据（含文件基本信息 + EXIF 展示字段）
      */
     private fun bindData(photo: Photo, entity: com.gxstar.stargallery.data.local.db.PhotoEntity) {
-        binding.tvTitle.text = entity.displayName ?: ""
+        binding.tvFileName.text = entity.displayName ?: ""
         setupFormatBadge(PhotoInfoFormatter.resolveFormatName(entity.mimeType))
         setupHdrBadge(entity.isHdr)
 
-        val dateMs = when {
-            entity.dateTaken > 0 -> entity.dateTaken
-            entity.dateModified > 0 -> entity.dateModified * 1000L
-            else -> System.currentTimeMillis()
-        }
-        val flashStr = if (entity.flash == true) "  •  ⚡" else ""
-        binding.tvDate.text =
-            "${DateUtils.formatDate(dateMs)}  ${DateUtils.formatTime(dateMs)}  •  ${PhotoInfoFormatter.formatFileSize(photo.size)}$flashStr"
+        binding.tvFileSize.text = PhotoInfoFormatter.formatFileSize(photo.size)
 
         bindExifFields(
             fields = ExifFields.from(entity),
@@ -974,6 +1041,7 @@ class PhotoInfoBottomSheet : BottomSheetDialogFragment() {
 
     override fun onDestroyView() {
         pendingDismiss = false
+        exitAnimating = false
         settleAnimator?.cancel()
         settleAnimator = null
         sheetPreDrawListener?.let { listener ->
