@@ -157,7 +157,7 @@ class PhotoEditorViewModel @Inject constructor(
     // ---------------------------------------------------------------------------------------------
 
     /** 裁剪框/旋转/翻转相对进入裁剪时是否有未提交改动 */
-    fun isCropDraftDirty(): Boolean = _cropMode.value && _cropDraft.value != cropEnterState
+    fun isCropDraftDirty(): Boolean = _cropMode.value && _cropDraft.value != cropEnterState?.geometry
 
     fun selectTool(tool: EditorTool) {
         // 裁剪态无改动：直接退出裁剪并切到目标工具（等价于丢弃一份空草稿，不产生撤销记录）。
