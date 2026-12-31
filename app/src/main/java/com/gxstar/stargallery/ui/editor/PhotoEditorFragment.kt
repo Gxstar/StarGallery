@@ -300,8 +300,8 @@ class PhotoEditorFragment : Fragment() {
         binding.tvCenterTitle.setOnTouchListener(compareTouch)
 
         binding.tabCrop.setOnClickListener { viewModel.enterCropMode() }
-        binding.tabAdjust.setOnClickListener { viewModel.selectTool(EditorTool.ADJUST) }
-        binding.tabLut.setOnClickListener { viewModel.selectTool(EditorTool.LUT) }
+        binding.tabAdjust.setOnClickListener { onToolTabClicked(EditorTool.ADJUST) }
+        binding.tabLut.setOnClickListener { onToolTabClicked(EditorTool.LUT) }
 
         binding.btnUndo.setOnClickListener { viewModel.undo() }
         binding.btnRedo.setOnClickListener { viewModel.redo() }
@@ -460,11 +460,40 @@ class PhotoEditorFragment : Fragment() {
         }
     }
 
+    /** 底栏三页签选中态：裁剪态恒选「裁剪」；其余以 ViewModel 当前工具为准（cropMode 与 tool 分属两个 Flow，收集有先后） */
+    private fun updateToolTabSelection() {
+        val tool = viewModel.tool.value
+        binding.tabCrop.isSelected = isCropMode
+        binding.tabAdjust.isSelected = !isCropMode && tool == EditorTool.ADJUST
+        binding.tabLut.isSelected = !isCropMode && tool == EditorTool.LUT
+    }
+
+    /**
+     * 底栏工具页签点击：裁剪态且裁剪框/旋转/翻转有未提交改动时，先明确询问「应用 / 放弃 / 继续裁剪」；
+     * 无改动则静默退出裁剪并切换，不弹确认。任何离开裁剪的方式都不会隐式提交裁剪。
+     */
+    private fun onToolTabClicked(tool: EditorTool) {
+        if (isCropMode && viewModel.isCropDraftDirty()) {
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.editor_crop_leave_title)
+                .setMessage(R.string.editor_crop_leave_message)
+                .setPositiveButton(R.string.editor_crop_leave_apply) { _, _ ->
+                    viewModel.applyCropAndSelectTool(tool)
+                }
+                .setNeutralButton(R.string.editor_crop_leave_discard) { _, _ ->
+                    viewModel.discardCropAndSelectTool(tool)
+                }
+                .setNegativeButton(R.string.editor_crop_leave_stay, null)
+                .show()
+        } else {
+            viewModel.selectTool(tool)
+        }
+    }
+
     private fun onToolChanged(tool: EditorTool) {
         val changed = currentTool != tool
         currentTool = tool
-        binding.tabAdjust.isSelected = tool == EditorTool.ADJUST
-        binding.tabLut.isSelected = tool == EditorTool.LUT
+        updateToolTabSelection()
         binding.adjustPanel.visibility = if (tool == EditorTool.ADJUST) View.VISIBLE else View.GONE
         binding.lutPanel.visibility = if (tool == EditorTool.LUT) View.VISIBLE else View.GONE
         binding.tvPanelTitle.setText(if (tool == EditorTool.LUT) R.string.editor_tool_lut else R.string.editor_tool_adjust)
@@ -515,7 +544,9 @@ class PhotoEditorFragment : Fragment() {
         isCropMode = mode
         binding.normalPanel.visibility = if (mode) View.GONE else View.VISIBLE
         binding.cropPanel.visibility = if (mode) View.VISIBLE else View.GONE
-        binding.toolTabs.visibility = if (mode) View.GONE else View.VISIBLE
+        // 底栏三页签在裁剪态保持可见：「裁剪」高亮；点「调整 / LUT」按是否有未提交改动决定是否弹确认
+        binding.toolTabs.visibility = View.VISIBLE
+        updateToolTabSelection()
         binding.cropOverlay.visibility = if (mode) View.VISIBLE else View.GONE
         // 裁剪态顶栏：左侧「取消」文字胶囊（藏 × 圆钮），中间纯文字标题（藏玻璃胶囊）
         binding.btnClose.visibility = if (mode) View.GONE else View.VISIBLE

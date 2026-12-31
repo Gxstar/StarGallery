@@ -156,8 +156,28 @@ class PhotoEditorViewModel @Inject constructor(
     // 面板 / 分类切换
     // ---------------------------------------------------------------------------------------------
 
+    /** 裁剪框/旋转/翻转相对进入裁剪时是否有未提交改动 */
+    fun isCropDraftDirty(): Boolean = _cropMode.value && _cropDraft.value != cropEnterState
+
     fun selectTool(tool: EditorTool) {
-        if (_cropMode.value) return
+        // 裁剪态无改动：直接退出裁剪并切到目标工具（等价于丢弃一份空草稿，不产生撤销记录）。
+        // 有改动时由此处直接返回，由界面弹「应用 / 放弃 / 继续裁剪」确认，绝不隐式提交裁剪。
+        if (_cropMode.value) {
+            if (isCropDraftDirty()) return
+            cancelCrop()
+        }
+        _tool.value = tool
+    }
+
+    /** 裁剪确认「应用裁剪」：提交当前裁剪（一次可撤销操作）并切到目标工具 */
+    fun applyCropAndSelectTool(tool: EditorTool) {
+        if (_cropMode.value) confirmCrop()
+        _tool.value = tool
+    }
+
+    /** 裁剪确认「放弃裁剪」：丢弃裁剪草稿并切到目标工具 */
+    fun discardCropAndSelectTool(tool: EditorTool) {
+        if (_cropMode.value) cancelCrop()
         _tool.value = tool
     }
 

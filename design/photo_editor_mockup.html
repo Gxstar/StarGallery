@@ -164,7 +164,7 @@
   .chip{flex:none;height:32px;padding:0 14px;border-radius:16px;background:var(--panel-sub);color:#3C3C42;
     display:grid;place-items:center;font-size:12.5px;font-weight:500;letter-spacing:.01em;white-space:nowrap;}
   .chip.on{background:var(--accent);color:#fff;font-weight:600;box-shadow:0 3px 10px rgba(0,122,255,.3);}
-  .crop-tools{display:flex;align-items:flex-start;justify-content:space-around;padding:8px 14px 24px;flex:none;}
+  .crop-tools{display:flex;align-items:flex-start;justify-content:space-around;padding:8px 14px 8px;flex:none;}
   .ctool{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;color:#3C3C42;font-size:10.5px;font-weight:500;letter-spacing:.01em;padding-top:4px;}
   .ctool svg{width:22px;height:22px;display:block;}
   .ctool .sub{font-size:9px;color:#A6A6AD;letter-spacing:.02em;margin-top:-2px;}
@@ -492,13 +492,18 @@
               <div class="ctool"><svg><use href="#i-flipv"/></svg><span>垂直翻转</span></div>
               <div class="ctool"><svg><use href="#i-reset"/></svg><span>重置</span></div>
             </div>
+            <div class="tools">
+              <div class="tool on"><svg><use href="#i-crop"/></svg><span>裁剪</span></div>
+              <div class="tool"><svg><use href="#i-sliders"/></svg><span>调整</span></div>
+              <div class="tool"><svg><use href="#i-lut"/></svg><span>LUT</span></div>
+            </div>
           </div>
           <div class="home-ind"></div>
         </div>
       </div>
       <div class="cap">
         <span class="no">04</span>
-        <div><b>裁剪与旋转</b><p>框外压暗 + 3×3 九宫格 + 四角/四边手柄；比例条在底部面板，旋转 90° 步进与水平/垂直翻转同排；「取消」回到进入前，「完成裁剪」提交几何变换。</p></div>
+        <div><b>裁剪与旋转</b><p>框外压暗 + 3×3 九宫格 + 四角/四边手柄；比例条与旋转/翻转/重置在面板中，底栏三页签常驻且「裁剪」高亮；「取消」回到进入前，「完成裁剪」提交几何变换；点「调整 / LUT」离开时若有未提交裁剪会弹确认（应用 / 放弃 / 继续裁剪）。</p></div>
       </div>
     </div>
 

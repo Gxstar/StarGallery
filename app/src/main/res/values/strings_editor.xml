@@ -75,4 +75,10 @@
     <string name="editor_crop_reset">重置</string>
 
     <string name="editor_crop_cd">裁剪框</string>
+
+    <string name="editor_crop_leave_title">应用当前裁剪？</string>
+    <string name="editor_crop_leave_message">离开裁剪前，请选择保留或放弃刚才的裁剪与旋转。</string>
+    <string name="editor_crop_leave_apply">应用裁剪</string>
+    <string name="editor_crop_leave_discard">放弃裁剪</string>
+    <string name="editor_crop_leave_stay">继续裁剪</string>
 </resources>

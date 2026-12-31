@@ -75,4 +75,10 @@
     <string name="editor_crop_reset">Reset</string>
 
     <string name="editor_crop_cd">Crop frame</string>
+
+    <string name="editor_crop_leave_title">Apply crop?</string>
+    <string name="editor_crop_leave_message">Keep or discard the crop and rotation you just made before leaving.</string>
+    <string name="editor_crop_leave_apply">Apply</string>
+    <string name="editor_crop_leave_discard">Discard</string>
+    <string name="editor_crop_leave_stay">Keep cropping</string>
 </resources>
