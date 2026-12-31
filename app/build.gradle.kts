@@ -98,6 +98,23 @@ android {
             signingConfig = signingConfigs.getByName("release")
         }
     }
+    packaging {
+        // 默认 minSdk>=28 时 .so 与 dex 在 APK 内以 STORED（不压缩）存放，体积直接等于原始大小。
+        // 改为 legacy 打包（压缩存 APK、安装时解压）以缩小下载体积；运行时磁盘占用不变。
+        // release: .so 17.21 MiB -> 约 7.5 MiB；dex 4.60 MiB -> 约 2.2 MiB。
+        jniLibs {
+            useLegacyPackaging = true
+        }
+        dex {
+            useLegacyPackaging = true
+        }
+    }
+    androidResources {
+        // 应用仅提供简体中文与英文；剔除 Material/AppCompat 等依赖携带的其他 80+ 种语言资源
+        // （shrinkResources 不会清理未使用的语言翻译）。地区变体需逐个列出，光写 "zh" 只匹配
+        // 不带地区的 zh 资源，会把 zh-rCN/zh-rTW/zh-rHK 一起删掉导致系统组件回退英文。
+        localeFilters += listOf("en", "zh-rCN", "zh-rTW", "zh-rHK")
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
